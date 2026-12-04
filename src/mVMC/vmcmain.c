@@ -1198,8 +1198,11 @@ int main(int argc, char* argv[])
     StartTimer(2);
     /*-- VMC Parameter Optimization --*/
     if(rank0==0) fprintf(stdout,"Start: Optimize VMC parameters.\n");
-    VMCParaOpt(comm0, comm1, comm2);
-    if(rank0==0) fprintf(stdout,"End  : Optimize VMC parameters.\n");
+    if (VMCParaOpt(comm0, comm1, comm2) != 0) {
+      info = EXIT_FAILURE;
+    } else if (rank0 == 0) {
+      fprintf(stdout,"End  : Optimize VMC parameters.\n");
+    }
     StopTimer(2);
   } else if(NVMCCalMode==1) {
     StartTimer(2);
@@ -1237,8 +1240,12 @@ int main(int argc, char* argv[])
   MPI_Comm_free(&comm1);
 #endif
   MPI_Comm_free(&comm0);
+  if (flagMultiDef) {
+    int groupFailed = info != 0;
+    MPI_Allreduce(&groupFailed, &info, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+  }
   MPI_Finalize();
-  if(rank0==0) fprintf(stdout,"Finish calculation.\n");
+  if(rank0==0 && info==0) fprintf(stdout,"Finish calculation.\n");
 
   return info;
 }

@@ -1,0 +1,35 @@
+"""An unsuccessful direct SR solve must reach the caller and preserve a prior checkpoint."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from runtest_varbin import prepare_case
+
+
+def check(directory, command):
+    prepare_case(directory, 0, 1, 0)
+    modpara = directory / "modpara.def"
+    common = modpara.read_text().replace("NSROptItrStep 3", "NSROptItrStep 4")
+    checkpoint = directory / "output/zqp_opt.dat"
+    previous = None
+    for singular in (True, False, True):
+        samples, shift = (2, "0") if singular else (60, "0.02")
+        modpara.write_text(common.replace("NVMCSample 32", f"NVMCSample {samples}")
+                           .replace("DSROptStaDel 0.01", f"DSROptStaDel {shift}"))
+        run = subprocess.run(command, cwd=directory, capture_output=True, text=True, timeout=60)
+        current = ((checkpoint.read_bytes(), checkpoint.stat().st_mtime_ns)
+                   if checkpoint.exists() else None)
+        if singular:
+            if run.returncode == 0 or "StcOpt info=" not in run.stderr or current != previous:
+                raise AssertionError(f"singular solve: exit={run.returncode}\n{run.stderr}")
+        else:
+            steps = (directory / "output/zvo_out_007.dat").read_text().splitlines()
+            if run.returncode != 0 or current is None or len(steps) != 4:
+                raise AssertionError(f"regularized solve: exit={run.returncode}, steps={len(steps)}\n{run.stderr}")
+            previous = current
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
+        check(Path(tmp)/"sr", sys.argv[2:] + [sys.argv[1], "-e", "namelist.def", "initial.def"])
