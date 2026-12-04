@@ -2492,16 +2492,15 @@ Parameters
 
    **Type :** string-type (blank parameter not allowed)
 
-   **Description :** A keyword for indicating the double or complex type
-   of variational parameters :math:`g_i`. You can freely give a name of
-   the keyword.
+   **Description :** A label for the parameter type (for example,
+   ``ComplexType``).
 
 -  [ int02 ]
 
    **Type :** int-type (blank parameter not allowed)
 
-   **Description :** An integer indicates the double or complex type of
-   variational parameters :math:`g_i` (0: double, 1: complex).
+   **Description :** Use ``0`` for the real-valued Gutzwiller parameters :math:`g_i`.
+   A nonzero type is rejected even when the pair orbitals are complex.
 
 -  [ int03 ]
 
@@ -2617,16 +2616,15 @@ Parameters
 
    **Type :** string-type (blank parameter not allowed)
 
-   **Description :** A keyword for indicating the double or complex type
-   of variational parameters :math:`v_{ij}`. You can freely give a name
-   of the keyword.
+   **Description :** A label for the parameter type (for example,
+   ``ComplexType``).
 
 -  [ int02 ]
 
    **Type :** int-type (blank parameter not allowed)
 
-   **Description :** An integer indicates the double or complex type of
-   variational parameters :math:`v_{ij}` (0: double, 1: complex).
+   **Description :** Use ``0`` for the real-valued Jastrow parameters :math:`v_{ij}`.
+   A nonzero type is rejected even when the pair orbitals are complex.
 
 -  [ int03 ], [ int04 ]
 
@@ -2741,16 +2739,15 @@ Parameters
 
    **Type :** string-type (blank parameter not allowed)
 
-   **Description :** A keyword for indicating the double or complex type
-   of variational parameters :math:`v^s_{ij}`. You can freely give a
-   name of the keyword.
+   **Description :** A label for the parameter type (for example,
+   ``ComplexType``).
 
 -  [ int02 ]
 
    **Type :** int-type (blank parameter not allowed)
 
-   **Description :** An integer indicates the double or complex type of
-   variational parameters :math:`v^s_{ij}` (0: double, 1: complex).
+   **Description :** Use ``0`` for the real-valued SpinJastrow parameters :math:`v^s_{ij}`.
+   A nonzero type is rejected even when the pair orbitals are complex.
 
 -  [ int03 ], [ int04 ]
 
@@ -4685,6 +4682,9 @@ The file format is common and an example of the ``InJastrow`` file is
 shown as follows.
 For ``InSpinJastrow``, set the second line to the number of spin
 Jastrow parameters, for example ``NSpinJastrowIdx``.
+For ``InGutzwiller``, ``InJastrow`` and ``InSpinJastrow``, set the imaginary
+column to zero. This requirement also applies to the corresponding entries
+in a restart file passed to ``vmc.out``. Pair orbitals can still be complex.
 
 ::
 

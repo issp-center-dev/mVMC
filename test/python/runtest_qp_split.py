@@ -64,7 +64,7 @@ def main():
                 case.mkdir()
                 for path in fixture.glob("*.def"):
                     shutil.copy2(path, case / path.name)
-                for path in case.glob("*.def"):
+                for path in case.glob("orbitalidx*.def"):
                     text = re.sub(r"(?m)^(ComplexType\s+)\d+",
                                   lambda m: m[1] + str(int(args.complex)),
                                   path.read_text())
