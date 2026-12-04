@@ -10,7 +10,7 @@ from runtest_varbin import prepare_case
 def check(root, command):
     reference = None
     for case in ("single", "multiple", "unspecified", "absent", "empty", "v14-short",
-                 "short-header", "short-parameter", "bad-number", "split", "extra", "binary"):
+                 "short-header", "short-parameter", "bad-number", "wrapped", "broken-rows", "extra", "binary"):
         work = root / case
         prepare_case(work, complex_type=1, gutz_count=1, mode=1)
         path = work / "initial.def"
@@ -33,8 +33,10 @@ def check(root, command):
         elif case == "bad-number":
             fields[-2] += "x"
             path.write_text(" ".join(fields))
-        elif case == "split":
+        elif case == "wrapped":
             path.write_text(" ".join(fields[:9]) + "\n" + " ".join(fields[9:]))
+        elif case == "broken-rows":
+            path.write_text(" ".join(fields[:-3]) + "\n" + " ".join(fields))
         elif case == "extra":
             path.write_text(" ".join(fields) + " 42")
         elif case == "binary":
@@ -42,12 +44,12 @@ def check(root, command):
         args = command + ([] if case == "unspecified" else ["initial.def"])
         result = subprocess.run(args, cwd=work, capture_output=True, text=True, timeout=45)
         output = work / "output/zvo_var_007.dat"
-        if case in ("single", "multiple", "unspecified"):
+        if case in ("single", "multiple", "wrapped", "unspecified"):
             if result.returncode != 0 or not output.is_file():
                 raise AssertionError(f"{case}: {result.stderr}")
             if case == "single":
                 reference = output.read_bytes()
-            elif case == "multiple" and reference != output.read_bytes():
+            elif case in ("multiple", "wrapped") and reference != output.read_bytes():
                 raise AssertionError("the last record was not restored")
         elif result.returncode == 0 or "initial.def" not in result.stderr or output.exists():
             raise AssertionError(f"{case}: expected restart rejection, got {result.returncode}\n{result.stderr}")

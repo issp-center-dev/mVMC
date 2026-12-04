@@ -95,63 +95,37 @@ void InitParameter() {
   return;
 }
 
-/* Each text output row contains two observable triplets followed by one
- * (real part, imaginary part, uncertainty) triplet per parameter. */
-static int readRestartValue(char **cursor, double *value) {
-  char *start = *cursor, *end;
-  while (isspace((unsigned char)*start)) start++;
-  *value = strtod(start, &end);
-  if (end == start || (*end != '\0' && !isspace((unsigned char)*end))) return 1;
-  *cursor = end;
-  return 0;
-}
-
-static int readRestartRecord(char *cursor, const char *file, size_t row) {
-  int i;
-  double ignored, re, im;
-  for (i = 0; i < 6; i++) {
-    if (readRestartValue(&cursor, &ignored)) {
-      fprintf(stderr, "Error in %s, line %zu: expected six numeric header fields.\n", file, row);
-      return 1;
-    }
-  }
-  for (i = 0; i < NPara; i++) {
-    if (readRestartValue(&cursor, &re) || readRestartValue(&cursor, &im) ||
-        readRestartValue(&cursor, &ignored) || !isfinite(re) || !isfinite(im)) {
-      fprintf(stderr, "Error in %s, line %zu: invalid or incomplete parameter triplet %d of %d.\n",
-              file, row, i+1, NPara);
-      return 1;
-    }
-    if (im != 0.0 && i < NGutzwillerIdx + NJastrowIdx + NSpinJastrowIdx) {
-      const char *factor = "Gutzwiller";
-      int idx = i;
-      if (i >= NGutzwillerIdx + NJastrowIdx) {
-        factor = "SpinJastrow";
-        idx -= NGutzwillerIdx + NJastrowIdx;
-      } else if (i >= NGutzwillerIdx) {
-        factor = "Jastrow";
-        idx -= NGutzwillerIdx;
-      }
-      fprintf(stderr, "Error in %s, line %zu: %s[%d] requires a zero imaginary part.\n",
-              file, row, factor, idx);
-      return 1;
-    }
-    Para[i] = re + im*I;
-  }
-  while (isspace((unsigned char)*cursor)) cursor++;
-  if (*cursor != '\0') {
-    fprintf(stderr, "Error in %s, line %zu: unexpected data after %d parameter triplets.\n",
-            file, row, NPara);
+/* Para stores the same ordered sequence of parameters as the output writer. */
+static int setRestartParameter(int i, double re, double im, const char *file, size_t line) {
+  if (!isfinite(re) || !isfinite(im)) {
+    fprintf(stderr, "Error in %s, line %zu: nonfinite value for parameter %d.\n", file, line, i);
     return 1;
   }
+  if (im != 0.0 && i < NGutzwillerIdx + NJastrowIdx + NSpinJastrowIdx) {
+    const char *factor = "Gutzwiller";
+    int idx = i;
+    if (i >= NGutzwillerIdx + NJastrowIdx) {
+      factor = "SpinJastrow";
+      idx -= NGutzwillerIdx + NJastrowIdx;
+    } else if (i >= NGutzwillerIdx) {
+      factor = "Jastrow";
+      idx -= NGutzwillerIdx;
+    }
+    fprintf(stderr, "Error in %s, line %zu: %s[%d] requires a zero imaginary part.\n",
+            file, line, factor, idx);
+    return 1;
+  }
+  Para[i] = re + im*I;
   return 0;
 }
 
 int ReadInitParameter(char *initFile) {
   FILE *fp = fopen(initFile, "r");
+  const size_t expected = 6 + 3 * (size_t)NPara;
   char *line = NULL;
-  size_t size = 0, row = 0;
+  size_t size = 0, row = 0, field = 0;
   ssize_t length;
+  double re = 0.0, im = 0.0;
   int info = 0, haveRecord = 0;
   if (fp == NULL) {
     perror(initFile);
@@ -165,14 +139,51 @@ int ReadInitParameter(char *initFile) {
       info = 1;
       break;
     }
-    while (isspace((unsigned char)*cursor)) cursor++;
-    if (*cursor == '\0') continue;
-    info = readRestartRecord(cursor, initFile, row);
+    while (*cursor != '\0') {
+      char *end;
+      double value;
+      while (isspace((unsigned char)*cursor)) cursor++;
+      if (*cursor == '\0') break;
+      if (field == expected) {
+        fprintf(stderr, "Error in %s, line %zu: extra fields after a complete restart record.\n",
+                initFile, row);
+        info = 1;
+        break;
+      }
+      value = strtod(cursor, &end);
+      if (end == cursor || (*end != '\0' && !isspace((unsigned char)*end))) {
+        fprintf(stderr, "Error in %s, line %zu: invalid number at restart field %zu.\n",
+                initFile, row, field + 1);
+        info = 1;
+        break;
+      }
+      /* The first two triplets hold energy moments. Each following triplet
+       * contains the real part, imaginary part and uncertainty. */
+      if (field >= 6) {
+        switch (field % 3) {
+          case 0: re = value; break;
+          case 1: im = value; break;
+          case 2: info = setRestartParameter((int)((field - 6) / 3), re, im, initFile, row); break;
+        }
+        if (info) break;
+      }
+      field++;
+      cursor = end;
+    }
     if (info) break;
-    haveRecord = 1;
+    /* Writers put each record on one line. Hand-written initial states also
+     * wrap long records, e.g. putting the last OptTrans triplet on a new line. */
+    if (field == expected) {
+      haveRecord = 1;
+      field = 0;
+    }
   }
   if (!info && (ferror(fp) || !feof(fp))) {
     fprintf(stderr, "Error reading restart file %s.\n", initFile);
+    info = 1;
+  } else if (!info && field != 0) {
+    fprintf(stderr, "Error in %s: incomplete restart record (%zu of %zu fields).\n",
+            initFile, field, expected);
     info = 1;
   } else if (!info && !haveRecord) {
     fprintf(stderr, "Error in %s: no restart records.\n", initFile);
