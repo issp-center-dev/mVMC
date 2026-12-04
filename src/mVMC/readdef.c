@@ -2749,8 +2749,11 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
     if (info == 0 && BFValidateFszDefinitionDetails() != 0) info = 1;
     /* Real kernels accumulate the local energy in a double, including for
      * real trial states whose Hermitian Hamiltonian has complex entries.
-     * The explicit Lanczos operator has its own, stricter validation below. */
-    if (info == 0 && AllComplexFlag == 0 && !FlagLsExplicit) {
+     * General-orbital BackFlow already uses a complex local energy, except
+     * that its real Lanczos estimator requires a real vector. The explicit
+     * Lanczos operator has its own, stricter validation below. */
+    if (info == 0 && AllComplexFlag == 0 && !FlagLsExplicit &&
+        (NProjBF == 0 || iFlgOrbitalGeneral == 0 || NLanczosMode != 0)) {
       for (i = 0; i < NTransfer; i++) {
         if (cimag(ParaTransfer[i]) != 0.0) {
           fprintf(stderr, "Error: Trans row %d has an imaginary coefficient. "

@@ -4,11 +4,13 @@ import subprocess
 import sys
 import tempfile
 
+from backflow_def_helper import build_chain_nn_backflow, write_chain_nn_backflow
+from runtest_bf_fsz import write_orbital_general
 from runtest_varbin import prepare_case, write_def
 
 
-def check(root, command, term, orbital_type, b):
-    case = root / f"{term}-{orbital_type}-{b}"
+def check(root, command, term, orbital_type, b, general=False, backflow=False):
+    case = root / f"{term}-{orbital_type}-{b}-{general}-{backflow}"
     prepare_case(case, 0, 1, 1)
     mod = case / "modpara.def"
     mod.write_text(mod.read_text().replace("Ncond 4", "Ncond 2"))
@@ -17,7 +19,21 @@ def check(root, command, term, orbital_type, b):
                      "Orbital orbitalidx.def\nTransSym qptransidx.def\n")
     write_def(case, "orbitalidx.def", "NOrbitalIdx", 1,
               [f"{i} {j} 0" for i in range(4) for j in range(4)] + ["0 1"], orbital_type)
-    (case / "initial.def").write_text("0 0 0 0 0 0 1 0 0\n")
+    parameters = []
+    if backflow:
+        write_chain_nn_backflow(case, length=4)
+        count = build_chain_nn_backflow(length=4).n_proj_bf
+        parameters = [1] + [0]*(count-1)
+        with names.open("a") as f:
+            f.write("BF bf.def\nBFRange rangebf.def\n")
+    if general:
+        write_orbital_general(case, 4, complex_type=orbital_type)
+        names.write_text(names.read_text().replace("Orbital orbitalidx.def", "OrbitalGeneral orbitalidxgen.def"))
+        parameters.extend(int(i < 4 <= j) for i in range(8) for j in range(i+1, 8))
+    else:
+        parameters.append(1)
+    fields = ["0"]*6 + [str(x) for value in parameters for x in (value, 0, 0)]
+    (case / "initial.def").write_text(" ".join(fields) + "\n")
     hopping, interactions = [], []
     for i in range(4):
         j = i ^ 1
@@ -33,7 +49,7 @@ def check(root, command, term, orbital_type, b):
             f.write("InterAll interall.def\n")
     run = subprocess.run(command, cwd=case, capture_output=True, text=True, timeout=60)
     output = case / "output/zvo_out_007.dat"
-    if b and orbital_type == 0:
+    if b and orbital_type == 0 and not (general and backflow):
         if run.returncode == 0 or term + " row" not in run.stderr or output.exists():
             raise AssertionError(f"{case.name}: expected input rejection\n{run.stderr}")
     else:
@@ -51,3 +67,5 @@ if __name__ == "__main__":
             for orbital_type in (0, 1):
                 for b in (0, 1):
                     check(Path(temp), command, term, orbital_type, b)
+            for general, backflow in ((True, False), (False, True), (True, True)):
+                check(Path(temp), command, term, 0, 1, general, backflow)
