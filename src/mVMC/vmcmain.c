@@ -917,6 +917,14 @@ static void exitAfterOptionCheck(int status) {
   exit(status); /* not reached */
 }
 
+static void freeCalculationMemory(MPI_Comm comm0, int rank0) {
+  if(rank0==0) fprintf(stdout,"Start: Free Memory.\n");
+  if (FlagGrandCanonical != 0) GCComponentFinalize(comm0);
+  FreeMemory();
+  FreeMemoryDef();
+  if(rank0==0) fprintf(stdout,"End: Free Memory.\n");
+}
+
 int main(int argc, char* argv[])
 {
   /* input file name */
@@ -1166,14 +1174,27 @@ int main(int argc, char* argv[])
   /* initialize variational parameters */
   if(rank0==0) fprintf(stdout,"Start: Initialize parameters.\n");
   InitParameter(); /* Run parallelly for synchronization of random generator */
+  int localInputError = 0;
   if (rank0 == 0) {
-    if ((flagReadInitPara && ReadInitParameter(fileInitPara) != 0) ||
-        ReadInputParameters(fileDefList, comm0) != 0) {
-      fflush(stderr);
-      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-      exit(EXIT_FAILURE); /* Do not use a partially read parameter vector. */
-    }
+    localInputError = (flagReadInitPara && ReadInitParameter(fileInitPara) != 0) ||
+                      ReadInputParameters(fileDefList, comm0) != 0;
     free(cFileNameListFile);
+  }
+  /* A failed MultiDef group must stop the job before any group measures.
+   * Finalize collectively so the launcher drains the reader's diagnostic. */
+  MPI_Allreduce(&localInputError, &info, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+  if (info != 0) {
+    int worldRank;
+    MPI_Comm_rank(MPI_COMM_WORLD, &worldRank);
+    fflush(stderr);
+    freeCalculationMemory(comm0, rank0);
+#ifdef _mpi_use
+    MPI_Comm_free(&comm2);
+    MPI_Comm_free(&comm1);
+#endif
+    MPI_Comm_free(&comm0);
+    MPI_Finalize();
+    return worldRank == 0 ? EXIT_FAILURE : EXIT_SUCCESS;
   }
   if(rank0==0) fprintf(stdout,"End  : Initialize parameters.\n");
   //[e] add read parameters respectively
@@ -1225,11 +1246,7 @@ int main(int argc, char* argv[])
   /* close output files */
   if(rank0==0) CloseFile(rank0);
 
-  if(rank0==0) fprintf(stdout,"Start: Free Memory.\n");
-  if (FlagGrandCanonical != 0) GCComponentFinalize(comm0);
-  FreeMemory();
-  FreeMemoryDef();
-  if(rank0==0) fprintf(stdout,"End: Free Memory.\n");
+  freeCalculationMemory(comm0, rank0);
 
 #ifdef _mpi_use
   MPI_Comm_free(&comm2);

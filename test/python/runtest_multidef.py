@@ -134,6 +134,20 @@ def main():
                     raise AssertionError("another group read input after chdir failure")
             case("other_group_chdir", late_chdir)
 
+            def bad_group_restart(directory):
+                names = ("good", "bad")
+                for name in names:
+                    fixture(directory / name)
+                (directory / "bad/initial.def").write_text("0 0\n")
+                (directory / "dirs").write_text("\n".join(names) + "\n")
+                result = run(binary, directory,
+                             ["-m", "2", "dirs", "namelist.def", "initial.def"],
+                             args.ranks, args.mpi, "run.log")
+                check_failure(result, "incomplete restart record")
+                if any((directory / name / "output/zvo_var_007.dat").exists() for name in names):
+                    raise AssertionError("a group measured after another group's restart failed")
+            case("other_group_restart", bad_group_restart)
+
     def normal(directory, groups, split=1, long_name=False):
         group_sizes = [args.ranks // groups + (i < args.ranks % groups)
                        for i in range(groups)]
