@@ -1048,6 +1048,9 @@ endif()
 # the HPhi FullDiag layout); no MPI variant is needed.
 add_test(NAME Greenr2k_Tool COMMAND ${PYTHON_EXECUTABLE} runtest_greenr2k.py)
 
+add_test(NAME Greenr2k_TwistedBoundary COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_greenr2k_twist.py
+         $<TARGET_FILE:greenr2k>)
+
 add_python_vmc_test_doublon_only(DoublonOnly_GreenFunc2)
 add_test(NAME DoublonOnly_GreenFunc2_Complex
          COMMAND ${PYTHON_EXECUTABLE} runtest_doublon_only.py DoublonOnly_GreenFunc2 --complex-orbital)
