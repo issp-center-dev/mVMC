@@ -1,4 +1,5 @@
 """Restart parsing, row boundaries and last-record precedence."""
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -47,10 +48,19 @@ def check(root, command):
         if case in ("single", "multiple", "wrapped", "unspecified"):
             if result.returncode != 0 or not output.is_file():
                 raise AssertionError(f"{case}: {result.stderr}")
+            fields_out = output.read_text().split()
+            if len(fields_out) != len(fields):
+                raise AssertionError(f"{case}: incomplete output record")
             if case == "single":
-                reference = output.read_bytes()
-            elif case in ("multiple", "wrapped") and reference != output.read_bytes():
-                raise AssertionError("the last record was not restored")
+                reference = fields_out
+            elif case in ("multiple", "wrapped"):
+                # Parallel sums can round the six energy fields differently.
+                # The restored parameter triplets must agree exactly.
+                if fields_out[6:] != reference[6:]:
+                    raise AssertionError(f"{case}: the last parameter vector was not restored")
+                for actual, expected in zip(fields_out[:6], reference[:6]):
+                    if not math.isclose(float(actual), float(expected), rel_tol=1e-14, abs_tol=1e-14):
+                        raise AssertionError(f"{case}: energy field {actual} differs from {expected}")
         elif result.returncode == 0 or "initial.def" not in result.stderr or output.exists():
             raise AssertionError(f"{case}: expected restart rejection, got {result.returncode}\n{result.stderr}")
 
