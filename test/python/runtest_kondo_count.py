@@ -1,4 +1,5 @@
 """Check the requested conduction count by summing the measured site densities."""
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -31,7 +32,8 @@ def check(work, dry, command, sites, ncond):
         if line.strip():
             i, _, _, _, re, _ = line.split()
             density[local[int(i)]] += float(re)
-    if abs(density[0] - ncond) > 1e-10 or abs(density[1] - sites) > 1e-10:
+    if not (math.isclose(density[0], ncond, rel_tol=0, abs_tol=1e-10) and
+            math.isclose(density[1], sites, rel_tol=0, abs_tol=1e-10)):
         raise AssertionError(f"requested {ncond} conduction electrons, {sites} local spins: {density}")
 
 
