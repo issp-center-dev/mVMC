@@ -25,6 +25,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  *-------------------------------------------------------------
  * by Satoshi Morita
  *-------------------------------------------------------------*/
+#include <ctype.h>
 #include "parameter.h"
 #include "backflow.h"
 #ifndef _SRC_PARAMETER
@@ -94,65 +95,92 @@ void InitParameter() {
   return;
 }
 
-/* read initial vaules of variational parameters from initFile */
-int ReadInitParameter(char *initFile) {
-  FILE *fp;
-  int i, xi;
-  double xtmp;
-  double tmp_real,tmp_comp;
-
-
-  fp = fopen(initFile, "r");
-  if(fp!=NULL){
-    while(fscanf(fp, "%lf ", &xtmp)!=EOF){
-      //for(i=1;i<4;i++) fscanf(fp, "%lf ", &xtmp);
-      for (i = 1; i < 6; i++) fscanf(fp, "%lf ", &xtmp);
-      for(xi=0;xi<NProj;xi++) {
-        if (fscanf(fp, "%lf %lf %lf ", &tmp_real, &tmp_comp, &xtmp) != 3) {
-          fprintf(stderr, "Error in %s: incomplete correlation parameter %d.\n", initFile, xi);
-          fclose(fp);
-          return 1;
-        }
-        if (tmp_comp != 0.0 && xi < NGutzwillerIdx + NJastrowIdx + NSpinJastrowIdx) {
-          const char *factor = "Gutzwiller";
-          int idx = xi;
-          if (xi >= NGutzwillerIdx + NJastrowIdx) {
-            factor = "SpinJastrow";
-            idx -= NGutzwillerIdx + NJastrowIdx;
-          } else if (xi >= NGutzwillerIdx) {
-            factor = "Jastrow";
-            idx -= NGutzwillerIdx;
-          }
-          fprintf(stderr, "Error in %s: %s[%d] requires a zero imaginary part.\n", initFile, factor, idx);
-          fclose(fp);
-          return 1;
-        }
-        Proj[xi] = tmp_real + tmp_comp*I;
-      }
-      if (FlagRBM) {
-        for(xi=0;xi<NRBM;xi++) {
-          fscanf(fp, "%lf %lf %lf ", &tmp_real, &tmp_comp, &xtmp);
-//        printf("RBM[%d] = %.3e %.3e\n",xi,tmp_real, tmp_comp);
-          RBM[xi] = tmp_real+tmp_comp*I; 
-        }
-      }
-      for(xi=0;xi<NProjBF;xi++) {
-        fscanf(fp, "%lf %lf %lf ", &tmp_real,&tmp_comp, &xtmp);
-        ProjBF[xi] = tmp_real+tmp_comp*I;
-      }
-      for(xi=0;xi<NSlater;xi++) {
-        fscanf(fp, "%lf %lf %lf ", &tmp_real,&tmp_comp, &xtmp);
-        Slater[xi] = tmp_real+tmp_comp*I; 
-      }
-      for(xi=0;xi<NOptTrans;xi++) {
-        fscanf(fp, "%lf %lf %lf ", &tmp_real,&tmp_comp, &xtmp);
-        OptTrans[xi] = tmp_real+tmp_comp*I; 
-      }
-    }
-    fclose(fp);
-  } else { fprintf(stderr, "Error: %s does not exist.\n",initFile); }
-  
+/* Each text output row contains two observable triplets followed by one
+ * (real part, imaginary part, uncertainty) triplet per parameter. */
+static int readRestartValue(char **cursor, double *value) {
+  char *start = *cursor, *end;
+  while (isspace((unsigned char)*start)) start++;
+  *value = strtod(start, &end);
+  if (end == start || (*end != '\0' && !isspace((unsigned char)*end))) return 1;
+  *cursor = end;
   return 0;
+}
+
+static int readRestartRecord(char *cursor, const char *file, size_t row) {
+  int i;
+  double ignored, re, im;
+  for (i = 0; i < 6; i++) {
+    if (readRestartValue(&cursor, &ignored)) {
+      fprintf(stderr, "Error in %s, line %zu: expected six numeric header fields.\n", file, row);
+      return 1;
+    }
+  }
+  for (i = 0; i < NPara; i++) {
+    if (readRestartValue(&cursor, &re) || readRestartValue(&cursor, &im) ||
+        readRestartValue(&cursor, &ignored) || !isfinite(re) || !isfinite(im)) {
+      fprintf(stderr, "Error in %s, line %zu: invalid or incomplete parameter triplet %d of %d.\n",
+              file, row, i+1, NPara);
+      return 1;
+    }
+    if (im != 0.0 && i < NGutzwillerIdx + NJastrowIdx + NSpinJastrowIdx) {
+      const char *factor = "Gutzwiller";
+      int idx = i;
+      if (i >= NGutzwillerIdx + NJastrowIdx) {
+        factor = "SpinJastrow";
+        idx -= NGutzwillerIdx + NJastrowIdx;
+      } else if (i >= NGutzwillerIdx) {
+        factor = "Jastrow";
+        idx -= NGutzwillerIdx;
+      }
+      fprintf(stderr, "Error in %s, line %zu: %s[%d] requires a zero imaginary part.\n",
+              file, row, factor, idx);
+      return 1;
+    }
+    Para[i] = re + im*I;
+  }
+  while (isspace((unsigned char)*cursor)) cursor++;
+  if (*cursor != '\0') {
+    fprintf(stderr, "Error in %s, line %zu: unexpected data after %d parameter triplets.\n",
+            file, row, NPara);
+    return 1;
+  }
+  return 0;
+}
+
+int ReadInitParameter(char *initFile) {
+  FILE *fp = fopen(initFile, "r");
+  char *line = NULL;
+  size_t size = 0, row = 0;
+  ssize_t length;
+  int info = 0, haveRecord = 0;
+  if (fp == NULL) {
+    perror(initFile);
+    return 1;
+  }
+  while ((length = getline(&line, &size, fp)) >= 0) {
+    char *cursor = line;
+    row++;
+    if (memchr(line, '\0', (size_t)length) != NULL) {
+      fprintf(stderr, "Error in %s, line %zu: expected a text restart record.\n", initFile, row);
+      info = 1;
+      break;
+    }
+    while (isspace((unsigned char)*cursor)) cursor++;
+    if (*cursor == '\0') continue;
+    info = readRestartRecord(cursor, initFile, row);
+    if (info) break;
+    haveRecord = 1;
+  }
+  if (!info && (ferror(fp) || !feof(fp))) {
+    fprintf(stderr, "Error reading restart file %s.\n", initFile);
+    info = 1;
+  } else if (!info && !haveRecord) {
+    fprintf(stderr, "Error in %s: no restart records.\n", initFile);
+    info = 1;
+  }
+  free(line);
+  fclose(fp);
+  return info;
 }
 
 /* sync and modify variational parameters */

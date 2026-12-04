@@ -295,6 +295,15 @@ optimized variational parameters.
                 
    $ Path/vmc.out -e namelist.def output/zqp_opt.dat
 
+An explicitly requested text restart must contain at least one complete row.
+Each row has six fields for the two energy moments, followed by one triplet
+(real part, imaginary part, uncertainty) per variational parameter.
+For a file with several rows, mVMC uses the last row after checking every row.
+The v1.4.0 single-sample ``zqp_opt.dat`` (``NSROptItrSmp=1``) omitted
+the imaginary components and cannot restore a complex state. Use a complete
+row from the same run's text ``zvo_var_*.dat`` or a compatible multi-sample
+checkpoint, if available.
+
 After the calculation finishes, the following files are outputted in
 ``output/`` directory.
 

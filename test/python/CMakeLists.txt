@@ -3030,6 +3030,14 @@ if(MPI_FOUND)
         PROCESSORS 2 TIMEOUT 300)
 endif()
 
+add_test(NAME TextRestart_Records COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_restart_records.py
+         $<TARGET_FILE:vmc.out>)
+if(MPI_FOUND AND MPIEXEC_EXECUTABLE)
+  add_test(NAME TextRestart_Records_mpi COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_restart_records.py
+           $<TARGET_FILE:vmc.out> ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+  set_tests_properties(TextRestart_Records_mpi PROPERTIES PROCESSORS 2)
+endif()
+
 # MultiDef rejects invalid initialization collectively and preserves each group.
 add_test(NAME MultiDef_Initialization
     COMMAND ${PYTHON_EXECUTABLE} runtest_multidef.py $<TARGET_FILE:vmc.out>)

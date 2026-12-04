@@ -1,0 +1,58 @@
+"""Restart parsing, row boundaries and last-record precedence."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from runtest_varbin import prepare_case
+
+
+def check(root, command):
+    reference = None
+    for case in ("single", "multiple", "unspecified", "absent", "empty", "v14-short",
+                 "short-header", "short-parameter", "bad-number", "split", "extra", "binary"):
+        work = root / case
+        prepare_case(work, complex_type=1, gutz_count=1, mode=1)
+        path = work / "initial.def"
+        fields = path.read_text().split()
+        if case == "multiple":
+            first = fields[:]
+            first[-3] = "-0.5"
+            path.write_text(" ".join(first) + "\n\n" + "\t".join(fields))
+        elif case == "absent":
+            path.unlink()
+        elif case == "empty":
+            path.write_text(" \n\t")
+        elif case == "v14-short":
+            # v1.4 single-sample output emitted two fields per triplet.
+            path.write_text(" ".join(v for i,v in enumerate(fields) if i%3 != 1))
+        elif case == "short-header":
+            path.write_text("1 2")
+        elif case == "short-parameter":
+            path.write_text(" ".join(fields[:-1]))
+        elif case == "bad-number":
+            fields[-2] += "x"
+            path.write_text(" ".join(fields))
+        elif case == "split":
+            path.write_text(" ".join(fields[:9]) + "\n" + " ".join(fields[9:]))
+        elif case == "extra":
+            path.write_text(" ".join(fields) + " 42")
+        elif case == "binary":
+            path.write_bytes(path.read_bytes() + b"\0\0")
+        args = command + ([] if case == "unspecified" else ["initial.def"])
+        result = subprocess.run(args, cwd=work, capture_output=True, text=True, timeout=45)
+        output = work / "output/zvo_var_007.dat"
+        if case in ("single", "multiple", "unspecified"):
+            if result.returncode != 0 or not output.is_file():
+                raise AssertionError(f"{case}: {result.stderr}")
+            if case == "single":
+                reference = output.read_bytes()
+            elif case == "multiple" and reference != output.read_bytes():
+                raise AssertionError("the last record was not restored")
+        elif result.returncode == 0 or "initial.def" not in result.stderr or output.exists():
+            raise AssertionError(f"{case}: expected restart rejection, got {result.returncode}\n{result.stderr}")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
+        check(Path(tmp), sys.argv[2:] + [sys.argv[1], "-e", "namelist.def"])
