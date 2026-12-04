@@ -1149,10 +1149,12 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
         const long long total = (long long)bufInt[IdxNLocSpin] + bufInt[IdxNCond];
         if (bufInt[IdxNCond] < 0 || total % 2 != 0) {
           fprintf(stderr, "Error: NCond must be nonnegative and NLocalSpin + NCond must be even.\n");
-          info = 1;
-        } else {
-          bufInt[IdxNe] = (int)(total / 2);
+          /* The remaining checks require a valid pair count. */
+          fflush(stderr);
+          MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+          exit(EXIT_FAILURE);
         }
+        bufInt[IdxNe] = (int)(total / 2);
       }
     } else if (bufInt[IdxNCond] != -1) {
       fprintf(stdout,

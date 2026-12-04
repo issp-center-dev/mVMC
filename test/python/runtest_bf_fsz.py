@@ -3985,7 +3985,7 @@ def main():
     invalid_cases = [
         (
             case_name + "_InvalidLocSpin",
-            {"NExUpdatePath": "1"},
+            {"NExUpdatePath": "1", "Ncond": "3"},
             "BackFlow MVP does not support NLocalSpin > 0",
             [0],
         ),

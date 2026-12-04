@@ -2781,7 +2781,7 @@ add_input_acceptance_invalid(Ne_Zero_Nelectron_Invalid HubbardChain_SpinJastrow
 add_input_acceptance_invalid(Ne_Negative_Nelectron_Invalid HubbardChain_SpinJastrow
     "Ne (= -1) must be positive when NGrandCanonical=0" Ncond=-1 Ne=-1)
 add_input_acceptance_invalid(Ne_Negative_Ncond_Invalid HubbardChain_SpinJastrow
-    "Ne (= -1) must be positive when NGrandCanonical=0" Ncond=-2)
+    "NCond must be nonnegative" Ncond=-2)
 # Accepted neighbours: the smallest canonical filling, and the grand-canonical
 # sector where Ncond does not fix the particle number.
 add_python_vmc_test_invalid_expert_with_updates(Ne_Positive_Ncond2_Valid
