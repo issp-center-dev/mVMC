@@ -56,7 +56,7 @@ def check(green, directory, cdw, degrees, positions, probe=False):
         spin_up = 0.5 + (0.125*cmath.exp(1j*(k-math.radians(degrees))) if probe else 0.0)
         expected = [spin_up, 0.5, density, sz, transverse, sz + transverse]
         for actual, exact in zip(values, expected):
-            if abs(actual - exact) > 6e-6:  # corr.dat is formatted with E15.5
+            if not cmath.isclose(actual, exact, rel_tol=0, abs_tol=6e-6):  # corr.dat is formatted with E15.5
                 raise AssertionError(f"{directory.name}: k={k}, got {values}, expected {expected}")
 
 
