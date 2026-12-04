@@ -17,9 +17,6 @@ the Free Software Foundation, either version 3 of the License, or
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef _mpi_use
-#include <mpi.h>
-#endif
 #include "./include/backflow.h"
 #include "./include/global.h"
 
@@ -887,7 +884,7 @@ void BFRefreshRealLookupTables(void) {
   }
 }
 
-void BFAllocRuntime(void) {
+void BFAllocRuntime(MPI_Comm comm) {
   int i;
   size_t slaterCount;
   if (NBackFlowIdx <= 0) {
@@ -907,9 +904,7 @@ void BFAllocRuntime(void) {
   {
     int rank=0, forceCanonical=0, invalid=0;
     const char *reason;
-#ifdef _mpi_use
-    MPI_Comm_rank(MPI_COMM_WORLD,&rank);
-#endif
+    MPI_Comm_rank(comm, &rank);
     if(rank == 0) {
       const char *raw=getenv("MVMC_BF_FORCE_CANONICAL_NONFSZ");
       if(raw && *raw) {
@@ -917,17 +912,11 @@ void BFAllocRuntime(void) {
         else if(strcmp(raw,"0")!=0) invalid=1;
       }
     }
-#ifdef _mpi_use
-    MPI_Bcast(&forceCanonical,1,MPI_INT,0,MPI_COMM_WORLD);
-    MPI_Bcast(&invalid,1,MPI_INT,0,MPI_COMM_WORLD);
-#endif
+    MPI_Bcast(&forceCanonical, 1, MPI_INT, 0, comm);
+    MPI_Bcast(&invalid, 1, MPI_INT, 0, comm);
     if(invalid) {
       if(rank == 0) fprintf(stderr,"Error: BackFlow path flags require 0 or 1.\n");
-#ifdef _mpi_use
       MPI_Abort(MPI_COMM_WORLD,EXIT_FAILURE);
-#else
-      exit(EXIT_FAILURE);
-#endif
     }
     /* Boundary phases are carried by the kernels; only the effective
      * transformation determines whether local Slater row updates are valid. */

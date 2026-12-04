@@ -1128,7 +1128,7 @@ int main(int argc, char* argv[])
 
   StartTimer(12);
   if(rank0==0) fprintf(stdout,"Start: Set memories.\n");
-  SetMemory();
+  SetMemory(comm0);
   if (FlagGrandCanonical != 0 && GCComponentInit() != GC_MALL_OK) {
     if (rank0 == 0)
       fprintf(stderr, "Error: GC component initialization failed.\n");
