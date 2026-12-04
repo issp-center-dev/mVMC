@@ -1,4 +1,5 @@
 """Two decoupled dimers with one electron per spin and uniform pair amplitudes."""
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -56,7 +57,8 @@ def check(root, command, term, orbital_type, b, general=False, backflow=False):
         if run.returncode != 0:
             raise AssertionError(run.stderr)
         e, _, h2 = map(float, output.read_text().split()[:3])
-        if abs(e + 2) > 1e-10 or abs(h2 - (4 + b*b)) > 1e-10:
+        if not (math.isclose(e, -2, rel_tol=0, abs_tol=1e-10) and
+                math.isclose(h2, 4 + b*b, rel_tol=0, abs_tol=1e-10)):
             raise AssertionError(f"{case.name}: E={e}, H²={h2}")
 
 
