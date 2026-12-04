@@ -2747,6 +2747,27 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
       }
     }
     if (info == 0 && BFValidateFszDefinitionDetails() != 0) info = 1;
+    /* Real kernels accumulate the local energy in a double, including for
+     * real trial states whose Hermitian Hamiltonian has complex entries.
+     * The explicit Lanczos operator has its own, stricter validation below. */
+    if (info == 0 && AllComplexFlag == 0 && !FlagLsExplicit) {
+      for (i = 0; i < NTransfer; i++) {
+        if (cimag(ParaTransfer[i]) != 0.0) {
+          fprintf(stderr, "Error: Trans row %d has an imaginary coefficient. "
+                  "Use ComplexType 1 in the orbital definition.\n", i);
+          info = 1;
+          break;
+        }
+      }
+      for (i = 0; info == 0 && i < NInterAll; i++) {
+        if (cimag(ParaInterAll[i]) != 0.0) {
+          fprintf(stderr, "Error: InterAll row %d has an imaginary coefficient. "
+                  "Use ComplexType 1 in the orbital definition.\n", i);
+          info = 1;
+          break;
+        }
+      }
+    }
     /* Root owns the definition arrays; the verdict is broadcast below. */
     if (info == 0 && GCAntiEnabled(FlagGrandCanonical, iFlgOrbitalGeneral)) {
       info = ValidateGCAntiHamiltonian();

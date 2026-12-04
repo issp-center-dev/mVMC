@@ -1,0 +1,53 @@
+"""Two decoupled dimers with one electron per spin and uniform pair amplitudes."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from runtest_varbin import prepare_case, write_def
+
+
+def check(root, command, term, orbital_type, b):
+    case = root / f"{term}-{orbital_type}-{b}"
+    prepare_case(case, 0, 1, 1)
+    mod = case / "modpara.def"
+    mod.write_text(mod.read_text().replace("Ncond 4", "Ncond 2"))
+    names = case / "namelist.def"
+    names.write_text("ModPara modpara.def\nLocSpin locspn.def\nTrans trans.def\n"
+                     "Orbital orbitalidx.def\nTransSym qptransidx.def\n")
+    write_def(case, "orbitalidx.def", "NOrbitalIdx", 1,
+              [f"{i} {j} 0" for i in range(4) for j in range(4)] + ["0 1"], orbital_type)
+    (case / "initial.def").write_text("0 0 0 0 0 0 1 0 0\n")
+    hopping, interactions = [], []
+    for i in range(4):
+        j = i ^ 1
+        imag = b if i < j else -b
+        hopping += [f"{i} 0 {j} 0 1 {imag if term == 'Trans' else 0}", f"{i} 1 {j} 1 1 0"]
+        if term == "InterAll":
+            # The sum over the down-spin densities is exactly one.
+            interactions.extend(f"{i} 0 {j} 0 {k} 1 {k} 1 0 {-imag}" for k in range(4))
+    write_def(case, "trans.def", "NTransfer", len(hopping), hopping)
+    if interactions:
+        write_def(case, "interall.def", "NInterAll", len(interactions), interactions)
+        with names.open("a") as f:
+            f.write("InterAll interall.def\n")
+    run = subprocess.run(command, cwd=case, capture_output=True, text=True, timeout=60)
+    output = case / "output/zvo_out_007.dat"
+    if b and orbital_type == 0:
+        if run.returncode == 0 or term + " row" not in run.stderr or output.exists():
+            raise AssertionError(f"{case.name}: expected input rejection\n{run.stderr}")
+    else:
+        if run.returncode != 0:
+            raise AssertionError(run.stderr)
+        e, _, h2 = map(float, output.read_text().split()[:3])
+        if abs(e + 2) > 1e-10 or abs(h2 - (4 + b*b)) > 1e-10:
+            raise AssertionError(f"{case.name}: E={e}, H²={h2}")
+
+
+if __name__ == "__main__":
+    command = sys.argv[2:] + [sys.argv[1], "-e", "namelist.def", "initial.def"]
+    with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
+        for term in ("Trans", "InterAll"):
+            for orbital_type in (0, 1):
+                for b in (0, 1):
+                    check(Path(temp), command, term, orbital_type, b)

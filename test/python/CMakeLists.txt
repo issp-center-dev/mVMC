@@ -1022,6 +1022,14 @@ endforeach(model)
 add_python_vmc_test_expert_phys_mpi(Twist_SSH_cmp_mpi Twist_SSH_cmp)
 add_python_vmc_test_expert_phys_mpi(Twist_SSH_fsz_mpi Twist_SSH_fsz)
 
+add_test(NAME ComplexHamiltonian_RealOrbitals COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_complex_hamiltonian.py
+         $<TARGET_FILE:vmc.out>)
+if(MPI_FOUND AND MPIEXEC_EXECUTABLE)
+  add_test(NAME ComplexHamiltonian_RealOrbitals_mpi COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_complex_hamiltonian.py
+           $<TARGET_FILE:vmc.out> ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+  set_tests_properties(ComplexHamiltonian_RealOrbitals_mpi PROPERTIES PROCESSORS 2)
+endif()
+
 foreach(model ${python_test_vmc_model_expert_mpi})
     add_python_vmc_test_expert_mpi(${model})
 endforeach(model)
