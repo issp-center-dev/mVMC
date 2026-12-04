@@ -1146,12 +1146,12 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
     //CalcNCond
     if (bufInt[IdxNGrandCanonical] == 0) {
       if (bufInt[IdxNCond] != -1) {
-        if (bufInt[IdxNCond] % 2 != 0) {
-          fprintf(stderr, "Error: NCond (in modpara.def) must be even number.\n");
+        const long long total = (long long)bufInt[IdxNLocSpin] + bufInt[IdxNCond];
+        if (bufInt[IdxNCond] < 0 || total % 2 != 0) {
+          fprintf(stderr, "Error: NCond must be nonnegative and NLocalSpin + NCond must be even.\n");
           info = 1;
         } else {
-          bufInt[IdxNe] =
-              (bufInt[IdxNLocSpin] + bufInt[IdxNCond]) / 2;
+          bufInt[IdxNe] = (int)(total / 2);
         }
       }
     } else if (bufInt[IdxNCond] != -1) {

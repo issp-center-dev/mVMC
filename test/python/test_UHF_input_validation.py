@@ -167,6 +167,19 @@ class TestUHFInputValidation(unittest.TestCase):
              lambda t: re.sub(r"^Ncond\s+8.*$", "Ne             4", t, flags=re.M))
         self.assertAccepted(run(d))
 
+    def test_explicit_ncond_with_one_local_spin(self):
+        for ncond in (7, 8):
+            d = prepare("odd_locspn_ncond_" + str(ncond))
+            set_record(d, "locspn.def", 0, "    0      1")
+            edit(d, "locspn.def",
+                 lambda t: re.sub(r"^NlocalSpin\s+0", "NlocalSpin 1", t, flags=re.M))
+            edit(d, "modpara.def",
+                 lambda t: re.sub(r"^Ncond\s+8", "Ncond " + str(ncond), t, flags=re.M))
+            if ncond == 7:
+                self.assertAccepted(run(d))
+            else:
+                self.assertRejected(run(d))
+
     def test_local_spin_header_mismatch_is_rejected(self):
         # Only the header NlocalSpin enters the electron count, so it must
         # agree with the flags in the body (review R-2).

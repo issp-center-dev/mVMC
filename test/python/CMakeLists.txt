@@ -1054,6 +1054,14 @@ add_test(NAME DoublonOnly_GreenFunc2_Complex
 set_tests_properties(DoublonOnly_GreenFunc2_Complex PROPERTIES ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/test/python")
 add_python_vmc_test_doublon_only_mpi(DoublonOnly_GreenFunc2_mpi DoublonOnly_GreenFunc2)
 
+add_test(NAME Kondo_ConductionCount COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_kondo_count.py
+         $<TARGET_FILE:vmc.out> $<TARGET_FILE:vmcdry.out>)
+if(MPI_FOUND AND MPIEXEC_EXECUTABLE)
+  add_test(NAME Kondo_ConductionCount_mpi COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_kondo_count.py
+           $<TARGET_FILE:vmc.out> $<TARGET_FILE:vmcdry.out> ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+  set_tests_properties(Kondo_ConductionCount_mpi PROPERTIES PROCESSORS 2)
+endif()
+
 add_python_vmc_test_lanczos_expert(TJChainL4_Ncond2_J_path4_Lanczos)
 add_python_vmc_test_lanczos_expert(TJChainL4_Ncond2_J_path5_Lanczos)
 add_python_vmc_test_lanczos_expert(TJChainL4_Ncond2_J_path4_Lanczos2)
