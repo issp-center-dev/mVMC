@@ -124,16 +124,6 @@ def main():
         case("unreadable_list", lambda d: invalid(
             d, 1, None, "incomplete or unreadable", list_name="."))
         if args.ranks > 1:
-            case("short_list", lambda d: invalid(d, args.ranks, ".\n", "incomplete"))
-            # A nonzero world rank owns the failing group. Other roots must not
-            # proceed into ReadDefFile (the valid group has no namelist).
-            def late_chdir(directory):
-                invalid(directory, 2, ".\nabsent\n", "chdir()")
-                text = (directory / "run.log").read_text()
-                if "namelist.def" in text:
-                    raise AssertionError("another group read input after chdir failure")
-            case("other_group_chdir", late_chdir)
-
             def bad_group_restart(directory):
                 names = ("good", "bad")
                 for name in names:
@@ -147,6 +137,16 @@ def main():
                 if any((directory / name / "output/zvo_var_007.dat").exists() for name in names):
                     raise AssertionError("a group measured after another group's restart failed")
             case("other_group_restart", bad_group_restart)
+
+            case("short_list", lambda d: invalid(d, args.ranks, ".\n", "incomplete"))
+            # A nonzero world rank owns the failing group. Other roots must not
+            # proceed into ReadDefFile (the valid group has no namelist).
+            def late_chdir(directory):
+                invalid(directory, 2, ".\nabsent\n", "chdir()")
+                text = (directory / "run.log").read_text()
+                if "namelist.def" in text:
+                    raise AssertionError("another group read input after chdir failure")
+            case("other_group_chdir", late_chdir)
 
     def normal(directory, groups, split=1, long_name=False):
         group_sizes = [args.ranks // groups + (i < args.ranks % groups)
