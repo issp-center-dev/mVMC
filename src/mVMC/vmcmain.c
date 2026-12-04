@@ -1167,10 +1167,12 @@ int main(int argc, char* argv[])
   if(rank0==0) fprintf(stdout,"Start: Initialize parameters.\n");
   InitParameter(); /* Run parallelly for synchronization of random generator */
   if (rank0 == 0) {
-    if (flagReadInitPara && ReadInitParameter(fileInitPara) != 0)
+    if ((flagReadInitPara && ReadInitParameter(fileInitPara) != 0) ||
+        ReadInputParameters(fileDefList, comm0) != 0) {
+      fflush(stderr);
       MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-    if (ReadInputParameters(fileDefList, comm0) != 0)
-      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+      exit(EXIT_FAILURE); /* Do not use a partially read parameter vector. */
+    }
     free(cFileNameListFile);
   }
   if(rank0==0) fprintf(stdout,"End  : Initialize parameters.\n");
