@@ -2757,7 +2757,7 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
       for (i = 0; i < NTransfer; i++) {
         if (cimag(ParaTransfer[i]) != 0.0) {
           fprintf(stderr, "Error: Trans row %d has an imaginary coefficient. "
-                  "Use ComplexType 1 in the orbital definition.\n", i);
+                  "Set ComplexType = 1 in Standard mode or ComplexType 1 in the Expert-mode orbital definition.\n", i);
           info = 1;
           break;
         }
@@ -2765,7 +2765,7 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
       for (i = 0; info == 0 && i < NInterAll; i++) {
         if (cimag(ParaInterAll[i]) != 0.0) {
           fprintf(stderr, "Error: InterAll row %d has an imaginary coefficient. "
-                  "Use ComplexType 1 in the orbital definition.\n", i);
+                  "Set ComplexType = 1 in Standard mode or ComplexType 1 in the Expert-mode orbital definition.\n", i);
           info = 1;
           break;
         }
