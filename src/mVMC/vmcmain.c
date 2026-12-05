@@ -1240,14 +1240,16 @@ int main(int argc, char* argv[])
   MPI_Comm_free(&comm1);
 #endif
   MPI_Comm_free(&comm0);
-  if (flagMultiDef) {
-    int groupFailed = info != 0;
-    MPI_Allreduce(&groupFailed, &info, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
-  }
+  /* Report failures from any group through a single process exit. Multiple
+   * nonzero exits after MPI_Finalize can hang the Open MPI launcher. */
+  int worldRank;
+  int localFailed = info != 0;
+  MPI_Comm_rank(MPI_COMM_WORLD, &worldRank);
+  MPI_Allreduce(&localFailed, &info, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
   MPI_Finalize();
   if(rank0==0 && info==0) fprintf(stdout,"Finish calculation.\n");
 
-  return info;
+  return worldRank == 0 ? info : EXIT_SUCCESS;
 }
 
 /*-- VMC Parameter Optimization --*/

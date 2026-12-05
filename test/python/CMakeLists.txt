@@ -2087,7 +2087,9 @@ add_test(NAME SR_DirectSolver_ExitStatus COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CU
 if(MPI_FOUND AND MPIEXEC_EXECUTABLE)
   add_test(NAME SR_DirectSolver_ExitStatus_mpi COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_sr_exit_status.py
            $<TARGET_FILE:vmc.out> ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
-  set_tests_properties(SR_DirectSolver_ExitStatus_mpi PROPERTIES PROCESSORS 2)
+  add_test(NAME SR_DirectSolver_MultiDef_ExitStatus_mpi COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_sr_exit_status.py
+           --multidef $<TARGET_FILE:vmc.out> ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+  set_tests_properties(SR_DirectSolver_ExitStatus_mpi SR_DirectSolver_MultiDef_ExitStatus_mpi PROPERTIES PROCESSORS 2)
 endif()
 
 foreach(lanczos_rbm_case singular weights fsz)
