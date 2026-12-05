@@ -223,6 +223,17 @@ jobs:
           print('Disabled:', len(actual_disabled), 'Optional skips:', sorted(skipped - disabled))
           PYCODE
 
+      - name: Check optimized callers with runtime-checked PFAPACK
+        working-directory: ${{ github.workspace }}/..
+        run: |
+          cmake -S "$GITHUB_WORKSPACE" -B build-pfapack-check \
+            -DGIT_SUBMODULE_UPDATE=OFF -DCONFIG=gcc -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_Fortran_FLAGS_RELEASE="-O0 -g -fcheck=all" \
+            -DTesting=ON -DUSE_GEMMT=OFF -DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON
+          cmake --build build-pfapack-check --parallel 4 --target pfapack_interface_unit full_skew_recovery_unit
+          ctest --test-dir build-pfapack-check --output-on-failure --no-tests=error \
+            -R '^(Pfapack_Interface_Unit|FullSkewRecovery_Unit)$'
+
       - name: Stage noMPI evidence
         if: always()
         run: |

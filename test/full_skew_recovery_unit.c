@@ -19,24 +19,22 @@ typedef int MPI_Comm;
 
 static int fault, inversions, last_info, failures, cases, rank_id, rank_count=1;
 static int snapshot;
-static int spy_dsktrf(const char *u,const char *m,const int *n,double *a,
+static void spy_dsktrf(const char *u,const char *m,const int *n,double *a,
     const int *lda,int *p,double *w,const int *lw,int *info) {
-  int rc=M_DSKTRF(u,m,n,a,lda,p,w,lw,info);
+  M_DSKTRF(u,m,n,a,lda,p,w,lw,info);
   last_info=*info;
   if(fault==1) *info=-4;
   if(fault>=2 && fault<=4) { *info=2; a[*lda]=fault==2?0:fault==3?NAN:INFINITY; }
-  return rc;
 }
-static int spy_zsktrf(const char *u,const char *m,const int *n,double complex *a,
+static void spy_zsktrf(const char *u,const char *m,const int *n,double complex *a,
     const int *lda,int *p,double complex *w,const int *lw,int *info) {
-  int rc=M_ZSKTRF(u,m,n,a,lda,p,w,lw,info);
+  M_ZSKTRF(u,m,n,a,lda,p,w,lw,info);
   last_info=*info;
   if(fault==1) *info=-4;
   if(fault>=2 && fault<=4) { *info=2; a[*lda]=fault==2?0:fault==3?NAN:INFINITY; }
   if(fault==8) {
     double parts[2]={1,NAN}; *info=2; memcpy(&a[*lda],parts,sizeof(parts));
   }
-  return rc;
 }
 static void spy_inv_d(int n,double *a,int ld,int *p,double *v,double *w,int lw) {
   ++inversions; utu2inv_d(n,a,ld,p,v,w,lw);

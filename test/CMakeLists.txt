@@ -704,6 +704,16 @@ if(MPI_FOUND)
 endif()
 
 # Full-mode SKTRF may report zero separators in an invertible matrix.
+add_executable(pfapack_interface_unit pfapack_interface_unit.cc)
+target_include_directories(pfapack_interface_unit BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/common ${CMAKE_SOURCE_DIR}/src/common/deps)
+target_compile_definitions(pfapack_interface_unit PRIVATE BLAS_EXTERNAL)
+target_link_libraries(pfapack_interface_unit pfapack)
+if(Require_BLIS)
+    target_link_libraries(pfapack_interface_unit blis pthread)
+endif()
+add_test(NAME Pfapack_Interface_Unit COMMAND pfapack_interface_unit)
+
 add_executable(full_skew_recovery_unit full_skew_recovery_unit.c)
 target_include_directories(full_skew_recovery_unit PRIVATE
     ${CMAKE_SOURCE_DIR}/src/mVMC/include)

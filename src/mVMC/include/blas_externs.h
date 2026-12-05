@@ -51,10 +51,10 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #define M_ZHEGV  zhegv_
 
 // Pfapack
-#define M_DSKPFA dskpfa_
-#define M_ZSKPFA zskpfa_
-#define M_DSKTRF dsktrf_
-#define M_ZSKTRF zsktrf_
+#define M_DSKPFA mvmc_dskpfa
+#define M_ZSKPFA mvmc_zskpfa
+#define M_DSKTRF mvmc_dsktrf
+#define M_ZSKTRF mvmc_zsktrf
 
 // pBLAS
 #define M_PDGEMV  pdgemv_
@@ -127,16 +127,16 @@ extern void M_ZGETRI(const int* n, double complex* a, const int* lda,
                      int* info );
 
 // pfapack
-extern int M_DSKPFA(const char *uplo, const char *mthd, const int *n,
+extern void M_DSKPFA(const char *uplo, const char *mthd, const int *n,
                     double *a, const int *lda, double *pfaff, int *iwork,
                     double *work, const int *lwork, int *info);
-extern int M_ZSKPFA(const char *uplo, const char *mthd, const int *n,
+extern void M_ZSKPFA(const char *uplo, const char *mthd, const int *n,
                     double complex *a, const int *lda, double complex *pfaff, int *iwork,
                     double complex *work, const int *lwork, double *rwork, int *info);
-extern int M_DSKTRF(const char *uplo, const char *mode, const int *n,
+extern void M_DSKTRF(const char *uplo, const char *mode, const int *n,
                     double *a, const int *lda, int *ipiv,
                     double *work, const int *lwork, int *info);
-extern int M_ZSKTRF(const char *uplo, const char *mode, const int *n,
+extern void M_ZSKTRF(const char *uplo, const char *mode, const int *n,
                     double complex *a, const int *lda, int *ipiv,
                     double complex *work, const int *lwork, int *info);
 extern void ltl2pfa_d(int n, double *A_, int ldA, int *iPiv, double *Pfa);
