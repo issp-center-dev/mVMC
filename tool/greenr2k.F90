@@ -889,8 +889,8 @@ SUBROUTINE read_corrfile()
      IF (calctype == 4) THEN
         cor(1:nr, 5:6, 1:norb, 1:norb, iwfc) = - cor(1:nr, 5:6, 1:norb, 1:norb, iwfc)
         DO iorb = 1, norb
-           cor(1, 5:6, iorb, iorb, iwfc) = cor(1, 5:6, iorb, iorb, iwfc) &
-           &                             + cor(1, 1:2, iorb, iorb, iwfc)
+           cor(ir0, 5:6, iorb, iorb, iwfc) = cor(ir0, 5:6, iorb, iorb, iwfc) &
+           &                               + cor(ir0, 1:2, iorb, iorb, iwfc)
         END DO
      END IF
      !
@@ -913,33 +913,40 @@ SUBROUTINE fourier_cor()
   USE fourier_val, ONLY : cor, cor_k, kvec, nwfc, nk, nr, nreq, norb, irv, phase
   IMPLICIT NONE
   !
-  INTEGER :: ik, ir, ireq
-  REAL(8) :: tpi = 2.0 * ACOS(-1d0), theta
-  COMPLEX(8),ALLOCATABLE :: fmat(:,:)
-  !
-  ALLOCATE(fmat(nk,nr), cor_k(nk,6,norb,norb,nwfc))
-  !
-  ! Matirx for Fourier trans. exp(-i k R)
-  !
-  DO ik = 1, nk
-     DO ir = 1, nr
-        fmat(ik,ir) = CMPLX(0d0, 0d0, KIND(1d0))
+  INTEGER :: ik, ir, ireq, iorb, jorb, iwfc
+  REAL(8) :: tpi = 2.0 * ACOS(-1d0), theta, charged_theta
+  COMPLEX(8), PARAMETER :: one = (1d0,0d0), zero = (0d0,0d0)
+  COMPLEX(8), ALLOCATABLE :: charged(:,:), neutral(:,:)
+
+  ALLOCATE(charged(nk,nr), neutral(nk,nr), cor_k(nk,6,norb,norb,nwfc))
+  DO ir = 1, nr
+     DO ik = 1, nk
+        charged(ik,ir) = zero
+        neutral(ik,ir) = zero
         DO ireq = 1, nreq(ir)
-           theta = - tpi * DOT_PRODUCT(kvec(1:3,ik), DBLE(irv(1:3,ireq,ir))) &
-           &     + phase(ireq,ir)
-           fmat(ik,ir) = fmat(ik,ir) + CMPLX(COS(theta), SIN(theta), KIND(1d0))
+           theta = -tpi * DOT_PRODUCT(kvec(1:3,ik), DBLE(irv(1:3,ireq,ir)))
+           charged_theta = theta + phase(ireq,ir)
+           charged(ik,ir) = charged(ik,ir) + CMPLX(COS(charged_theta), SIN(charged_theta), KIND(1d0))
+           neutral(ik,ir) = neutral(ik,ir) + CMPLX(COS(theta), SIN(theta), KIND(1d0))
         END DO
-        fmat(ik,ir) = fmat(ik,ir) / DBLE(nreq(ir))
-     END DO ! ir = 1, nr
-  END DO ! ik = 1, nk
-  !
-  CALL zgemm('N', 'N', nk, 6*norb*norb*nwfc, nr, CMPLX(1d0, 0d0, KIND(1d0)), fmat, nk, &
-  &          cor, nr, CMPLX(0d0,0d0,KIND(1d0)), cor_k, nk)
-  !
-  cor_k(1:nk,1:2,1:norb,1:norb,1:nwfc) = cor_k(1:nk,1:2,1:norb,1:norb,1:nwfc)
-  cor_k(1:nk,3:6,1:norb,1:norb,1:nwfc) = cor_k(1:nk,3:6,1:norb,1:norb,1:nwfc) / dble(nr)
-  !
-  DEALLOCATE(fmat, cor)
+        charged(ik,ir) = charged(ik,ir) / DBLE(nreq(ir))
+        neutral(ik,ir) = neutral(ik,ir) / DBLE(nreq(ir))
+     END DO
+  END DO
+
+  ! A boundary crossing twists a single fermion. The two phases within
+  ! each local spin or density cancel, including for transverse spin.
+  DO iwfc = 1, nwfc
+     DO iorb = 1, norb
+        DO jorb = 1, norb
+           CALL zgemm('N', 'N', nk, 2, nr, one, charged, nk, &
+           &          cor(1,1,jorb,iorb,iwfc), nr, zero, cor_k(1,1,jorb,iorb,iwfc), nk)
+           CALL zgemm('N', 'N', nk, 4, nr, one/DBLE(nr), neutral, nk, &
+           &          cor(1,3,jorb,iorb,iwfc), nr, zero, cor_k(1,3,jorb,iorb,iwfc), nk)
+        END DO
+     END DO
+  END DO
+  DEALLOCATE(charged, neutral, cor)
   !
 END SUBROUTINE fourier_cor
 !
