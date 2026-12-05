@@ -201,6 +201,7 @@ file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_update_weight.py DESTINATION ${CMA
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_opttrans.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/test_opttrans_output.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_version.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_real_correlation_input.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_varbin.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_multidef.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_git_hash.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
@@ -1055,6 +1056,9 @@ endif()
 # The post-processing tool greenr2k (exit status, file names with '/',
 # the HPhi FullDiag layout); no MPI variant is needed.
 add_test(NAME Greenr2k_Tool COMMAND ${PYTHON_EXECUTABLE} runtest_greenr2k.py)
+
+add_test(NAME Greenr2k_TwistedBoundary COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_greenr2k_twist.py
+         $<TARGET_FILE:greenr2k>)
 
 add_python_vmc_test_doublon_only(DoublonOnly_GreenFunc2)
 add_test(NAME DoublonOnly_GreenFunc2_Complex
@@ -3013,6 +3017,17 @@ if(MPI_FOUND)
         ENVIRONMENT "OMP_NUM_THREADS=1" PROCESSORS 2)
 endif()
 
+add_test(NAME Real_Correlation_Input
+    COMMAND ${PYTHON_EXECUTABLE} runtest_real_correlation_input.py $<TARGET_FILE:vmc.out>)
+set_tests_properties(Real_Correlation_Input PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
+if(MPI_FOUND)
+    add_test(NAME Real_Correlation_Input_mpi
+        COMMAND ${PYTHON_EXECUTABLE} runtest_real_correlation_input.py $<TARGET_FILE:vmc.out>
+                ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+    set_tests_properties(Real_Correlation_Input_mpi PROPERTIES
+        ENVIRONMENT "OMP_NUM_THREADS=1" PROCESSORS 2 LABELS requires_mpi)
+endif()
+
 # Binary parameter output must contain every real and imaginary component.
 add_test(NAME Varbin_Output
     COMMAND ${PYTHON_EXECUTABLE} runtest_varbin.py $<TARGET_FILE:vmc.out>)
@@ -3024,6 +3039,14 @@ if(MPI_FOUND)
     set_tests_properties(Varbin_Output_mpi PROPERTIES
         ENVIRONMENT "OMP_NUM_THREADS=1;MVMC_MPI_PROCS=2;MVMC_MPIEXEC=${MPIEXEC_EXECUTABLE};MVMC_MPIEXEC_NUMPROC_FLAG=${MPIEXEC_NUMPROC_FLAG}"
         PROCESSORS 2 TIMEOUT 300)
+endif()
+
+add_test(NAME TextRestart_Records COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_restart_records.py
+         $<TARGET_FILE:vmc.out>)
+if(MPI_FOUND AND MPIEXEC_EXECUTABLE)
+  add_test(NAME TextRestart_Records_mpi COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_restart_records.py
+           $<TARGET_FILE:vmc.out> ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+  set_tests_properties(TextRestart_Records_mpi PROPERTIES PROCESSORS 2)
 endif()
 
 # MultiDef rejects invalid initialization collectively and preserves each group.

@@ -29,8 +29,11 @@ os.chdir(workdir)
 bin_to_test = os.path.join(rootdir, "..", "..", "src", "mVMC", "vmc.out")
 mpi_command = 'mpirun'
 
-#result = subprocess.call([bin_to_test, "-s", "%s/StdFace.def" % refdir])
-result = subprocess.call(["%s -np 4" % mpi_command,bin_to_test, "-s", "%s/StdFace.def" % refdir, "%s/initial.def" % refdir])
+command = [mpi_command, "-np", "4", bin_to_test, "-s", os.path.join(refdir, "StdFace.def")]
+initial = os.path.join(refdir, "initial.def")
+if os.path.isfile(initial):
+    command.append(initial)
+result = subprocess.call(command)
 if result != 0:
     sys.exit(result)
 

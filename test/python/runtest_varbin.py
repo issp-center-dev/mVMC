@@ -48,16 +48,16 @@ def prepare_case(directory, complex_type, gutz_count, mode):
               ["{} 4.0".format(i) for i in range(4)])
     write_def(directory, "gutzwilleridx.def", "NGutzwillerIdx", gutz_count,
               ["{} {}".format(i, i % gutz_count) for i in range(4)] +
-              ["{} 1".format(i) for i in range(gutz_count)], complex_type)
+              ["{} 1".format(i) for i in range(gutz_count)], 0)
     write_def(directory, "orbitalidx.def", "NOrbitalIdx", 16,
               ["{} {} {} 1".format(i, j, 4*i+j)
                for i in range(4) for j in range(4)] +
               ["{} 1".format(i) for i in range(16)], complex_type)
     write_def(directory, "qptransidx.def", "NQPTrans", 1,
               ["0 1.0 0.0"] + ["0 {0} {0} 1".format(i) for i in range(4)])
-    # Use nonzero, distinct components throughout, including beyond the old
+    # Use distinct complex orbital components, including beyond the old
     # truncated prefix. The final orbital matrix is not a separable rank-one form.
-    parameters = [(0.05 + 0.03*i, complex_type*(0.02 + 0.01*i))
+    parameters = [(0.05 + 0.03*i, 0.0)
                   for i in range(gutz_count)]
     parameters += [(0.5 + 0.13*i + 0.17*j + 0.09*((i*j+2) % 5),
                     complex_type*0.03*(i+2*j+1))

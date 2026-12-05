@@ -387,23 +387,28 @@ static int CheckProjectionAllocationSizes(int nsite, int nQPTrans) {
 }
 
 char *ReadBuffIntCmpFlg(FILE *fp, int *iNbuf, int *iComplexFlag) {
-  char *cerr;
-  char ctmp[D_FileNameMax];
-  char ctmp2[D_FileNameMax];
-  cerr = fgets(ctmp, sizeof(ctmp) / sizeof(char), fp);
-  if (cerr != NULL) {
-    cerr = fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp);
-    sscanf(ctmp2, "%s %d\n", ctmp, iNbuf); //2
-    if (*iNbuf == 0) {
-      cerr = NULL;
-      fprintf(stderr, "error: Number of components defined in the 2nd line is set as 0 or illegal header.\n");
-      fprintf(stderr, "error: 2nd line %s", ctmp2);
-    } else {
-      cerr = fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp);
-      sscanf(ctmp2, "%s %d\n", ctmp, iComplexFlag);
-    }
+  char line[D_FileNameMax];
+  if (fgets(line, sizeof(line), fp) == NULL || fgets(line, sizeof(line), fp) == NULL)
+    return NULL;
+  if (sscanf(line, "%*s %d", iNbuf) != 1 || *iNbuf == 0) {
+    fprintf(stderr, "error: Number of components defined in the 2nd line is set as 0 or illegal header.\n");
+    fprintf(stderr, "error: 2nd line %s", line);
+    return NULL;
   }
-  return cerr;
+  if (fgets(line, sizeof(line), fp) == NULL) return NULL;
+  /* A separator in older headers leaves the caller's default type in place. */
+  sscanf(line, "%*s %d", iComplexFlag);
+  return "";  /* Non-NULL indicates success to the definition reader. */
+}
+
+static char *ReadRealCorrelationHeader(FILE *fp, int *count, const char *factor) {
+  int complexFlag = 0;
+  char *status = ReadBuffIntCmpFlg(fp, count, &complexFlag);
+  if (status != NULL && complexFlag != 0) {
+    fprintf(stderr, "Error: %s requires ComplexType 0 (got %d).\n", factor, complexFlag);
+    return NULL;
+  }
+  return status;
 }
 
 void SetDefaultValuesModPara(int *buf, double *bufDouble);
@@ -825,15 +830,15 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
             break;
 
           case KWGutzwiller:
-            cerr = ReadBuffIntCmpFlg(fp, &bufInt[IdxNGutz], &iComplexFlgGutzwiller);
+            cerr = ReadRealCorrelationHeader(fp, &bufInt[IdxNGutz], "Gutzwiller");
             break;
 
           case KWJastrow:
-            cerr = ReadBuffIntCmpFlg(fp, &bufInt[IdxNJast], &iComplexFlgJastrow);
+            cerr = ReadRealCorrelationHeader(fp, &bufInt[IdxNJast], "Jastrow");
             break;
 
           case KWSpinJastrow:
-            cerr = ReadBuffIntCmpFlg(fp, &bufInt[IdxNSpinJast], &iComplexFlgSpinJastrow);
+            cerr = ReadRealCorrelationHeader(fp, &bufInt[IdxNSpinJast], "SpinJastrow");
             break;
 
 //RBM
@@ -1558,7 +1563,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
     FlagLsExplicit =
         strcmp(cFileNameListFile[KWLsTrans], "") != 0 ||
         strcmp(cFileNameListFile[KWLsInterAll], "") != 0;
-    AllComplexFlag = iComplexFlgGutzwiller + iComplexFlgJastrow + iComplexFlgSpinJastrow + iComplexFlgDH2; //TBC
+    AllComplexFlag = iComplexFlgDH2;
     AllComplexFlag += iComplexFlgDH4 + iComplexFlgOrbital;//TBC
     AllComplexFlag += iComplexFlgGeneralRBM_PhysLayer
                     + iComplexFlgGeneralRBM_HiddenLayer
@@ -2460,21 +2465,21 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
           break;
 
         case KWGutzwiller: /*gutzwilleridx.def---------------------------------*/
-          if (GetInfoGutzwiller(fp, GutzwillerIdx, OptFlag, iComplexFlgGutzwiller, &count_idx, Nsite, NGutzwillerIdx,
+          if (GetInfoGutzwiller(fp, GutzwillerIdx, OptFlag, 0, &count_idx, Nsite, NGutzwillerIdx,
                                 defname) != 0)
             info = 1;
           break;
 
         case KWJastrow:
           fidx = NGutzwillerIdx;
-          if (GetInfoJastrow(fp, JastrowIdx, OptFlag, iComplexFlgJastrow, &count_idx, fidx, Nsite, NJastrowIdx,
+          if (GetInfoJastrow(fp, JastrowIdx, OptFlag, 0, &count_idx, fidx, Nsite, NJastrowIdx,
                              defname) != 0)
             info = 1;
           break;
 
         case KWSpinJastrow:
           fidx = NGutzwillerIdx + NJastrowIdx;
-          if (GetInfoJastrow(fp, SpinJastrowIdx, OptFlag, iComplexFlgSpinJastrow, &count_idx, fidx, Nsite, NSpinJastrowIdx,
+          if (GetInfoJastrow(fp, SpinJastrowIdx, OptFlag, 0, &count_idx, fidx, Nsite, NSpinJastrowIdx,
                              defname) != 0)
             info = 1;
           break;
@@ -2980,10 +2985,56 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
   return 0;
 }
 
+static int ReadRealCorrelationValues(FILE *fp, const char *file, const char *factor,
+                                     int headerCount, int count, int offset) {
+  int info = 0;
+  fprintf(stdout, "Read %s File. \n", factor);
+  if (headerCount != count) {
+    fprintf(stderr, "Error in %s: %s expects %d parameters, got %d.\n",
+            file, factor, count, headerCount);
+    return 1;
+  }
+  if (count == 0) return 0;
+
+  unsigned char *seen = calloc((size_t)count, sizeof(*seen));
+  if (seen == NULL) {
+    fprintf(stderr, "Error: memory allocation failed for %s.\n", factor);
+    return 1;
+  }
+  for (int row = 0; row < count; row++) {
+    int idx;
+    double realPart, imagPart;
+    if (fscanf(fp, "%d %lf %lf", &idx, &realPart, &imagPart) != 3) {
+      fprintf(stderr, "Error in %s: invalid parameter row %d in %s.\n", file, row + 1, factor);
+      info = 1;
+      break;
+    }
+    if (idx < 0 || idx >= count) {
+      fprintf(stderr, "Error in %s: index %d out of range [0, %d) in %s.\n", file, idx, count, factor);
+      info = 1;
+      break;
+    }
+    if (seen[idx]) {
+      fprintf(stderr, "Error in %s: duplicated index %d in %s.\n", file, idx, factor);
+      info = 1;
+      break;
+    }
+    if (imagPart != 0.0) {
+      fprintf(stderr, "Error in %s: %s[%d] requires a zero imaginary part.\n", file, factor, idx);
+      info = 1;
+      break;
+    }
+    seen[idx] = 1;
+    Proj[offset + idx] = realPart;
+  }
+  free(seen);
+  return info;
+}
+
 int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
   FILE *fp;
   char defname[D_FileNameMax];
-  char ctmp[D_FileNameMax], ctmp2[256];
+  char header[D_FileNameMax];
   int iKWidx = 0;
   int i, idx;
   int rank;
@@ -2992,104 +3043,33 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
   int iNTotalIdx;
   double tmp_real, tmp_comp;
   MPI_Comm_rank(comm, &rank);
-  char *cerr;
   if (rank == 0) {
     for (iKWidx = KWInGutzwiller; iKWidx < KWIdxInt_end; iKWidx++) {
       strcpy(defname, cFileNameListFile[iKWidx]);
       if (strcmp(defname, "") == 0) continue;
       fp = fopen(defname, "r");
-      if (fp == NULL) {
-        info = ReadDefFileError(defname);
-        continue;
+      if (fp == NULL) return ReadDefFileError(defname);
+      if (fgets(header, sizeof(header), fp) == NULL ||
+          fgets(header, sizeof(header), fp) == NULL || sscanf(header, "%*s %d", &idx) != 1 ||
+          fgets(header, sizeof(header), fp) == NULL ||
+          fgets(header, sizeof(header), fp) == NULL ||
+          fgets(header, sizeof(header), fp) == NULL) {
+        fclose(fp);
+        return ReadDefFileError(defname);
       }
-      /*=======================================================================*/
-      cerr = fgets(ctmp, sizeof(ctmp) / sizeof(char), fp);//1
-      if(cerr == NULL) return -1;
-      cerr = fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp);//2
-      if(cerr == NULL) return -1;
-      sscanf(ctmp2, "%s %d\n", ctmp, &idx);
-      cerr = fgets(ctmp, sizeof(ctmp) / sizeof(char), fp);//3
-      if(cerr == NULL) return -1;
-      cerr = fgets(ctmp, sizeof(ctmp) / sizeof(char), fp);//4
-      if(cerr == NULL) return -1;
-      cerr = fgets(ctmp, sizeof(ctmp) / sizeof(char), fp);//5
-      if(cerr == NULL) return -1;
 
       switch (iKWidx) {
         //get idx
 
         case KWInGutzwiller:
-          fprintf(stdout, "Read InGutzwiller File. \n");
-          if (idx != NGutzwillerIdx) {
-            info = 1;
-            continue;
-          }
-          count = 0;
-          for (i = 0; i < NGutzwillerIdx; i++) {
-            fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp);
-            Proj[idx+count] = tmp_real + I * tmp_comp;
-          }
+          info = ReadRealCorrelationValues(fp, defname, "InGutzwiller", idx, NGutzwillerIdx, 0);
           break;
-
         case KWInJastrow:
-          fprintf(stdout, "Read InJastrow File. \n");
-          if (idx != NJastrowIdx) {
-            info = 1;
-            continue;
-          }
-          count = NGutzwillerIdx;
-          for (i = count; i < count + NJastrowIdx; i++) {
-            fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp);
-            Proj[idx+count] = tmp_real + I * tmp_comp;
-          }
+          info = ReadRealCorrelationValues(fp, defname, "InJastrow", idx, NJastrowIdx, NGutzwillerIdx);
           break;
-
         case KWInSpinJastrow:
-          fprintf(stdout, "Read InSpinJastrow File. \n");
-          if (idx != NSpinJastrowIdx) {
-            info = 1;
-            break;
-          }
-          count = NGutzwillerIdx + NJastrowIdx;
-          if (NSpinJastrowIdx > 0) {
-            int *seen = (int *)calloc(NSpinJastrowIdx, sizeof(int));
-            if (seen == NULL) {
-              fprintf(stderr, "Error: memory allocation failed in InSpinJastrow parser.\n");
-              info = 1;
-              break;
-            }
-            for (i = 0; i < NSpinJastrowIdx; i++) {
-              if (fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp) != 3) {
-                fprintf(stderr, "Error in %s: invalid parameter row %d in InSpinJastrow.\n", defname, i + 1);
-                info = 1;
-                break;
-              }
-              if (idx < 0 || idx >= NSpinJastrowIdx) {
-                fprintf(stderr, "Error in %s: index %d out of range [0, %d) in InSpinJastrow.\n",
-                        defname, idx, NSpinJastrowIdx);
-                info = 1;
-                break;
-              }
-              if (seen[idx] != 0) {
-                fprintf(stderr, "Error in %s: duplicated index %d in InSpinJastrow.\n", defname, idx);
-                info = 1;
-                break;
-              }
-              seen[idx] = 1;
-              Proj[idx+count] = tmp_real + I * tmp_comp;
-            }
-            if (info == 0) {
-              for (i = 0; i < NSpinJastrowIdx; i++) {
-                if (seen[i] == 0) {
-                  fprintf(stderr, "Error in %s: missing index %d in InSpinJastrow.\n", defname, i);
-                  info = 1;
-                  break;
-                }
-              }
-            }
-            free(seen);
-            if (info != 0) break;
-          }
+          info = ReadRealCorrelationValues(fp, defname, "InSpinJastrow", idx, NSpinJastrowIdx,
+                                           NGutzwillerIdx + NJastrowIdx);
           break;
 
         case KWInDH2:

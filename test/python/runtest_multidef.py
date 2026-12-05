@@ -10,6 +10,7 @@ import signal
 import subprocess
 import tempfile
 
+from backflow_def_helper import write_chain_nn_backflow
 from runtest_varbin import prepare_case
 
 
@@ -48,13 +49,17 @@ def check_failure(result, diagnostic):
         raise AssertionError("input error caused a signal/sanitizer failure:\n" + output)
 
 
-def fixture(path, seed=2468, split=1):
+def fixture(path, seed=2468, split=1, backflow=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     prepare_case(path, complex_type=0, gutz_count=1, mode=1)
     modpara = path / "modpara.def"
     modpara.write_text(modpara.read_text().replace(
         "RndSeed 2468", "RndSeed {}".format(seed)).replace(
         "NSplitSize 1", "NSplitSize {}".format(split)))
+    if backflow:
+        write_chain_nn_backflow(path, length=4, compact=True)
+        with (path / "namelist.def").open("a") as names:
+            names.write("BF bf.def\nBFRange rangebf.def\n")
 
 
 def check_same_output(reference, actual):
@@ -124,6 +129,20 @@ def main():
         case("unreadable_list", lambda d: invalid(
             d, 1, None, "incomplete or unreadable", list_name="."))
         if args.ranks > 1:
+            def bad_group_restart(directory):
+                names = ("good", "bad")
+                for name in names:
+                    fixture(directory / name)
+                (directory / "bad/initial.def").write_text("0 0\n")
+                (directory / "dirs").write_text("\n".join(names) + "\n")
+                result = run(binary, directory,
+                             ["-m", "2", "dirs", "namelist.def", "initial.def"],
+                             args.ranks, args.mpi, "run.log")
+                check_failure(result, "incomplete restart record")
+                if any((directory / name / "output/zvo_var_007.dat").exists() for name in names):
+                    raise AssertionError("a group measured after another group's restart failed")
+            case("other_group_restart", bad_group_restart)
+
             case("short_list", lambda d: invalid(d, args.ranks, ".\n", "incomplete"))
             # A nonzero world rank owns the failing group. Other roots must not
             # proceed into ReadDefFile (the valid group has no namelist).
@@ -134,33 +153,37 @@ def main():
                     raise AssertionError("another group read input after chdir failure")
             case("other_group_chdir", late_chdir)
 
-    def normal(directory, groups, split=1, long_name=False):
+    def normal(directory, groups, split=1, long_name=False, backflow_groups=()):
         group_sizes = [args.ranks // groups + (i < args.ranks % groups)
                        for i in range(groups)]
         names = []
+        # Use the default identity BackFlow and the same orbital seed as the reference.
+        inputs = ["namelist.def"] if backflow_groups else ["namelist.def", "initial.def"]
         for index, size in enumerate(group_sizes):
             name = ("a" * 120 + "/" + "b" * 134 if long_name
                     else "group_{}".format(index))
             names.append(name)
             # Give each directory distinct input for its independent-run comparison.
             seed = 2468 + 17 * index
-            fixture(directory / name, seed, split)
+            fixture(directory / name, seed, split, index in backflow_groups)
             reference = directory / "reference_{}".format(index)
-            fixture(reference, seed, split)
+            fixture(reference, seed, split, index in backflow_groups)
             code, output = run(binary, reference,
-                               ["-e", "namelist.def", "initial.def"],
+                               ["-e"] + inputs,
                                size, args.mpi, "run.log")
             if code:
                 raise AssertionError("independent run failed:\n" + output)
         # Exercise all fscanf-style whitespace, and EOF without a final newline.
         (directory / "dirs").write_text(" \n\t" + "\t \n".join(names))
         code, output = run(binary, directory,
-                           ["-m", str(groups), "dirs", "namelist.def", "initial.def"],
+                           ["-m", str(groups), "dirs"] + inputs,
                            args.ranks, args.mpi, "run.log")
         if code:
             raise AssertionError("MultiDef run failed:\n" + output)
         if args.ranks % groups and "load imbalance" not in output:
             raise AssertionError("missing load imbalance diagnostic")
+        if output.count("BackFlow non-FSZ path:") != len(backflow_groups):
+            raise AssertionError("expected one BackFlow path report per BackFlow group")
         for index, name in enumerate(names):
             check_same_output(directory / "reference_{}".format(index), directory / name)
 
@@ -169,6 +192,9 @@ def main():
             case("groups_{}".format(groups), lambda d, g=groups: normal(d, g))
         if args.ranks >= 2:
             case("inner_split_2", lambda d: normal(d, max(1, args.ranks // 2), split=2))
+            for name, bf_groups in (("plain_backflow", (1,)), ("backflow_plain", (0,)),
+                                    ("backflow_backflow", (0, 1))):
+                case(name, lambda d, bf=bf_groups: normal(d, 2, backflow_groups=bf))
         case("name_boundary_255", lambda d: normal(d, 1, long_name=True))
         def overridden_mode(directory):
             fixture(directory / "expert")

@@ -59,13 +59,16 @@ def read_modpara_int(filename, key):
 
 def set_all_complex_types(workdir, value):
     for filename in glob.glob(os.path.join(workdir, "*.def")):
+        factor_type = value
         result = []
         changed = False
         with open(filename) as source:
             for line in source:
                 words = line.split()
+                if words and words[0] in ("NGutzwillerIdx", "NJastrowIdx", "NSpinJastrowIdx"):
+                    factor_type = 0
                 if words and words[0] == "ComplexType":
-                    result.append("ComplexType       {}\n".format(value))
+                    result.append("ComplexType       {}\n".format(factor_type))
                     changed = True
                 else:
                     result.append(line)

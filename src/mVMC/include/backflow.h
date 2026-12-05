@@ -2,6 +2,7 @@
 #define _BACKFLOW
 
 #include <stdio.h>
+#include "mvmc_mpi.h"
 
 int BFComputeSizes(int nBackFlowIdx, int nrange, int nzBF,
                    int *nrangeIdx, int *nBFIdxTotal, int *nProjBF);
@@ -15,7 +16,7 @@ int BFReadRange(FILE *fp, const char *defname);
 int BFReadDefinition(FILE *fp, int *optFlag, int *countIdx, const char *defname);
 void BFBindDefTables(int **pInt);
 void BFFreeDefTables(void);
-void BFAllocRuntime(void);
+void BFAllocRuntime(MPI_Comm comm);
 void BFFreeRuntime(void);
 void BFInitParameters(void);
 void BFSetupIndex(void);

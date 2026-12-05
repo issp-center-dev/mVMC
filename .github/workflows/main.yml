@@ -274,3 +274,12 @@ jobs:
             exit 1
           fi
           grep 'GC refinement requires MPFR and GMP development packages' ../required.log
+      - name: Run production Hubbard calculation without refinement
+        shell: bash
+        run: |
+          cmake -S . -B ../build-production -DCONFIG=gcc -DTesting=OFF \
+            -DUSE_GEMMT=OFF -DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON -DUSE_SCALAPACK=OFF
+          cmake --build ../build-production --target vmc.out --parallel 2
+          cd ../build-production
+          src/mVMC/vmc.out -s "$GITHUB_WORKSPACE/test/python/data/HubbardChain/StdFace.def"
+          test -s output/zqp_opt.dat

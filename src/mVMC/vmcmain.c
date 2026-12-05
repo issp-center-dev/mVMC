@@ -27,6 +27,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  *-------------------------------------------------------------*/
 /* #include "fjcoll.h" */
 #include "vmcmain.h"
+#include "krylov_final_state.h"
 #include "physcal_lanczos.h"
 #include "physcal_lanczos2.h"
 #include "power_lanczos_stabilized.h"
@@ -917,6 +918,14 @@ static void exitAfterOptionCheck(int status) {
   exit(status); /* not reached */
 }
 
+static void freeCalculationMemory(MPI_Comm comm0, int rank0) {
+  if(rank0==0) fprintf(stdout,"Start: Free Memory.\n");
+  if (FlagGrandCanonical != 0) GCComponentFinalize(comm0);
+  FreeMemory();
+  FreeMemoryDef();
+  if(rank0==0) fprintf(stdout,"End: Free Memory.\n");
+}
+
 int main(int argc, char* argv[])
 {
   /* input file name */
@@ -1128,7 +1137,7 @@ int main(int argc, char* argv[])
 
   StartTimer(12);
   if(rank0==0) fprintf(stdout,"Start: Set memories.\n");
-  SetMemory();
+  SetMemory(comm0);
   if (FlagGrandCanonical != 0 && GCComponentInit() != GC_MALL_OK) {
     if (rank0 == 0)
       fprintf(stderr, "Error: GC component initialization failed.\n");
@@ -1166,16 +1175,28 @@ int main(int argc, char* argv[])
   /* initialize variational parameters */
   if(rank0==0) fprintf(stdout,"Start: Initialize parameters.\n");
   InitParameter(); /* Run parallelly for synchronization of random generator */
-  if(flagReadInitPara>0 && rank0==0) ReadInitParameter(fileInitPara);
-  //[s] add read parameters respectively
-  if(rank0==0){
-    if(!ReadInputParameters(fileDefList, comm0)==0){
-      //[ToDo]: Add Error procedure
-      info=1;
-    }
+  int localInputError = 0;
+  if (rank0 == 0) {
+    localInputError = (flagReadInitPara && ReadInitParameter(fileInitPara) != 0) ||
+                      ReadInputParameters(fileDefList, comm0) != 0;
+    free(cFileNameListFile);
   }
-  // free fileDefList
-  if(rank0==0) free(cFileNameListFile);
+  /* A failed MultiDef group must stop the job before any group measures.
+   * Finalize collectively so the launcher drains the reader's diagnostic. */
+  MPI_Allreduce(&localInputError, &info, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+  if (info != 0) {
+    int worldRank;
+    MPI_Comm_rank(MPI_COMM_WORLD, &worldRank);
+    fflush(stderr);
+    freeCalculationMemory(comm0, rank0);
+#ifdef _mpi_use
+    MPI_Comm_free(&comm2);
+    MPI_Comm_free(&comm1);
+#endif
+    MPI_Comm_free(&comm0);
+    MPI_Finalize();
+    return worldRank == 0 ? EXIT_FAILURE : EXIT_SUCCESS;
+  }
   if(rank0==0) fprintf(stdout,"End  : Initialize parameters.\n");
   //[e] add read parameters respectively
 
@@ -1226,11 +1247,7 @@ int main(int argc, char* argv[])
   /* close output files */
   if(rank0==0) CloseFile(rank0);
 
-  if(rank0==0) fprintf(stdout,"Start: Free Memory.\n");
-  if (FlagGrandCanonical != 0) GCComponentFinalize(comm0);
-  FreeMemory();
-  FreeMemoryDef();
-  if(rank0==0) fprintf(stdout,"End: Free Memory.\n");
+  freeCalculationMemory(comm0, rank0);
 
 #ifdef _mpi_use
   MPI_Comm_free(&comm2);
@@ -1799,9 +1816,14 @@ void initMultiDefMode(int nMultiDef, char *fileDirList, MPI_Comm comm_parent, MP
 
   /* Validate before division, communicator splitting, or allocation. */
   if(nMultiDef<=0 || size<nMultiDef) {
-    if(rank==0) fprintf(stderr,"error: -m: N must be between 1 and MPI size (%d).\n",size);
-    /* Abort rather than exit(EXIT_FAILURE) on every rank: see exitAfterOptionCheck. */
-    MPI_Abort(comm_parent, EXIT_FAILURE);
+    if (rank == 0) {
+      fprintf(stderr,"error: -m: N must be between 1 and MPI size (%d).\n",size);
+      fflush(stderr);
+    }
+    /* All ranks parsed the same command line. Finalize normally so the
+     * launcher drains stderr. A single failing rank supplies the job status. */
+    MPI_Finalize();
+    exit(rank == 0 ? EXIT_FAILURE : EXIT_SUCCESS);
   } else if(size%nMultiDef!=0) {
     if(rank==0) fprintf(stderr,"warning: load imbalance. MPI_size=%d nMultiDef=%d\n",size,nMultiDef);
   }
