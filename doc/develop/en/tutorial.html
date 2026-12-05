@@ -289,6 +289,16 @@ optimized variational parameters.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>Path/vmc.out<span class="w"> </span>-e<span class="w"> </span>namelist.def<span class="w"> </span>output/zqp_opt.dat
 </pre></div>
 </div>
+<p>An explicitly requested text restart must contain at least one complete record.
+Each record has six fields for the two energy moments, followed by one triplet
+(real part, imaginary part, uncertainty) per variational parameter.
+The writer puts each record on one line. A manually supplied record can wrap
+onto continuation lines. If several records are present, mVMC uses the last
+one after checking them all.
+The v1.4.0 single-sample <code class="docutils literal notranslate"><span class="pre">zqp_opt.dat</span></code> (<code class="docutils literal notranslate"><span class="pre">NSROptItrSmp=1</span></code>) omitted
+the imaginary components and cannot restore a complex state. Use a complete
+row from the same run’s text <code class="docutils literal notranslate"><span class="pre">zvo_var_*.dat</span></code> or a compatible multi-sample
+checkpoint, if available.</p>
 <p>After the calculation finishes, the following files are outputted in
 <code class="docutils literal notranslate"><span class="pre">output/</span></code> directory.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">zvo_cisajs_001</span><span class="o">.</span><span class="n">dat</span>

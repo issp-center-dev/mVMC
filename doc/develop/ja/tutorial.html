@@ -284,6 +284,13 @@ gnuplotを用いる場合には、次のようにして表示することが出�
 <code class="docutils literal notranslate"><span class="pre">&quot;namelist.dat&quot;</span></code> の後ろに <code class="docutils literal notranslate"><span class="pre">&quot;zqp_opt.dat&quot;</span></code> を付け加えることで、
 一つ前の計算で最適化された変分パラメータを使用した計算が行われます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">$</span>&#160; <span class="pre">&quot;パス&quot;/vmc.out</span> <span class="pre">-e</span> <span class="pre">namelist.def</span> <span class="pre">output/zqp_opt.dat</span></code></p>
+<p>テキストの再開ファイルを指定する場合、完全なレコードが1件以上必要です。
+各レコードはエネルギーの一次・二次モーメントを表す6列と、変分パラメータごとの
+3列（実部、虚部、不確かさ）からなります。出力は1レコード1行ですが、手書きのレコードは複数行に分けられます。
+複数のレコードがある場合はすべて検査し、最後のレコードを使用します。
+v1.4.0 で <code class="docutils literal notranslate"><span class="pre">NSROptItrSmp=1</span></code> として保存した <code class="docutils literal notranslate"><span class="pre">zqp_opt.dat</span></code> は虚部が欠けており、
+複素状態を復元できません。同じ計算のテキスト版 <code class="docutils literal notranslate"><span class="pre">zvo_var_*.dat</span></code> の完全な行、
+または互換形式で保存した複数サンプルのチェックポイントを使用してください。</p>
 <div class="line-block">
 <div class="line">計算が終了すると以下のファイルが <code class="docutils literal notranslate"><span class="pre">output/</span></code>
 ディレクトリに出力されます。</div>
