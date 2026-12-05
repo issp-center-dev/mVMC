@@ -808,9 +808,9 @@ Parameters for the numerical condition
    :math:`S_z`-conserved system and ``1`` for the
    :math:`S_z`-unconserved system.)
 
-   **Description :** If it is ``0``, only the real part of the
-   variational parameters are optimized. And the real and the imaginary
-   part of them are optimized if this parameter is ``1``.
+   **Description :** Use ``0`` to optimize real parts only, or ``1`` to optimize both parts
+   of parameters that support complex values. The generated Gutzwiller and
+   Jastrow parameters are real for both settings.
 
 -  ``OutputMode``
 

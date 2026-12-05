@@ -2201,14 +2201,13 @@ parameters <span class="math notranslate nohighlight">\(g_i\)</span>.</p>
 </li>
 <li><p>[ string02 ]</p>
 <p><strong>Type :</strong> string-type (blank parameter not allowed)</p>
-<p><strong>Description :</strong> A keyword for indicating the double or complex type
-of variational parameters <span class="math notranslate nohighlight">\(g_i\)</span>. You can freely give a name of
-the keyword.</p>
+<p><strong>Description :</strong> A label for the parameter type (for example,
+<code class="docutils literal notranslate"><span class="pre">ComplexType</span></code>).</p>
 </li>
 <li><p>[ int02 ]</p>
 <p><strong>Type :</strong> int-type (blank parameter not allowed)</p>
-<p><strong>Description :</strong> An integer indicates the double or complex type of
-variational parameters <span class="math notranslate nohighlight">\(g_i\)</span> (0: double, 1: complex).</p>
+<p><strong>Description :</strong> Use <code class="docutils literal notranslate"><span class="pre">0</span></code> for the real-valued Gutzwiller parameters <span class="math notranslate nohighlight">\(g_i\)</span>.
+A nonzero type is rejected even when the pair orbitals are complex.</p>
 </li>
 <li><p>[ int03 ]</p>
 <p><strong>Type :</strong> int-type (blank parameter not allowed)</p>
@@ -2300,14 +2299,13 @@ parameters <span class="math notranslate nohighlight">\(v_{ij}\)</span>.</p>
 </li>
 <li><p>[ string02 ]</p>
 <p><strong>Type :</strong> string-type (blank parameter not allowed)</p>
-<p><strong>Description :</strong> A keyword for indicating the double or complex type
-of variational parameters <span class="math notranslate nohighlight">\(v_{ij}\)</span>. You can freely give a name
-of the keyword.</p>
+<p><strong>Description :</strong> A label for the parameter type (for example,
+<code class="docutils literal notranslate"><span class="pre">ComplexType</span></code>).</p>
 </li>
 <li><p>[ int02 ]</p>
 <p><strong>Type :</strong> int-type (blank parameter not allowed)</p>
-<p><strong>Description :</strong> An integer indicates the double or complex type of
-variational parameters <span class="math notranslate nohighlight">\(v_{ij}\)</span> (0: double, 1: complex).</p>
+<p><strong>Description :</strong> Use <code class="docutils literal notranslate"><span class="pre">0</span></code> for the real-valued Jastrow parameters <span class="math notranslate nohighlight">\(v_{ij}\)</span>.
+A nonzero type is rejected even when the pair orbitals are complex.</p>
 </li>
 <li><p>[ int03 ], [ int04 ]</p>
 <p><strong>Type :</strong> int-type (blank parameter not allowed)</p>
@@ -2399,14 +2397,13 @@ parameters <span class="math notranslate nohighlight">\(v^s_{ij}\)</span>.</p>
 </li>
 <li><p>[ string02 ]</p>
 <p><strong>Type :</strong> string-type (blank parameter not allowed)</p>
-<p><strong>Description :</strong> A keyword for indicating the double or complex type
-of variational parameters <span class="math notranslate nohighlight">\(v^s_{ij}\)</span>. You can freely give a
-name of the keyword.</p>
+<p><strong>Description :</strong> A label for the parameter type (for example,
+<code class="docutils literal notranslate"><span class="pre">ComplexType</span></code>).</p>
 </li>
 <li><p>[ int02 ]</p>
 <p><strong>Type :</strong> int-type (blank parameter not allowed)</p>
-<p><strong>Description :</strong> An integer indicates the double or complex type of
-variational parameters <span class="math notranslate nohighlight">\(v^s_{ij}\)</span> (0: double, 1: complex).</p>
+<p><strong>Description :</strong> Use <code class="docutils literal notranslate"><span class="pre">0</span></code> for the real-valued SpinJastrow parameters <span class="math notranslate nohighlight">\(v^s_{ij}\)</span>.
+A nonzero type is rejected even when the pair orbitals are complex.</p>
 </li>
 <li><p>[ int03 ], [ int04 ]</p>
 <p><strong>Type :</strong> int-type (blank parameter not allowed)</p>
@@ -4018,7 +4015,10 @@ keywords in <code class="docutils literal notranslate"><span class="pre">List</s
 The file format is common and an example of the <code class="docutils literal notranslate"><span class="pre">InJastrow</span></code> file is
 shown as follows.
 For <code class="docutils literal notranslate"><span class="pre">InSpinJastrow</span></code>, set the second line to the number of spin
-Jastrow parameters, for example <code class="docutils literal notranslate"><span class="pre">NSpinJastrowIdx</span></code>.</p>
+Jastrow parameters, for example <code class="docutils literal notranslate"><span class="pre">NSpinJastrowIdx</span></code>.
+For <code class="docutils literal notranslate"><span class="pre">InGutzwiller</span></code>, <code class="docutils literal notranslate"><span class="pre">InJastrow</span></code> and <code class="docutils literal notranslate"><span class="pre">InSpinJastrow</span></code>, set the imaginary
+column to zero. This requirement also applies to the corresponding entries
+in a restart file passed to <code class="docutils literal notranslate"><span class="pre">vmc.out</span></code>. Pair orbitals can still be complex.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
 <span class="n">NJastrowIdx</span>  <span class="mi">28</span>
 <span class="o">======================</span>

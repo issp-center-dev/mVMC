@@ -811,9 +811,9 @@ split; when <code class="docutils literal notranslate"><span class="pre">NSplitS
 <p><strong>Type :</strong> int-type (<code class="docutils literal notranslate"><span class="pre">0</span></code> or <code class="docutils literal notranslate"><span class="pre">1</span></code>. Default value is <code class="docutils literal notranslate"><span class="pre">0</span></code> for the
 <span class="math notranslate nohighlight">\(S_z\)</span>-conserved system and <code class="docutils literal notranslate"><span class="pre">1</span></code> for the
 <span class="math notranslate nohighlight">\(S_z\)</span>-unconserved system.)</p>
-<p><strong>Description :</strong> If it is <code class="docutils literal notranslate"><span class="pre">0</span></code>, only the real part of the
-variational parameters are optimized. And the real and the imaginary
-part of them are optimized if this parameter is <code class="docutils literal notranslate"><span class="pre">1</span></code>.</p>
+<p><strong>Description :</strong> Use <code class="docutils literal notranslate"><span class="pre">0</span></code> to optimize real parts only, or <code class="docutils literal notranslate"><span class="pre">1</span></code> to optimize both parts
+of parameters that support complex values. The generated Gutzwiller and
+Jastrow parameters are real for both settings.</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">OutputMode</span></code></p>
 <p><strong>Type :</strong> Choose from <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;correlation&quot;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&quot;full&quot;</span></code>
