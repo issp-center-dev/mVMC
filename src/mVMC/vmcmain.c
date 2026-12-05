@@ -1816,9 +1816,14 @@ void initMultiDefMode(int nMultiDef, char *fileDirList, MPI_Comm comm_parent, MP
 
   /* Validate before division, communicator splitting, or allocation. */
   if(nMultiDef<=0 || size<nMultiDef) {
-    if(rank==0) fprintf(stderr,"error: -m: N must be between 1 and MPI size (%d).\n",size);
-    /* Abort rather than exit(EXIT_FAILURE) on every rank: see exitAfterOptionCheck. */
-    MPI_Abort(comm_parent, EXIT_FAILURE);
+    if (rank == 0) {
+      fprintf(stderr,"error: -m: N must be between 1 and MPI size (%d).\n",size);
+      fflush(stderr);
+    }
+    /* All ranks parsed the same command line. Finalize normally so the
+     * launcher drains stderr. A single failing rank supplies the job status. */
+    MPI_Finalize();
+    exit(rank == 0 ? EXIT_FAILURE : EXIT_SUCCESS);
   } else if(size%nMultiDef!=0) {
     if(rank==0) fprintf(stderr,"warning: load imbalance. MPI_size=%d nMultiDef=%d\n",size,nMultiDef);
   }
