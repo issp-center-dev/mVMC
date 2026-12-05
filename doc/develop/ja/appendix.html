@@ -123,7 +123,9 @@ n_ {i}n_{j} &amp;=
 電子数は <code class="docutils literal notranslate"><span class="pre">Ncond</span></code> が指定されていれば <code class="docutils literal notranslate"><span class="pre">NLocalSpin</span> <span class="pre">+</span> <span class="pre">Ncond</span></code> 、
 <code class="docutils literal notranslate"><span class="pre">Ncond</span></code> がなく <code class="docutils literal notranslate"><span class="pre">Ne</span></code> だけが指定されていれば <code class="docutils literal notranslate"><span class="pre">2*Ne</span></code> となり、
 <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">&lt;</span> <span class="pre">電子数</span> <span class="pre">&lt;</span> <span class="pre">2*Nsite</span></code> を満たさない場合はエラー終了します。
-以下の三つがUHF独特のパラメータです。</p>
+ペア軌道を指定する場合、総電子数は偶数である必要があります。
+たとえば局在スピン3個と伝導電子3個なら、<code class="docutils literal notranslate"><span class="pre">Ncond=3</span></code> または <code class="docutils literal notranslate"><span class="pre">Ne=3</span></code> と指定できます。</p>
+<p>以下の三つがUHF独特のパラメータです。</p>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">Mix</span></code></p>
 <p>linear

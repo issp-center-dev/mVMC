@@ -1223,8 +1223,8 @@ Keywords and parameters
    **Description :** The number of conduction electrons. Electrons of
    localized spins are not counted, so that ``Ncond`` is 0 for a pure
    spin system. ``Ncond`` must not exceed
-   2 (``Nsite`` - ``NlocalSpin``), and ``NlocalSpin`` + ``Ncond`` must be
-   at least 2 (at least one electron pair) when ``NGrandCanonical=0``.
+   2 (``Nsite`` - ``NlocalSpin``). When ``NGrandCanonical=0``, the sum
+   ``NlocalSpin`` + ``Ncond`` must be even and at least 2 (one electron pair).
 
 -  ``2Sz``
 

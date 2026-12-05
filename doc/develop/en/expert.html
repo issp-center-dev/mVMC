@@ -1159,8 +1159,8 @@ input error.</p>
 <p><strong>Description :</strong> The number of conduction electrons. Electrons of
 localized spins are not counted, so that <code class="docutils literal notranslate"><span class="pre">Ncond</span></code> is 0 for a pure
 spin system. <code class="docutils literal notranslate"><span class="pre">Ncond</span></code> must not exceed
-2 (<code class="docutils literal notranslate"><span class="pre">Nsite</span></code> - <code class="docutils literal notranslate"><span class="pre">NlocalSpin</span></code>), and <code class="docutils literal notranslate"><span class="pre">NlocalSpin</span></code> + <code class="docutils literal notranslate"><span class="pre">Ncond</span></code> must be
-at least 2 (at least one electron pair) when <code class="docutils literal notranslate"><span class="pre">NGrandCanonical=0</span></code>.</p>
+2 (<code class="docutils literal notranslate"><span class="pre">Nsite</span></code> - <code class="docutils literal notranslate"><span class="pre">NlocalSpin</span></code>). When <code class="docutils literal notranslate"><span class="pre">NGrandCanonical=0</span></code>, the sum
+<code class="docutils literal notranslate"><span class="pre">NlocalSpin</span></code> + <code class="docutils literal notranslate"><span class="pre">Ncond</span></code> must be even and at least 2 (one electron pair).</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">2Sz</span></code></p>
 <p><strong>Type :</strong> int-type</p>

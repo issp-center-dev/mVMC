@@ -132,7 +132,9 @@ basically, the following items are different:</p>
 The number of electrons is <code class="docutils literal notranslate"><span class="pre">NLocalSpin</span> <span class="pre">+</span> <span class="pre">Ncond</span></code> when <code class="docutils literal notranslate"><span class="pre">Ncond</span></code> is given,
 and <code class="docutils literal notranslate"><span class="pre">2*Ne</span></code> when only <code class="docutils literal notranslate"><span class="pre">Ne</span></code> is given; it must satisfy
 <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">&lt;</span> <span class="pre">number</span> <span class="pre">of</span> <span class="pre">electrons</span> <span class="pre">&lt;</span> <span class="pre">2*Nsite</span></code>, otherwise the program stops with an error.
-The other three parameters are specific to UHF:</p>
+When pair orbitals are supplied, the total number of electrons must be even.
+For three localized spins and three conduction electrons, specify <code class="docutils literal notranslate"><span class="pre">Ncond=3</span></code> or <code class="docutils literal notranslate"><span class="pre">Ne=3</span></code>.</p>
+<p>The other three parameters are specific to UHF:</p>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">Mix</span></code></p>
 <p>Linear mixing is assigned by double-type. When mix=1, a new Green’s
