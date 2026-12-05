@@ -582,7 +582,9 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    the cell boundary with these parameter (unit: degree). These factors
    for the :math:`\vec{a}_0` direction and the :math:`\vec{a}_1`
    direction can be specified independently. For the one-dimensional
-   system, only ``phase0`` can be used. For example, a fopping from
+   system, only ``phase0`` can be used. If the phase gives a hopping
+   coefficient a nonzero imaginary part, set ``ComplexType = 1`` for
+   ordinary VMC. For example, a hopping from
    :math:`i`-th site to :math:`j`-th site through the cell boundary with
    the positive direction becomes as
 
@@ -811,6 +813,9 @@ Parameters for the numerical condition
    **Description :** Use ``0`` to optimize real parts only, or ``1`` to optimize both parts
    of parameters that support complex values. The generated Gutzwiller and
    Jastrow parameters are real for both settings.
+   For example, an ordinary Hubbard chain with real hopping and
+   ``phase0 = 90`` requires ``ComplexType = 1``. With ``phase0 = 0`` or
+   ``phase0 = 180``, the hopping stays real.
 
 -  ``OutputMode``
 

@@ -577,6 +577,8 @@ Hubbardおよび近藤格子模型での、第三近接サイト間のCoulomb積
 (単位:度)。
 <span class="math notranslate nohighlight">\(\vec{a}_0\)</span> 方向、 <span class="math notranslate nohighlight">\(\vec{a}_1\)</span> 方向それぞれ別の位相因子を用いることが出来ます。
 １次元系では <code class="docutils literal notranslate"><span class="pre">phase0</span></code> のみ使用できます。
+境界位相によってホッピング係数の虚部が非ゼロになる場合、通常の VMC 計算では
+<code class="docutils literal notranslate"><span class="pre">ComplexType</span> <span class="pre">=</span> <span class="pre">1</span></code> を指定してください。
 例えば、 <span class="math notranslate nohighlight">\(i\)</span> サイトから <span class="math notranslate nohighlight">\(j\)</span> サイトへのホッピングで、
 正の方向に境界をまたいだ場合には次のようになります。</p>
 <div class="math notranslate nohighlight">
@@ -736,7 +738,10 @@ stored <span class="math notranslate nohighlight">\(O\)</span> 経路を内部�
 (<code class="docutils literal notranslate"><span class="pre">0</span></code> もしくは <code class="docutils literal notranslate"><span class="pre">1</span></code> 、デフォルト値は <span class="math notranslate nohighlight">\(S_z\)</span> 保存系では <code class="docutils literal notranslate"><span class="pre">0</span></code> 、非保存系では <code class="docutils literal notranslate"><span class="pre">1</span></code>)</p>
 <p><strong>説明 :</strong>
 <code class="docutils literal notranslate"><span class="pre">0</span></code> のとき実部のみを、<code class="docutils literal notranslate"><span class="pre">1</span></code> のとき複素数に対応する変分パラメータの実部・虚部を最適化します。
-生成する Gutzwiller・Jastrow パラメータはいずれの設定でも実数です。</p>
+生成する Gutzwiller・Jastrow パラメータはいずれの設定でも実数です。
+例えば、実数ホッピングの Hubbard 鎖の通常の VMC 計算で <code class="docutils literal notranslate"><span class="pre">phase0</span> <span class="pre">=</span> <span class="pre">90</span></code> を使う場合は
+<code class="docutils literal notranslate"><span class="pre">ComplexType</span> <span class="pre">=</span> <span class="pre">1</span></code> が必要です。<code class="docutils literal notranslate"><span class="pre">phase0</span> <span class="pre">=</span> <span class="pre">0</span></code> または <code class="docutils literal notranslate"><span class="pre">phase0</span> <span class="pre">=</span> <span class="pre">180</span></code> では
+ホッピング係数は実数のままです。</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">OutputMode</span></code></p>
 <p><strong>形式 :</strong> <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;correlation&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;full&quot;</span></code> のいずれか

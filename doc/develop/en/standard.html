@@ -631,7 +631,9 @@ mode. If the simplified parameter <code class="docutils literal notranslate"><sp
 the cell boundary with these parameter (unit: degree). These factors
 for the <span class="math notranslate nohighlight">\(\vec{a}_0\)</span> direction and the <span class="math notranslate nohighlight">\(\vec{a}_1\)</span>
 direction can be specified independently. For the one-dimensional
-system, only <code class="docutils literal notranslate"><span class="pre">phase0</span></code> can be used. For example, a fopping from
+system, only <code class="docutils literal notranslate"><span class="pre">phase0</span></code> can be used. If the phase gives a hopping
+coefficient a nonzero imaginary part, set <code class="docutils literal notranslate"><span class="pre">ComplexType</span> <span class="pre">=</span> <span class="pre">1</span></code> for
+ordinary VMC. For example, a hopping from
 <span class="math notranslate nohighlight">\(i\)</span>-th site to <span class="math notranslate nohighlight">\(j\)</span>-th site through the cell boundary with
 the positive direction becomes as</p>
 <div class="math notranslate nohighlight">
@@ -813,7 +815,10 @@ split; when <code class="docutils literal notranslate"><span class="pre">NSplitS
 <span class="math notranslate nohighlight">\(S_z\)</span>-unconserved system.)</p>
 <p><strong>Description :</strong> Use <code class="docutils literal notranslate"><span class="pre">0</span></code> to optimize real parts only, or <code class="docutils literal notranslate"><span class="pre">1</span></code> to optimize both parts
 of parameters that support complex values. The generated Gutzwiller and
-Jastrow parameters are real for both settings.</p>
+Jastrow parameters are real for both settings.
+For example, an ordinary Hubbard chain with real hopping and
+<code class="docutils literal notranslate"><span class="pre">phase0</span> <span class="pre">=</span> <span class="pre">90</span></code> requires <code class="docutils literal notranslate"><span class="pre">ComplexType</span> <span class="pre">=</span> <span class="pre">1</span></code>. With <code class="docutils literal notranslate"><span class="pre">phase0</span> <span class="pre">=</span> <span class="pre">0</span></code> or
+<code class="docutils literal notranslate"><span class="pre">phase0</span> <span class="pre">=</span> <span class="pre">180</span></code>, the hopping stays real.</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">OutputMode</span></code></p>
 <p><strong>Type :</strong> Choose from <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;correlation&quot;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&quot;full&quot;</span></code>

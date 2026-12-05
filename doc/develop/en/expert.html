@@ -1500,6 +1500,11 @@ different from the total number of sites.</p></li>
 </section>
 <section id="trans-file-trans-def">
 <h2>Trans file (trans.def)<a class="headerlink" href="#trans-file-trans-def" title="Link to this heading">¶</a></h2>
+<p>If a coefficient in <code class="docutils literal notranslate"><span class="pre">Trans</span></code> or <code class="docutils literal notranslate"><span class="pre">InterAll</span></code> has a nonzero imaginary
+part, use <code class="docutils literal notranslate"><span class="pre">ComplexType</span> <span class="pre">1</span></code> in the orbital definition. A state with real
+pair amplitudes can be supplied by setting their imaginary parts to zero.
+General-orbital BackFlow already evaluates complex local energies with real
+orbitals when <code class="docutils literal notranslate"><span class="pre">NLanczosMode=0</span></code>.</p>
 <p>The Hamiltonian for general one-body interactions</p>
 <div class="math notranslate nohighlight">
 \[\begin{aligned}

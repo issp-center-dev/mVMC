@@ -1362,6 +1362,10 @@ legacy runと一致しません。乱数消費順の互換性を保証するの�
 </section>
 <section id="trans-trans-def">
 <h2>Trans指定ファイル(trans.def)<a class="headerlink" href="#trans-trans-def" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Trans</span></code> または <code class="docutils literal notranslate"><span class="pre">InterAll</span></code> の係数の虚部が非ゼロの場合、軌道定義で
+<code class="docutils literal notranslate"><span class="pre">ComplexType</span> <span class="pre">1</span></code> を指定してください。実数のペア振幅を使う場合は、
+その虚部をゼロに設定できます。
+一般軌道の BackFlow は <code class="docutils literal notranslate"><span class="pre">NLanczosMode=0</span></code> なら実数軌道でも複素局所エネルギーを評価できます。</p>
 <p>一般的な一体相互作用をハミルトニアンに付け加え、ハミルトニアン中の相互作用パラメータ <span class="math notranslate nohighlight">\(t_{ij\sigma_1\sigma2}\)</span> を指定します。付け加える項は以下で与えられます。</p>
 <div class="math notranslate nohighlight">
 \[\begin{aligned}
