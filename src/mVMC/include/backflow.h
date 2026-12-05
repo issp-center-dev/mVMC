@@ -16,6 +16,7 @@ int BFReadRange(FILE *fp, const char *defname);
 int BFReadDefinition(FILE *fp, int *optFlag, int *countIdx, const char *defname);
 void BFBindDefTables(int **pInt);
 void BFFreeDefTables(void);
+void BFAbortAfterDiagnostic(MPI_Comm reporters);
 void BFAllocRuntime(MPI_Comm comm);
 void BFFreeRuntime(void);
 void BFInitParameters(void);

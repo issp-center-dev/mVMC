@@ -14,7 +14,7 @@ from backflow_def_helper import write_chain_nn_backflow
 from runtest_varbin import prepare_case
 
 
-def run(binary, directory, arguments, ranks, launcher, log_name):
+def run(binary, directory, arguments, ranks, launcher, log_name, extra_env=None):
     command = [str(binary)] + arguments
     if launcher:
         command = (shlex.split(os.environ.get("MVMC_MPIEXEC", "mpiexec")) +
@@ -23,6 +23,8 @@ def run(binary, directory, arguments, ranks, launcher, log_name):
     environment = os.environ.copy()
     for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         environment[name] = "1"
+    if extra_env:
+        environment.update(extra_env)
     process = subprocess.Popen(command, cwd=directory, env=environment,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                text=True, errors="replace", start_new_session=True)
@@ -142,6 +144,17 @@ def main():
                 if any((directory / name / "output/zvo_var_007.dat").exists() for name in names):
                     raise AssertionError("a group measured after another group's restart failed")
             case("other_group_restart", bad_group_restart)
+
+            def bad_group_backflow(directory):
+                fixture(directory / "plain")
+                fixture(directory / "backflow", backflow=True)
+                (directory / "dirs").write_text("plain\nbackflow\n")
+                result = run(binary, directory, ["-m", "2", "dirs", "namelist.def"],
+                             args.ranks, args.mpi, "run.log",
+                             {"MVMC_BF_FORCE_CANONICAL_NONFSZ": "1",
+                              "MVMC_BF_CANONICAL_GREEN_INJECT_FAILURE": "real1"})
+                check_failure(result, "context=Hamiltonian real Transfer")
+            case("other_group_backflow", bad_group_backflow)
 
             case("short_list", lambda d: invalid(d, args.ranks, ".\n", "incomplete"))
             # A nonzero world rank owns the failing group. Other roots must not

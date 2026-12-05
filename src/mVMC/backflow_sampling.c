@@ -88,7 +88,7 @@ static void BFTransactionInit(BFSampleTransaction *tx) {
   MPI_Bcast(masks,4,MPI_UNSIGNED,0,tx->comm);
   if(invalid) {
     if(tx->rank == 0) fprintf(stderr,"Error: invalid MVMC_BF_TEST_FAILURE.\n");
-    MPI_Abort(MPI_COMM_WORLD,EXIT_FAILURE);
+    BFAbortAfterDiagnostic(tx->comm);
   }
   BFFailureMask=masks[0];BFFailureNegativeMask=masks[1];BFFailureNanMask=masks[2];
   BFFailureConsumed=0;
@@ -120,7 +120,7 @@ static void BFTransactionInit(BFSampleTransaction *tx) {
   MPI_Allreduce(&allocStatus,&globalStatus,1,MPI_INT,MPI_MAX,tx->comm);
   if(globalStatus!=BF_PF_OK) {
     if(tx->rank==0) fprintf(stderr,"Error: failed to allocate BackFlow stable sampler workspace.\n");
-    MPI_Abort(MPI_COMM_WORLD,EXIT_FAILURE);
+    BFAbortAfterDiagnostic(tx->comm);
   }
 }
 
@@ -140,7 +140,7 @@ static int BFTransactionAgree(BFSampleTransaction *tx, int status, const char *s
   MPI_Allreduce(&status,&global,1,MPI_INT,MPI_MAX,tx->comm);
   if(global == BF_PF_INVALID_ARGUMENT) {
     if(tx->rank == 0) fprintf(stderr,"Error: BackFlow invalid numerical arguments at %s.\n",stage);
-    MPI_Abort(MPI_COMM_WORLD,EXIT_FAILURE);
+    BFAbortAfterDiagnostic(tx->comm);
   }
   return global;
 }
@@ -148,7 +148,7 @@ static int BFTransactionAgree(BFSampleTransaction *tx, int status, const char *s
 static void BFTransactionRequire(BFSampleTransaction *tx, int status, const char *stage) {
   if(BFTransactionAgree(tx,status,stage) != BF_PF_OK) {
     if(tx->rank == 0) fprintf(stderr,"Error: BackFlow checked recovery failed at %s.\n",stage);
-    MPI_Abort(MPI_COMM_WORLD,EXIT_FAILURE);
+    BFAbortAfterDiagnostic(tx->comm);
   }
 }
 

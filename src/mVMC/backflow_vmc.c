@@ -2652,13 +2652,11 @@ static void abortBFCanonicalGreenDiagnostic(const char *context,
                                              int greenStatus) {
   int rank = 0;
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-  if(rank == 0) {
-    fprintf(stderr,
-            "Error: BackFlow canonical Green evaluation failed: "
-            "context=%s status=%d term=-1.\n",
-            context, greenStatus);
-  }
-  MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  fprintf(stderr,
+          "Error: BackFlow canonical Green evaluation failed: "
+          "context=%s status=%d term=-1. rank=%d\n",
+          context, greenStatus, rank);
+  BFAbortAfterDiagnostic(MPI_COMM_SELF);
 }
 
 static void dumpBFGreen1BruteForceCheck(const char *path, int *eleIdx,

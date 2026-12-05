@@ -40,6 +40,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #include "calham_fsz_real.h"
 #include "calham_fsz.h"
 #include "calgrn_fsz.h"
+#include "backflow.h"
 #include "backflow_nbody.h"
 #include "locgrn_fsz.h"
 #include "lslocgrn_fsz.h"
@@ -791,7 +792,7 @@ static void finalizeLanczosFSZAccounting(MPI_Comm comm, int rank,
     if(rank == 0) {
       fprintf(stderr, "Error: FSZ Lanczos checked zero samples.\n");
     }
-    MPI_Abort(comm, EXIT_FAILURE);
+    BFAbortAfterDiagnostic(comm);
   }
   if(global[1] > 0 && global[1]*100 <= global[0]) {
     if(rank == 0) {
@@ -806,7 +807,7 @@ static void finalizeLanczosFSZAccounting(MPI_Comm comm, int rank,
               "Error: FSZ Lanczos rejected %lld/%lld samples (>1%%); biased output will not be written.\n",
               global[1], global[0]);
     }
-    MPI_Abort(comm, EXIT_FAILURE);
+    BFAbortAfterDiagnostic(comm);
   }
 }
 

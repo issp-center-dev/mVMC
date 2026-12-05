@@ -884,13 +884,11 @@ static void AbortBFGreenLoopFailure(const char *context,
                                     const BFGreenLoopFailure *failure) {
   int rank = 0;
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-  if(rank == 0) {
-    fprintf(stderr,
-            "Error: BackFlow canonical Green evaluation failed: "
-            "context=%s status=%d term=%d.\n",
-            context, failure->status, failure->term);
-  }
-  MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  fprintf(stderr,
+          "Error: BackFlow canonical Green evaluation failed: "
+          "context=%s status=%d term=%d. rank=%d\n",
+          context, failure->status, failure->term, rank);
+  BFAbortAfterDiagnostic(MPI_COMM_SELF);
 }
 
 static void RecordBFNBodyLoopFailure(BFNBodyLoopFailure *failure, int term,
@@ -915,15 +913,13 @@ static void AbortBFNBodyLoopFailure(const char *context,
                                     const BFNBodyLoopFailure *failure) {
   int rank = 0;
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-  if(rank == 0) {
-    fprintf(stderr,
-            "Error: %s failed: status=%d term=%d stage=%s(%d) "
-            "detail=%s(%d).\n",
-            context, (int)failure->status, failure->term,
-            BFNBodyStageName(failure->stage), (int)failure->stage,
-            BFNBodyDetailName(failure->detail), failure->detail);
-  }
-  MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  fprintf(stderr,
+          "Error: %s failed: status=%d term=%d stage=%s(%d) "
+          "detail=%s(%d). rank=%d\n",
+          context, (int)failure->status, failure->term,
+          BFNBodyStageName(failure->stage), (int)failure->stage,
+          BFNBodyDetailName(failure->detail), failure->detail, rank);
+  BFAbortAfterDiagnostic(MPI_COMM_SELF);
 }
 
 double complex CalculateHamiltonianBF_fcmp(const double complex ip, int *eleIdx, const int *eleCfg,
