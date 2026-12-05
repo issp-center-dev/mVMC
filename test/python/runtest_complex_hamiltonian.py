@@ -10,7 +10,7 @@ from runtest_bf_fsz import write_orbital_general
 from runtest_varbin import prepare_case, write_def
 
 
-def check(root, command, term, orbital_type, b, general=False, backflow=False):
+def check(root, command, term, orbital_type, b, general=False, backflow=False, mpi=False):
     case = root / f"{term}-{orbital_type}-{b}-{general}-{backflow}"
     prepare_case(case, 0, 1, 1)
     mod = case / "modpara.def"
@@ -52,10 +52,12 @@ def check(root, command, term, orbital_type, b, general=False, backflow=False):
     output = case / "output/zvo_out_007.dat"
     if b and orbital_type == 0 and not (general and backflow):
         diagnostic = (f"Error: {term} row 0 has an imaginary coefficient. "
-                      "Set ComplexType = 1 in Standard mode or ComplexType 1 "
-                      "in the Expert-mode orbital definition.")
-        if run.returncode != 1 or diagnostic not in run.stderr or output.exists():
-            raise AssertionError(f"{case.name}: expected input rejection\n{run.stderr}")
+                      "Use ComplexType = 1 (Standard) or ComplexType 1 (Expert orbital).")
+        # Some launchers forward application stderr on stdout. Require one
+        # complete diagnostic on either stream for MPI, and on stderr directly.
+        streams = (run.stderr, run.stdout) if mpi else (run.stderr,)
+        if run.returncode != 1 or not any(diagnostic in s for s in streams) or output.exists():
+            raise AssertionError(f"{case.name}: expected input rejection\n{run.stdout}\n{run.stderr}")
     else:
         if run.returncode != 0:
             raise AssertionError(run.stderr)
@@ -66,11 +68,12 @@ def check(root, command, term, orbital_type, b, general=False, backflow=False):
 
 
 if __name__ == "__main__":
+    mpi = bool(sys.argv[2:])
     command = sys.argv[2:] + [sys.argv[1], "-e", "namelist.def", "initial.def"]
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         for term in ("Trans", "InterAll"):
             for orbital_type in (0, 1):
                 for b in (0, 1):
-                    check(Path(temp), command, term, orbital_type, b)
+                    check(Path(temp), command, term, orbital_type, b, mpi=mpi)
             for general, backflow in ((True, False), (False, True), (True, True)):
-                check(Path(temp), command, term, 0, 1, general, backflow)
+                check(Path(temp), command, term, 0, 1, general, backflow, mpi=mpi)
