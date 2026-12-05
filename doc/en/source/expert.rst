@@ -1637,6 +1637,12 @@ Use rules
 Trans file (trans.def)
 ~~~~~~~~~~~~~~~~~~~~~~
 
+If a coefficient in ``Trans`` or ``InterAll`` has a nonzero imaginary
+part, use ``ComplexType 1`` in the orbital definition. A state with real
+pair amplitudes can be supplied by setting their imaginary parts to zero.
+General-orbital BackFlow already evaluates complex local energies with real
+orbitals when ``NLanczosMode=0``.
+
 The Hamiltonian for general one-body interactions
 
 .. math::

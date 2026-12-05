@@ -2754,21 +2754,47 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
       }
     }
     if (info == 0 && BFValidateFszDefinitionDetails() != 0) info = 1;
-    /* Root owns the definition arrays; the verdict is broadcast below. */
+    /* Real kernels accumulate the local energy in a double, including for
+     * real trial states whose Hermitian Hamiltonian has complex entries.
+     * General-orbital BackFlow already uses a complex local energy, except
+     * that its real Lanczos estimator requires a real vector. The explicit
+     * Lanczos operator has its own, stricter validation below. */
+    if (info == 0 && AllComplexFlag == 0 && !FlagLsExplicit &&
+        (NProjBF == 0 || iFlgOrbitalGeneral == 0 || NLanczosMode != 0)) {
+      for (i = 0; i < NTransfer; i++) {
+        if (cimag(ParaTransfer[i]) != 0.0) {
+          fprintf(stderr, "Error: Trans row %d has an imaginary coefficient. "
+                  "Use ComplexType = 1 (Standard) or ComplexType 1 (Expert orbital).\n", i);
+          info = 1;
+          break;
+        }
+      }
+      for (i = 0; info == 0 && i < NInterAll; i++) {
+        if (cimag(ParaInterAll[i]) != 0.0) {
+          fprintf(stderr, "Error: InterAll row %d has an imaginary coefficient. "
+                  "Use ComplexType = 1 (Standard) or ComplexType 1 (Expert orbital).\n", i);
+          info = 1;
+          break;
+        }
+      }
+    }
+    /* Only the group root owns the definition arrays at this point. */
     if (info == 0 && GCAntiEnabled(FlagGrandCanonical, iFlgOrbitalGeneral)) {
       info = ValidateGCAntiHamiltonian();
+    }
+    if (info != 0) {
+      fprintf(stderr, "error: Indices and Parameters of Definition files(*.def) are incomplete.\n");
+      fflush(stderr);
     }
     fprintf(stdout, "finish reading parameters.\n");
   } /* if(rank==0) */
 
-  /*
-   * Definition arrays are read only on rank 0.  Broadcast the verdict before
-   * any rank consumes them so malformed input reaches the same abort path on
-   * every rank.
-   */
+  /* The group root owns the tables. Return its verdict to every member before
+   * using them, so the caller can finalize and drain the reader's stderr. */
 #ifdef _mpi_use
   MPI_Bcast(&info, 1, MPI_INT, 0, comm);
 #endif
+  if (info != 0) return info;
 
   if (FlagOptTrans <= 0) { // initialization of QPOptTrans
     ParaQPOptTrans[0] = 1.0;
@@ -2777,16 +2803,8 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
       QPOptTransSgn[0][i] = 1;
     }
   }
-  if (info != 0) {
-    if (rank == 0) {
-      fprintf(stderr, "error: Indices and Parameters of Definition files(*.def) are incomplete.\n");
-    }
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
-
-  /* Only rank 0 owns the definition payload until SafeMpiBcastInt below.
-   * The existing info abort above must precede this table traversal. */
-  if (rank == 0 && info == 0) info = BFValidateSeamTransforms();
+  /* Only rank 0 owns the definition payload until SafeMpiBcastInt below. */
+  if (rank == 0) info = BFValidateSeamTransforms();
 #ifdef _mpi_use
   MPI_Bcast(&info, 1, MPI_INT, 0, comm);
 #endif

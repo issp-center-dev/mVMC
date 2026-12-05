@@ -153,6 +153,22 @@ def main():
                     raise AssertionError("another group read input after chdir failure")
             case("other_group_chdir", late_chdir)
 
+            def bad_group_transfer(directory):
+                for name in ("good", "bad"):
+                    fixture(directory / name)
+                transfers = directory / "bad/trans.def"
+                transfers.write_text(transfers.read_text().replace(
+                    "1.0 0.0", "1.0 1.0", 1))
+                (directory / "dirs").write_text("good\nbad\n")
+                result = run(binary, directory,
+                             ["-m", "2", "dirs", "namelist.def", "initial.def"],
+                             args.ranks, args.mpi, "run.log")
+                check_failure(result, "Error: Trans row 0 has an imaginary coefficient.")
+                if result[0] != 1 or any((directory / name / "output/zvo_out_007.dat").exists()
+                                         for name in ("good", "bad")):
+                    raise AssertionError("invalid transfer did not stop both groups before measurement")
+            case("other_group_transfer", bad_group_transfer)
+
     def normal(directory, groups, split=1, long_name=False, backflow_groups=()):
         group_sizes = [args.ranks // groups + (i < args.ranks % groups)
                        for i in range(groups)]

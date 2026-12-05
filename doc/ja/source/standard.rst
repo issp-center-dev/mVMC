@@ -523,6 +523,8 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    (単位:度)。
    :math:`\vec{a}_0` 方向、 :math:`\vec{a}_1` 方向それぞれ別の位相因子を用いることが出来ます。
    １次元系では ``phase0`` のみ使用できます。
+   境界位相によってホッピング係数の虚部が非ゼロになる場合、通常の VMC 計算では
+   ``ComplexType = 1`` を指定してください。
    例えば、 :math:`i` サイトから :math:`j` サイトへのホッピングで、
    正の方向に境界をまたいだ場合には次のようになります。
 
@@ -729,6 +731,9 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    **説明 :**
    ``0`` のとき実部のみを、``1`` のとき複素数に対応する変分パラメータの実部・虚部を最適化します。
    生成する Gutzwiller・Jastrow パラメータはいずれの設定でも実数です。
+   例えば、実数ホッピングの Hubbard 鎖の通常の VMC 計算で ``phase0 = 90`` を使う場合は
+   ``ComplexType = 1`` が必要です。``phase0 = 0`` または ``phase0 = 180`` では
+   ホッピング係数は実数のままです。
 
 -  ``OutputMode``
 
