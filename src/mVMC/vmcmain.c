@@ -926,6 +926,17 @@ static void freeCalculationMemory(MPI_Comm comm0, int rank0) {
   if(rank0==0) fprintf(stdout,"End: Free Memory.\n");
 }
 
+/* All ranks have agreed that input failed. A single nonzero process exit
+ * avoids racing the launcher while it forwards the reader's diagnostic. */
+static int finalizeInputFailure(MPI_Comm *comm0) {
+  int worldRank;
+  MPI_Comm_rank(MPI_COMM_WORLD, &worldRank);
+  fflush(stderr);
+  MPI_Comm_free(comm0);
+  MPI_Finalize();
+  return worldRank == 0 ? EXIT_FAILURE : EXIT_SUCCESS;
+}
+
 int main(int argc, char* argv[])
 {
   /* input file name */
@@ -1124,7 +1135,16 @@ int main(int argc, char* argv[])
 
   StartTimer(11);
   if(rank0==0) fprintf(stdout,"Start: Read parameters from *def files.\n");
-  ReadDefFileIdxPara(fileDefList, comm0);
+  info = ReadDefFileIdxPara(fileDefList, comm0);
+  if (flagMultiDef) {
+    int groupFailed = info != 0;
+    MPI_Allreduce(&groupFailed, &info, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+  }
+  if (info != 0) {
+    if (rank0 == 0) free(cFileNameListFile);
+    FreeMemoryDef();
+    return finalizeInputFailure(&comm0);
+  }
   if(rank0==0) fprintf(stdout,"End  : Read parameters from *def files.\n");
   StopTimer(11);
   DumpGCInputAudit();
@@ -1185,17 +1205,12 @@ int main(int argc, char* argv[])
    * Finalize collectively so the launcher drains the reader's diagnostic. */
   MPI_Allreduce(&localInputError, &info, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
   if (info != 0) {
-    int worldRank;
-    MPI_Comm_rank(MPI_COMM_WORLD, &worldRank);
-    fflush(stderr);
     freeCalculationMemory(comm0, rank0);
 #ifdef _mpi_use
     MPI_Comm_free(&comm2);
     MPI_Comm_free(&comm1);
 #endif
-    MPI_Comm_free(&comm0);
-    MPI_Finalize();
-    return worldRank == 0 ? EXIT_FAILURE : EXIT_SUCCESS;
+    return finalizeInputFailure(&comm0);
   }
   if(rank0==0) fprintf(stdout,"End  : Initialize parameters.\n");
   //[e] add read parameters respectively

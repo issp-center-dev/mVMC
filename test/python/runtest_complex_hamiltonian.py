@@ -51,7 +51,10 @@ def check(root, command, term, orbital_type, b, general=False, backflow=False):
     run = subprocess.run(command, cwd=case, capture_output=True, text=True, timeout=60)
     output = case / "output/zvo_out_007.dat"
     if b and orbital_type == 0 and not (general and backflow):
-        if run.returncode == 0 or term + " row" not in run.stderr or output.exists():
+        diagnostic = (f"Error: {term} row 0 has an imaginary coefficient. "
+                      "Set ComplexType = 1 in Standard mode or ComplexType 1 "
+                      "in the Expert-mode orbital definition.")
+        if run.returncode != 1 or diagnostic not in run.stderr or output.exists():
             raise AssertionError(f"{case.name}: expected input rejection\n{run.stderr}")
     else:
         if run.returncode != 0:

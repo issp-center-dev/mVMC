@@ -2776,21 +2776,23 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
         }
       }
     }
-    /* Root owns the definition arrays; the verdict is broadcast below. */
+    /* Only the group root owns the definition arrays at this point. */
     if (info == 0 && GCAntiEnabled(FlagGrandCanonical, iFlgOrbitalGeneral)) {
       info = ValidateGCAntiHamiltonian();
+    }
+    if (info != 0) {
+      fprintf(stderr, "error: Indices and Parameters of Definition files(*.def) are incomplete.\n");
+      fflush(stderr);
     }
     fprintf(stdout, "finish reading parameters.\n");
   } /* if(rank==0) */
 
-  /*
-   * Definition arrays are read only on rank 0.  Broadcast the verdict before
-   * any rank consumes them so malformed input reaches the same abort path on
-   * every rank.
-   */
+  /* The group root owns the tables. Return its verdict to every member before
+   * using them, so the caller can finalize and drain the reader's stderr. */
 #ifdef _mpi_use
   MPI_Bcast(&info, 1, MPI_INT, 0, comm);
 #endif
+  if (info != 0) return info;
 
   if (FlagOptTrans <= 0) { // initialization of QPOptTrans
     ParaQPOptTrans[0] = 1.0;
@@ -2799,16 +2801,8 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
       QPOptTransSgn[0][i] = 1;
     }
   }
-  if (info != 0) {
-    if (rank == 0) {
-      fprintf(stderr, "error: Indices and Parameters of Definition files(*.def) are incomplete.\n");
-    }
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
-
-  /* Only rank 0 owns the definition payload until SafeMpiBcastInt below.
-   * The existing info abort above must precede this table traversal. */
-  if (rank == 0 && info == 0) info = BFValidateSeamTransforms();
+  /* Only rank 0 owns the definition payload until SafeMpiBcastInt below. */
+  if (rank == 0) info = BFValidateSeamTransforms();
 #ifdef _mpi_use
   MPI_Bcast(&info, 1, MPI_INT, 0, comm);
 #endif
