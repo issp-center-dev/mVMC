@@ -201,6 +201,7 @@ file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_update_weight.py DESTINATION ${CMA
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_opttrans.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/test_opttrans_output.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_version.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_real_correlation_input.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_varbin.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_multidef.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_git_hash.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
@@ -3003,6 +3004,17 @@ if(MPI_FOUND)
         ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
     set_tests_properties(Sampler_Component_Repair_Smoke_mpi PROPERTIES
         ENVIRONMENT "OMP_NUM_THREADS=1" PROCESSORS 2)
+endif()
+
+add_test(NAME Real_Correlation_Input
+    COMMAND ${PYTHON_EXECUTABLE} runtest_real_correlation_input.py $<TARGET_FILE:vmc.out>)
+set_tests_properties(Real_Correlation_Input PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
+if(MPI_FOUND)
+    add_test(NAME Real_Correlation_Input_mpi
+        COMMAND ${PYTHON_EXECUTABLE} runtest_real_correlation_input.py $<TARGET_FILE:vmc.out>
+                ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+    set_tests_properties(Real_Correlation_Input_mpi PROPERTIES
+        ENVIRONMENT "OMP_NUM_THREADS=1" PROCESSORS 2 LABELS requires_mpi)
 endif()
 
 # Binary parameter output must contain every real and imaginary component.

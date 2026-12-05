@@ -1166,16 +1166,13 @@ int main(int argc, char* argv[])
   /* initialize variational parameters */
   if(rank0==0) fprintf(stdout,"Start: Initialize parameters.\n");
   InitParameter(); /* Run parallelly for synchronization of random generator */
-  if(flagReadInitPara>0 && rank0==0) ReadInitParameter(fileInitPara);
-  //[s] add read parameters respectively
-  if(rank0==0){
-    if(!ReadInputParameters(fileDefList, comm0)==0){
-      //[ToDo]: Add Error procedure
-      info=1;
-    }
+  if (rank0 == 0) {
+    if (flagReadInitPara && ReadInitParameter(fileInitPara) != 0)
+      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+    if (ReadInputParameters(fileDefList, comm0) != 0)
+      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+    free(cFileNameListFile);
   }
-  // free fileDefList
-  if(rank0==0) free(cFileNameListFile);
   if(rank0==0) fprintf(stdout,"End  : Initialize parameters.\n");
   //[e] add read parameters respectively
 

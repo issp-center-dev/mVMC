@@ -108,8 +108,26 @@ int ReadInitParameter(char *initFile) {
       //for(i=1;i<4;i++) fscanf(fp, "%lf ", &xtmp);
       for (i = 1; i < 6; i++) fscanf(fp, "%lf ", &xtmp);
       for(xi=0;xi<NProj;xi++) {
-        fscanf(fp, "%lf %lf %lf ", &tmp_real, &tmp_comp, &xtmp);
-        Proj[xi] = tmp_real+tmp_comp*I; 
+        if (fscanf(fp, "%lf %lf %lf ", &tmp_real, &tmp_comp, &xtmp) != 3) {
+          fprintf(stderr, "Error in %s: incomplete correlation parameter %d.\n", initFile, xi);
+          fclose(fp);
+          return 1;
+        }
+        if (tmp_comp != 0.0 && xi < NGutzwillerIdx + NJastrowIdx + NSpinJastrowIdx) {
+          const char *factor = "Gutzwiller";
+          int idx = xi;
+          if (xi >= NGutzwillerIdx + NJastrowIdx) {
+            factor = "SpinJastrow";
+            idx -= NGutzwillerIdx + NJastrowIdx;
+          } else if (xi >= NGutzwillerIdx) {
+            factor = "Jastrow";
+            idx -= NGutzwillerIdx;
+          }
+          fprintf(stderr, "Error in %s: %s[%d] requires a zero imaginary part.\n", initFile, factor, idx);
+          fclose(fp);
+          return 1;
+        }
+        Proj[xi] = tmp_real + tmp_comp*I;
       }
       if (FlagRBM) {
         for(xi=0;xi<NRBM;xi++) {
