@@ -708,7 +708,7 @@ add_executable(pfapack_interface_unit pfapack_interface_unit.cc)
 target_include_directories(pfapack_interface_unit BEFORE PRIVATE
     ${CMAKE_SOURCE_DIR}/src/common ${CMAKE_SOURCE_DIR}/src/common/deps)
 target_compile_definitions(pfapack_interface_unit PRIVATE BLAS_EXTERNAL)
-target_link_libraries(pfapack_interface_unit pfapack)
+target_link_libraries(pfapack_interface_unit pfapack ltl2inv)
 if(Require_BLIS)
     target_link_libraries(pfapack_interface_unit blis pthread)
 endif()

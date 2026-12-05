@@ -48,11 +48,15 @@ add_custom_command(
   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/lib/libblis.a
     ${CMAKE_CURRENT_BINARY_DIR}/include/blis/blis.h
   COMMAND ${CMAKE_COMMAND} -E tar -zxf ${BLIS_ARCHIVE}
+  # The archive preserves timestamps older than the downloaded archive itself.
+  COMMAND ${CMAKE_COMMAND} -E touch_nocreate lib/libblis.a include/blis/blis.h
   DEPENDS ${BLIS_ARCHIVE})
+# Give the extraction a single owner so parallel builds cannot unpack twice.
 add_custom_target(blis_target
-  DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/lib/libblis.a)
-add_custom_target(blis_include
-  DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/include/blis/blis.h)
+  DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/lib/libblis.a
+    ${CMAKE_CURRENT_BINARY_DIR}/include/blis/blis.h)
+add_custom_target(blis_include)
+add_dependencies(blis_include blis_target)
 include_directories(${CMAKE_CURRENT_BINARY_DIR}/include/blis)
 
 add_library(blis STATIC IMPORTED GLOBAL)
