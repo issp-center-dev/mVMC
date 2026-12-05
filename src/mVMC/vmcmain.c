@@ -27,6 +27,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  *-------------------------------------------------------------*/
 /* #include "fjcoll.h" */
 #include "vmcmain.h"
+#include "krylov_final_state.h"
 #include "physcal_lanczos.h"
 #include "physcal_lanczos2.h"
 #include "power_lanczos_stabilized.h"
