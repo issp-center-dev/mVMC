@@ -444,7 +444,7 @@ void FreeMemoryDef() {
   return;
 }
 
-void SetMemory() {
+void SetMemory(MPI_Comm comm) {
   int i;
   int bfWorkIntCount;
   size_t nbfwork;
@@ -513,7 +513,7 @@ void SetMemory() {
 //[e] MERGE BY TM
   logSqPfFullSlater = (double *)GCCheckedMalloc(
       GCCheckedMulSize(sizeof(double), nsample), "logSqPfFullSlater");
-  BFAllocRuntime();
+  BFAllocRuntime(comm);
   bfWorkIntCount = BFWorkIntCount();
   nbfwork = GCNonnegativeSize(bfWorkIntCount, "BF workspace count");
   packCount = GCCheckedAddSize(nsizeMax, nsite2);
