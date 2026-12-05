@@ -13,7 +13,7 @@ NDataIdxStart  1
 NDataQtySmp    1
 --------------------
 Nsite          4
-Ncond          4
+Ncond          3
 2Sz            0
 NSPGaussLeg    1
 NSPStot        0

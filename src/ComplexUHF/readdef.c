@@ -28,6 +28,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 
 
 /*=================================================================================================*/
+#include <limits.h>
 #include "readdef.h"
 #include "complex.h"
 #include <ctype.h>
@@ -196,7 +197,7 @@ int ReadDefFileNInt(
 	char *xNameListFile, 
 	struct DefineList *X
 ) {
-  int ncondGiven = 0;
+  long long total;
 	FILE *fp;
 	char defname[D_FileNameMaxReadDef];
 	char ctmp[D_CharTmpReadDef];
@@ -418,45 +419,31 @@ int ReadDefFileNInt(
   }
 
   //CalcNCond
-  ncondGiven = (X->Ncond != -1);
-  if (ncondGiven == 0) {
-    /* Ne is the number of electrons per spin, as in mVMC. */
-    if (X->Ne == -1) {
-      fprintf(stderr, "Error: Ne or NCond must be given in modpara.def.\n");
-      return -1;
-    }
+  if (X->Ncond == -1) {
     if (X->Ne < 0) {
-      fprintf(stderr, "Error: Ne (in modpara.def) must be a non-negative integer.\n");
+      fprintf(stderr, "Error: Ne or a non-negative NCond must be given in modpara.def.\n");
       return -1;
     }
-    X->Ncond = 2 * X->Ne - X->NLocSpn;
-    if (X->Ncond < 0) {
-      fprintf(stderr, "Error: 2*Ne must be (2*Ne >= NLocalSpin).\n");
-      return -1;
-    }
-  } else if (X->Ncond < 0) {
-    fprintf(stderr, "Error: NCond (in modpara.def) must be a non-negative integer.\n");
-    return -1;
-  }
-  if (X->iFlgOrbital == 1) {
-    /* Same rule as mVMC: an explicit NCond must be even. A value derived
-       from Ne already gives an even 2*Ne = NLocalSpin + NCond, so it is
-       accepted even when NLocalSpin is odd. */
-    if (ncondGiven && X->Ncond % 2 != 0) {
-      fprintf(stderr, "Error: NCond (in modpara.def) must be even number.\n");
-      return -1;
-    }
-    X->Ne = (X->NLocSpn + X->Ncond) / 2;
-    X->Nsize = 2 * X->Ne;
+    total = 2LL * X->Ne;
   } else {
-    X->Nsize = X->NLocSpn + X->Ncond;
-    if (X->Ne == -1) X->Ne = X->Nsize / 2;
+    if (X->Ncond < 0) {
+      fprintf(stderr, "Error: NCond (in modpara.def) must be a non-negative integer.\n");
+      return -1;
+    }
+    total = (long long)X->NLocSpn + X->Ncond;
   }
-  if (X->Nsize <= 0 || X->Nsize >= 2 * X->Nsite) {
-    fprintf(stderr, "Error: the number of electrons NLocalSpin+NCond=%d must satisfy 0 < N < 2*Nsite (Nsite=%d).\n",
-            X->Nsize, X->Nsite);
+  if (total < X->NLocSpn || total <= 0 || total >= 2LL * X->Nsite || total > INT_MAX) {
+    fprintf(stderr, "Error: invalid number of electrons NLocalSpin+NCond=%lld (Nsite=%d).\n",
+            total, X->Nsite);
     return -1;
   }
+  if (X->iFlgOrbital && total % 2 != 0) {
+    fprintf(stderr, "Error: NLocalSpin + NCond must be even for pair orbitals.\n");
+    return -1;
+  }
+  X->Nsize = (int)total;
+  X->Ncond = X->Nsize - X->NLocSpn;
+  if (X->iFlgOrbital || X->Ne == -1) X->Ne = X->Nsize / 2;
 
   //CheckGeneral Orbital
   if(X->TwoSz !=0) {
