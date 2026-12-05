@@ -24,7 +24,7 @@ OBJS = \
 	splitloop.o \
 	version.o \
 	vmcmain.o \
-	$(PFAPACK) $(SFMT) $(STDFACE) \
+	pfapack_c.o $(PFAPACK) $(SFMT) $(STDFACE) \
 	$(PFUPDATES) $(LTL2INV)
 
 SOURCES = \
@@ -176,6 +176,9 @@ all :
 	$(MAKE)                   -f makefile_src vmc.out
 	$(MAKE)                   -f makefile_src vmcdry.out
 	$(MAKE) -C ../ComplexUHF  -f makefile_uhf
+
+pfapack_c.o: ../common/pfapack_c.f90
+	$(F90) $(FFLAGS) -c $< -o $@
 
 vmc.out : $(OBJS)
 	$(CXX) -o $@ $(OBJS) $(OPTION) $(CFLAGS) $(LIBS)

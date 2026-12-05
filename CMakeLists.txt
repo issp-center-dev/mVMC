@@ -184,6 +184,7 @@ endif(Document)
 
 add_subdirectory(src/ComplexUHF)
 add_subdirectory(src/pfapack/fortran)
+target_sources(pfapack PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/common/pfapack_c.f90")
 add_subdirectory(src/ltl2inv)
   if(Require_BLIS)
     add_dependencies(ltl2inv blis_include)
