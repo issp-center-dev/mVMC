@@ -90,6 +90,11 @@ def check_rbm(root, complex_type, mode, lanczos):
         if lanczos and not complex_type:
             run_vmc(root, work, expected_error="real-valued RBM does not support Lanczos mode")
             continue
+        if mode == 0:
+            # This energy probe holds the configuration fixed. Its SR gradient
+            # is zero, so CG can return the zero step without factoring a
+            # singular covariance matrix.
+            update_modpara(work / "modpara.def", {"NSRCG": 1})
         run_vmc(root, work)
         out = work / "output"
         energy = np.loadtxt(out / "zvo_out_001.dat").flat[0]

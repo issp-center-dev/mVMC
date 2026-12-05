@@ -2086,6 +2086,16 @@ foreach(gc_fault rebuild_nonfinite zero_ip)
     endforeach()
 endforeach()
 
+add_test(NAME SR_DirectSolver_ExitStatus COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_sr_exit_status.py
+         $<TARGET_FILE:vmc.out>)
+if(MPI_FOUND AND MPIEXEC_EXECUTABLE)
+  add_test(NAME SR_DirectSolver_ExitStatus_mpi COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_sr_exit_status.py
+           $<TARGET_FILE:vmc.out> ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+  add_test(NAME SR_DirectSolver_MultiDef_ExitStatus_mpi COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_sr_exit_status.py
+           --multidef $<TARGET_FILE:vmc.out> ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+  set_tests_properties(SR_DirectSolver_ExitStatus_mpi SR_DirectSolver_MultiDef_ExitStatus_mpi PROPERTIES PROCESSORS 2)
+endif()
+
 foreach(lanczos_rbm_case singular weights fsz)
   add_test(NAME LanczosRBM_${lanczos_rbm_case}
       COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_lanczos_rbm.py ${lanczos_rbm_case})
