@@ -22,6 +22,15 @@ the Free Software Foundation, either version 3 of the License, or
 
 static int BFCanonicalNonFszPath = 1;
 
+/* All members of reporters have agreed to stop. For a rank-local failure,
+ * the detecting rank reports the error and passes MPI_COMM_SELF. */
+void BFAbortAfterDiagnostic(MPI_Comm reporters) {
+  fflush(stderr);
+  MPI_Barrier(reporters);
+  MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  exit(EXIT_FAILURE);
+}
+
 static int BFCheckedMulLL(long long a, long long b, const char *name, long long *out) {
   if (a < 0 || b < 0) {
     fprintf(stderr, "Error: negative size while computing %s.\n", name);
