@@ -129,6 +129,20 @@ def main():
         case("unreadable_list", lambda d: invalid(
             d, 1, None, "incomplete or unreadable", list_name="."))
         if args.ranks > 1:
+            def bad_group_restart(directory):
+                names = ("good", "bad")
+                for name in names:
+                    fixture(directory / name)
+                (directory / "bad/initial.def").write_text("0 0\n")
+                (directory / "dirs").write_text("\n".join(names) + "\n")
+                result = run(binary, directory,
+                             ["-m", "2", "dirs", "namelist.def", "initial.def"],
+                             args.ranks, args.mpi, "run.log")
+                check_failure(result, "incomplete restart record")
+                if any((directory / name / "output/zvo_var_007.dat").exists() for name in names):
+                    raise AssertionError("a group measured after another group's restart failed")
+            case("other_group_restart", bad_group_restart)
+
             case("short_list", lambda d: invalid(d, args.ranks, ".\n", "incomplete"))
             # A nonzero world rank owns the failing group. Other roots must not
             # proceed into ReadDefFile (the valid group has no namelist).
