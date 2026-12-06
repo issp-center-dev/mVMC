@@ -40,6 +40,10 @@ array_calc = read_out("./output/zqp_opt.dat")[0:2]
 ref_ave = read_out("%s/ref/ref_mean.dat" % refdir)[0:2]
 ref_std = read_out("%s/ref/ref_std.dat" % refdir)[0:2]
 
+if not (np.isfinite(array_calc).all() and np.isfinite(ref_ave).all()
+        and np.isfinite(ref_std).all()):
+    sys.exit("Nonfinite value in the calculated or reference observables")
+
 result = 0
 for diff, s in zip(array_calc - ref_ave, ref_std):
     diff = abs(diff)
