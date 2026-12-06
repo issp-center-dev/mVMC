@@ -2530,7 +2530,7 @@ def run_ap_real_complex_case(rootdir, case_name, mpi_procs=None):
         update_modpara(workdir, {
             "NMPTrans": "-2",
             "NVMCWarmUp": "0",
-            "NVMCInterval": "0",
+            "NVMCInterval": "1",
             "NVMCSample": "1",
         })
         make_ap_momentum_projection(workdir)

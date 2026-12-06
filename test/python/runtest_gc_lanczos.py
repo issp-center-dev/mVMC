@@ -1675,7 +1675,7 @@ INVALID_INPUTS = {
     "negative_qp": ("f2", {"NSPGaussLeg": -1},
                     ["GC NSPGaussLeg must be positive"]),
     "negative_sample": ("f2", {"NVMCSample": -16},
-                        ["NVMCSample must be non-negative"]),
+                        ["NVMCSample must be a positive integer"]),
     "sample9_chain2": ("f2", {"NVMCSample": 9},
                        ["requires NVMCSample >= 8 and a divisor"]),
     "initial_n_negative": ("f2", {"NGCInitNelec": -2},
