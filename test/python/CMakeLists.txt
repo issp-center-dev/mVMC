@@ -1057,6 +1057,10 @@ endif()
 # the HPhi FullDiag layout); no MPI variant is needed.
 add_test(NAME Greenr2k_Tool COMMAND ${PYTHON_EXECUTABLE} runtest_greenr2k.py)
 
+add_test(NAME Respack2Wan90_Tool
+    COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_respack2wan90.py
+            ${CMAKE_SOURCE_DIR}/tool/respack2wan90.py)
+
 add_test(NAME Greenr2k_TwistedBoundary COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_greenr2k_twist.py
          $<TARGET_FILE:greenr2k>)
 
