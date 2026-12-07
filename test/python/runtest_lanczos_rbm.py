@@ -14,7 +14,7 @@ from runtest_real_rbm import (
 from runtest_varbin import write_def
 
 
-def make_dimer(root, name, complex_type, mode, lanczos, fixed=False, singular=False):
+def make_dimer(root, name, complex_type, mode, lanczos, singular=False):
     # One up and one down electron. The up electron moves within (0,1) or
     # (2,3); the down electron is a spectator. All pair amplitudes are one.
     work = Path(make_case(root, name, base="TJChainL4_Ncond2_J_path4"))
@@ -37,8 +37,7 @@ def make_dimer(root, name, complex_type, mode, lanczos, fixed=False, singular=Fa
     write_def(work, "trans.def", "NTransfer", len(trans), trans)
     configure_short_run(work, {"NVMCCalMode": mode, "NLanczosMode": lanczos,
                                "NSPGaussLeg": 1, "NSROptItrStep": 1,
-                               "NSROptItrSmp": 1, "NVMCSample": 128,
-                               "NVMCInterval": 0 if fixed else 1})
+                               "NSROptItrSmp": 1, "NVMCSample": 128})
     return work
 
 
@@ -80,7 +79,7 @@ def check_rbm(root, complex_type, mode, lanczos):
     even_occupations = []
     for ratio in (1, 2):
         work = make_dimer(root, "weights_{}_{}_{}_{}".format(complex_type, mode, lanczos, ratio),
-                          complex_type, mode, lanczos, fixed=not lanczos)
+                          complex_type, mode, lanczos)
         configure_rbm_family(work, "General", opt_flag=0)
         write_def(work, "bias.def", "NParameter", 4,
                   ["{} {} 0".format(i, math.log(ratio) / 2 if i % 2 == 0 else 0)
@@ -91,17 +90,16 @@ def check_rbm(root, complex_type, mode, lanczos):
             run_vmc(root, work, expected_error="real-valued RBM does not support Lanczos mode")
             continue
         if mode == 0:
-            # This energy probe holds the configuration fixed. Its SR gradient
-            # is zero, so CG can return the zero step without factoring a
-            # singular covariance matrix.
-            update_modpara(work / "modpara.def", {"NSRCG": 1})
+            # A single sampled configuration gives one local energy and zero
+            # SR gradient. CG can return the zero step in this case.
+            update_modpara(work / "modpara.def", {"NVMCSample": 1, "NSRCG": 1})
         run_vmc(root, work)
         out = work / "output"
         energy = np.loadtxt(out / "zvo_out_001.dat").flat[0]
         local_e = np.array([1 - 1 / ratio, 3 - ratio])
         if mode == 0:
-            # With updates frozen the measured energy is one of the two local
-            # values. The sets for zero and nonzero weights are disjoint.
+            # The two possible local energies for each ratio are disjoint
+            # from those for the other ratio.
             if min(abs(local_e - energy)) > 1e-11:
                 raise AssertionError("unexpected optimization energy {}".format(energy))
             continue

@@ -2778,6 +2778,22 @@ function(add_input_acceptance_invalid test_name model expected_error)
         LABELS requires_mpi)
 endfunction(add_input_acceptance_invalid)
 
+add_test(NAME Regression_Nonfinite_Comparison
+    COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_regression_nonfinite.py)
+
+add_input_acceptance_invalid(Sampling_ZeroSamples HubbardChain_SpinJastrow
+    "NVMCSample must be a positive integer" NVMCCalMode=1 NVMCSample=0)
+add_input_acceptance_invalid(Sampling_ZeroInterval HubbardChain_SpinJastrow
+    "NVMCInterval must be a positive integer" NVMCCalMode=1 NVMCInterval=0)
+add_input_acceptance_invalid(Sampling_NegativeSamples HubbardChain_SpinJastrow
+    "NVMCSample must be a positive integer" NVMCCalMode=0 NVMCSample=-1)
+add_input_acceptance_invalid(Sampling_NegativeInterval HubbardChain_SpinJastrow
+    "NVMCInterval must be a positive integer" NVMCCalMode=0 NVMCInterval=-1)
+add_python_vmc_test_invalid_expert_with_updates(Sampling_OverflowSamples HubbardChain_SpinJastrow
+    "NVMCSample must be a positive integer" NVMCSample=2147483648)
+add_python_vmc_test_invalid_expert_with_updates(Sampling_FractionalInterval HubbardChain_SpinJastrow
+    "NVMCInterval must be a positive integer" NVMCInterval=1.5)
+
 # #56: only NSRCG=0/1/2 are defined; other values selected SR-CG without the
 # stored-O buffer (NStore=0) and wrote through a null pointer.
 add_input_acceptance_invalid(NSRCG_Invalid_Three HubbardChain_SpinJastrow

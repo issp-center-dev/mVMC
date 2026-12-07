@@ -754,6 +754,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
         fprintf(stderr, "  Error: ModPara file is incomplete.\n");
       }
       MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+      exit(EXIT_FAILURE);
     }
  /*
     Block_size is using for Tuning of RBMRatio function.
@@ -3731,13 +3732,14 @@ int GetInfoFromModPara(int *bufInt, double *bufDouble) {
 
           double dtmp;
           char valueText[D_FileNameMax];
+          char *valueEnd;
           while (fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp) != NULL) {
             if (*ctmp2 == '\n' || ctmp2[0] == '-') continue;
             if (sscanf(ctmp2, "%255s %255s", ctmp, valueText) != 2) {
               fprintf(stderr, "Error: malformed ModPara line: %s", ctmp2);
               return ReadDefFileError(defname);
             }
-            dtmp = strtod(valueText, NULL);
+            dtmp = strtod(valueText, &valueEnd);
             if (CheckWords(ctmp, "NVMCCalMode") == 0) {
               bufInt[IdxVMCCalcMode] = (int) dtmp;
             } else if (CheckWords(ctmp, "NLanczosMode") == 0) {
@@ -3826,10 +3828,18 @@ int GetInfoFromModPara(int *bufInt, double *bufDouble) {
               bufDouble[IdxSROptCGTol] = (double) dtmp;
             } else if (CheckWords(ctmp, "NVMCWarmUp") == 0) {
               bufInt[IdxVMCWarmUp] = (int) dtmp;
-            } else if (CheckWords(ctmp, "NVMCInterval") == 0) {
-              bufInt[IdxVMCInterval] = (int) dtmp;
-            } else if (CheckWords(ctmp, "NVMCSample") == 0) {
-              bufInt[IdxVMCSample] = (int) dtmp;
+            } else if (CheckWords(ctmp, "NVMCInterval") == 0 ||
+                       CheckWords(ctmp, "NVMCSample") == 0) {
+              if (*valueEnd != '\0' || !isfinite(dtmp) || dtmp < 1 ||
+                  dtmp > INT_MAX || trunc(dtmp) != dtmp) {
+                fprintf(stderr, "Error: %s must be a positive integer in int range (got %s).\n",
+                        ctmp, valueText);
+                fclose(fp);
+                return 1;
+              }
+              const int index = CheckWords(ctmp, "NVMCInterval") == 0
+                                ? IdxVMCInterval : IdxVMCSample;
+              bufInt[index] = (int)dtmp;
             } else if (CheckWords(ctmp, "NExUpdatePath") == 0) {
               bufInt[IdxExUpdatePath] = (int) dtmp;
             } else if (CheckWords(ctmp, "RndSeed") == 0) {
