@@ -134,7 +134,7 @@ int GetInfoOrbitalGeneral(FILE *fp, int **Array, int *ArrayOpt, int **ArraySgn, 
                           char *defname);
 
 int
-GetInfoOneBodyG(FILE *fp, int **ArrayIdx, int **ArrayToIdx, int _NLanczosMode, int Nsite, int NArray, char *defname);
+GetInfoOneBodyG(FILE *fp, int **ArrayIdx, int **ArrayToIdx, int Nsite, int NArray, char *defname);
 
 //RBM
 int GetInfoRBM_Layer(FILE *fp, int *ArrayIdx, int *ArrayOpt, int iComplxFlag, int *iOptCount, int _fidx, int Nlayer, int NArray,
@@ -150,18 +150,6 @@ int GetInfoGeneralRBM_PhysHidden(FILE *fp, int **ArrayIdx, int *ArrayOpt, int iC
 int GetInfoLattice(FILE *fp, int **ArrayIdx, int NArray, int nx, int ny, int nz, int norb, char *defname);
 //int GetInfoTwist(FILE *fp, int **ArrayIdx, int NArray, char *defname);
 int GetInfoTwist(FILE *fp, int **ArrayIdx, double **ArrayValue, int Nsite, int NTwist, char *defname);
-
-char *ReadBuffInt(FILE *fp, int *iNbuf) {
-  char *cerr;
-  char ctmp[D_FileNameMax];
-  char ctmp2[D_FileNameMax];
-  cerr = fgets(ctmp, sizeof(ctmp) / sizeof(char), fp);
-  if (cerr != NULL) {
-    cerr = fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp);
-    sscanf(ctmp2, "%s %d\n", ctmp, iNbuf); //2
-  }
-  return cerr;
-}
 
 static int LineTailIsWhitespace(const char *line, int offset) {
   const unsigned char *cursor;
@@ -183,6 +171,17 @@ static int ParseStrictLongLong(const char *text, long long *value) {
   if (errno == ERANGE || end == text || *end != '\0') return 1;
   *value = parsed;
   return 0;
+}
+
+/* The second header line has a freely named label followed by an int. */
+char *ReadBuffInt(FILE *fp, int *count) {
+  char line[D_FileNameMax], token[D_FileNameMax];
+  long long value;
+  if (fgets(line, sizeof(line), fp) == NULL || fgets(line, sizeof(line), fp) == NULL ||
+      sscanf(line, "%*s %255s", token) != 1 || ParseStrictLongLong(token, &value) != 0 ||
+      value < INT_MIN || value > INT_MAX) return NULL;
+  *count = (int)value;
+  return "";
 }
 
 /* A ModPara integer whose conversion depends on NGrandCanonical, which may
@@ -526,7 +525,7 @@ int ReadGreen(char *xNameListFile, int Nca, int **caIdx, int Ncacadc, int **caca
     switch (iKWidx) {
       case KWOneBodyG:
         /*cisajs.def----------------------------------------*/
-        if (GetInfoOneBodyG(fp, caIdx, iOneBodyGIdx, 0, Ns, Nca, defname) != 0) {
+        if (GetInfoOneBodyG(fp, caIdx, NULL, Ns, Nca, defname) != 0) {
           fclose(fp);
           return (-1);
         }
@@ -581,7 +580,7 @@ int CountOneBodyGForLanczos(char *xNameListFile, int Nca, int Ncacadc, int Ns, i
     for (i = 0; i < Nca; i++)
       free(caIdx[i]);
     free(caIdx);
-    return (info);
+    return -1;
   }
 
   for (i = 0; i < Nca; i++) {
@@ -824,6 +823,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
 
           case KWPairHop:
             cerr = ReadBuffInt(fp, &bufInt[IdxNPairHop]);
+            if (bufInt[IdxNPairHop] < 0 || bufInt[IdxNPairHop] > INT_MAX / 2) info = ReadDefFileError(defname);
             break;
 
           case KWExchange:
@@ -962,6 +962,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
 
           case KWOneBodyG:
             cerr = ReadBuffInt(fp, &bufInt[IdxNOneBodyG]);
+            if (bufInt[IdxNOneBodyG] < 0) info = ReadDefFileError(defname);
             break;
 
           case KWTwoBodyG:
@@ -970,6 +971,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
 
           case KWTwoBodyGEx:
             cerr = ReadBuffInt(fp, &bufInt[IdxNTwoBodyGEx]);
+            if (bufInt[IdxNTwoBodyGEx] < 0) info = ReadDefFileError(defname);
             break;
 
           case KWNBodyG:
@@ -1136,7 +1138,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
     //TODO: LanczosMode is not supported for Sz not conserved mode.
 
     //For indirect calculation of Green's function
-    if (bufInt[IdxLanczosEstimatorMode] == 0 &&
+    if (info == 0 && bufInt[IdxLanczosEstimatorMode] == 0 &&
         (bufInt[IdxNTwoBodyGEx] > 0 || bufInt[IdxLanczosMode] > 1)) {
       //Get info of CisAjs and CisAjsCktAlt(GreenTwoEx as if it's DC)
       int i;
@@ -1147,6 +1149,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
       bufInt[IdxNOneBodyG] = CountOneBodyGForLanczos(xNameListFile,
                                                      bufInt[IdxNOneBodyG], bufInt[IdxNTwoBodyGEx],
                                                      bufInt[IdxNsite], iOneBodyGIdx);
+      if (bufInt[IdxNOneBodyG] < 0) info = 1;
     }
 
     //CalcNCond
@@ -2621,7 +2624,7 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
 
         case KWOneBodyG:
           /*cisajs.def----------------------------------------*/
-          if (GetInfoOneBodyG(fp, CisAjsIdx, iOneBodyGIdx, NCisAjsCktAlt>0, Nsite, NCisAjs, defname) != 0) info = 1;
+          if (GetInfoOneBodyG(fp, CisAjsIdx, iOneBodyGIdx, Nsite, NCisAjs, defname) != 0) info = 1;
           break;
 
         case KWTwoBodyGEx:
@@ -3028,6 +3031,12 @@ static int ReadRealCorrelationValues(FILE *fp, const char *file, const char *fac
   return info;
 }
 
+static int InitialParameterCountError(const char *file, int expected, int actual) {
+  fprintf(stderr, "Error in %s: expected initial-parameter header count %d, got %d.\n",
+          file, expected, actual);
+  return 1;
+}
+
 int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
   FILE *fp;
   char defname[D_FileNameMax];
@@ -3046,8 +3055,7 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
       if (strcmp(defname, "") == 0) continue;
       fp = fopen(defname, "r");
       if (fp == NULL) return ReadDefFileError(defname);
-      if (fgets(header, sizeof(header), fp) == NULL ||
-          fgets(header, sizeof(header), fp) == NULL || sscanf(header, "%*s %d", &idx) != 1 ||
+      if (ReadBuffInt(fp, &idx) == NULL ||
           fgets(header, sizeof(header), fp) == NULL ||
           fgets(header, sizeof(header), fp) == NULL ||
           fgets(header, sizeof(header), fp) == NULL) {
@@ -3072,8 +3080,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInDH2:
           fprintf(stdout, "Read InDH2 File. \n");
           if (idx != NDoublonHolon2siteIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NDoublonHolon2siteIdx, idx);
+            break;
           }
           count = NGutzwillerIdx + NJastrowIdx + NSpinJastrowIdx;
           for (i = count; i < count + 2 * 3 * NDoublonHolon2siteIdx; i++) {
@@ -3085,8 +3093,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInDH4:
           fprintf(stdout, "Read InDH4 File. \n");
           if (idx != NDoublonHolon4siteIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NDoublonHolon4siteIdx, idx);
+            break;
           }
           count = NGutzwillerIdx + NJastrowIdx + NSpinJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           for (i = count; i < count + 2 * 5 * NDoublonHolon4siteIdx; i++) {
@@ -3099,8 +3107,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInChargeRBM_PhysLayer:
           fprintf(stdout, "Read InChargeRBM_PhysLayer File. \n");
           if (idx != NChargeRBM_PhysLayerIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NChargeRBM_PhysLayerIdx, idx);
+            break;
           }
           //count = NGutzwillerIdx + NJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           count = 0;
@@ -3114,8 +3122,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInSpinRBM_PhysLayer:
           fprintf(stdout, "Read InSpinRBM_PhysLayer File. \n");
           if (idx != NSpinRBM_PhysLayerIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NSpinRBM_PhysLayerIdx, idx);
+            break;
           }
           //count = NGutzwillerIdx + NJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           count = NChargeRBM_PhysLayerIdx;
@@ -3128,8 +3136,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInGeneralRBM_PhysLayer:
           fprintf(stdout, "Read InGeneralRBM_PhysLayer File. \n");
           if (idx != NGeneralRBM_PhysLayerIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NGeneralRBM_PhysLayerIdx, idx);
+            break;
           }
           //count = NGutzwillerIdx + NJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           count = NChargeRBM_PhysLayerIdx + NSpinRBM_PhysLayerIdx;
@@ -3144,8 +3152,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInChargeRBM_HiddenLayer:
           fprintf(stdout, "Read InChargeRBM_HiddenLayer File. \n");
           if (idx != NChargeRBM_HiddenLayerIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NChargeRBM_HiddenLayerIdx, idx);
+            break;
           }
           //count = NGutzwillerIdx + NJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           count = NRBM_PhysLayerIdx;
@@ -3158,8 +3166,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInSpinRBM_HiddenLayer:
           fprintf(stdout, "Read InSpinRBM_HiddenLayer File. \n");
           if (idx != NSpinRBM_HiddenLayerIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NSpinRBM_HiddenLayerIdx, idx);
+            break;
           }
           //count = NGutzwillerIdx + NJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           count = NRBM_PhysLayerIdx+NChargeRBM_HiddenLayerIdx;
@@ -3172,8 +3180,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInGeneralRBM_HiddenLayer:
           fprintf(stdout, "Read InGeneralRBM_HiddenLayer File. \n");
           if (idx != NGeneralRBM_HiddenLayerIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NGeneralRBM_HiddenLayerIdx, idx);
+            break;
           }
           //count = NGutzwillerIdx + NJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           count = NRBM_PhysLayerIdx+NChargeRBM_HiddenLayerIdx+NSpinRBM_HiddenLayerIdx;
@@ -3187,8 +3195,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInChargeRBM_PhysHidden:
           fprintf(stdout, "Read InChargeRBM_PhysHidden File. \n");
           if (idx != NChargeRBM_PhysHiddenIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NChargeRBM_PhysHiddenIdx, idx);
+            break;
           }
           //count = NGutzwillerIdx + NJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           count = NRBM_PhysLayerIdx + NRBM_HiddenLayerIdx;
@@ -3201,8 +3209,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInSpinRBM_PhysHidden:
           fprintf(stdout, "Read InSpinRBM_PhysHidden File. \n");
           if (idx != NSpinRBM_PhysHiddenIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NSpinRBM_PhysHiddenIdx, idx);
+            break;
           }
           //count = NGutzwillerIdx + NJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           count = NRBM_PhysLayerIdx + NRBM_HiddenLayerIdx + NChargeRBM_PhysHiddenIdx;
@@ -3215,8 +3223,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInGeneralRBM_PhysHidden:
           fprintf(stdout, "Read InGeneralRBM_PhysHidden File. \n");
           if (idx != NGeneralRBM_PhysHiddenIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NGeneralRBM_PhysHiddenIdx, idx);
+            break;
           }
           //count = NGutzwillerIdx + NJastrowIdx + 2 * 3 * NDoublonHolon2siteIdx;
           count = NRBM_PhysLayerIdx + NRBM_HiddenLayerIdx + NChargeRBM_PhysHiddenIdx + NSpinRBM_PhysHiddenIdx;
@@ -3232,8 +3240,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
           iNTotalIdx = (iFlgOrbitalGeneral > 0) ? iNOrbitalAntiParallel : NOrbitalIdx;
           fprintf(stdout, "Read InOrbital/InOrbitalAntiParallel File. \n");
           if (idx != iNTotalIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, iNTotalIdx, idx);
+            break;
           }
           for (i = 0; i < iNTotalIdx; i++) {
             fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp);
@@ -3244,9 +3252,9 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInOrbitalParallel:
           fprintf(stdout, "Read iNOrbitalParallel File. \n");
           //printf("MDEBUG: %d %d \n",idx,iNOrbitalParallel);
-          if ((idx / 2) != iNOrbitalParallel) {
-            info = 1;
-            continue;
+          if (idx != 2 * iNOrbitalParallel) {
+            info = InitialParameterCountError(defname, 2 * iNOrbitalParallel, idx);
+            break;
           }
           for (i = 0; i < 2 * iNOrbitalParallel; i++) {
             fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp);
@@ -3260,8 +3268,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInorbitalGeneral:
           fprintf(stdout, "Read InOrbitalGeneral File. \n");
           if (idx != NOrbitalIdx) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NOrbitalIdx, idx);
+            break;
           }
           for (i = 0; i < NOrbitalIdx; i++) {
             fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp);
@@ -3272,8 +3280,8 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
         case KWInOptTrans:
           fprintf(stdout, "Read InOptTrans File. \n");
           if (idx != NOptTrans) {
-            info = 1;
-            continue;
+            info = InitialParameterCountError(defname, NOptTrans, idx);
+            break;
           }
           for (i = 0; i < NOptTrans; i++) {
             fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp);
@@ -3282,24 +3290,13 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
           break;
 
         default:
-          info = 0;
           break;
       }
-      if (info != 0) {
-        fprintf(stderr, "error: Indices of %s file is incomplete.\n", defname);
-        MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-      }
       fclose(fp);
+      if (info != 0) return info;
     }
   } /* if(rank==0) */
-
-  if (info != 0) {
-    if (rank == 0) {
-      fprintf(stderr, "error: Indices of %s file is incomplete.\n", defname);
-    }
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
-  return info;
+  return 0;
 }
 
 
@@ -3955,30 +3952,41 @@ int GetInfoFromModPara(int *bufInt, double *bufDouble) {
 /**********************************/
 /* [s] Read Parameters from file  */
 /**********************************/
+static int InvalidDefinitionRow(const char *file, int row) {
+  fprintf(stderr, "Error in %s: missing or malformed data row %d.\n", file, row + 1);
+  return 1;
+}
+
+static int CheckDefinitionEnd(FILE *fp, const char *file, int rows) {
+  if (fgetc(fp) != EOF) {
+    fprintf(stderr, "Error in %s: more than the declared %d data rows.\n", file, rows);
+    return 1;
+  }
+  return ferror(fp) ? ReadDefFileError(file) : 0;
+}
+
 int GetTransferInfo(FILE *fp, int **ArrayIdx, double complex *ArrayValue, int Nsite, int NArray, char *defname) {
   char ctmp2[256];
-  int idx = 0, info = 0;
+  int idx;
   int x0 = 0, x1 = 0, x2 = 0, x3 = 0;
   double dReValue = 0, dImValue = 0;
-  if (NArray == 0) return 0;
-  while (fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp) != NULL) {
-    sscanf(ctmp2, "%d %d %d %d %lf %lf\n",
-           &x0, &x1, &x2, &x3, &dReValue, &dImValue);
+  for (idx = 0; idx < NArray; idx++) {
+    if (fgets(ctmp2, sizeof(ctmp2), fp) == NULL ||
+        sscanf(ctmp2, "%d %d %d %d %lf %lf",
+               &x0, &x1, &x2, &x3, &dReValue, &dImValue) != 6) {
+      return InvalidDefinitionRow(defname, idx);
+    }
+    if (CheckPairSite(x0, x2, Nsite) != 0) {
+      fprintf(stderr, "Error: Site index is incorrect. \n");
+      return 1;
+    }
     ArrayIdx[idx][0] = x0;
     ArrayIdx[idx][1] = x1;
     ArrayIdx[idx][2] = x2;
     ArrayIdx[idx][3] = x3;
-
-    if (CheckPairSite(x0, x2, Nsite) != 0) {
-      fprintf(stderr, "Error: Site index is incorrect. \n");
-      info = 1;
-      break;
-    }
     ArrayValue[idx] = dReValue + I * dImValue;
-    idx++;
   }
-  if (idx != NArray) info = ReadDefFileError(defname);
-  return info;
+  return CheckDefinitionEnd(fp, defname, NArray);
 }
 
 int GetLocSpinInfo(FILE *fp, int *ArrayIdx, int Nsite, int NLocalSpin,
@@ -4042,70 +4050,67 @@ int GetLocSpinInfo(FILE *fp, int *ArrayIdx, int Nsite, int NLocalSpin,
 
 int GetInfoCoulombIntra(FILE *fp, int *ArrayIdx, double *ArrayValue, int Nsite, int NArray, char *defname) {
   char ctmp2[256];
-  int idx = 0, info = 0;
+  int idx;
   int x0 = 0;
   double dReValue = 0;
-  if (NArray == 0) return 0;
-  while (fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp) != NULL) {
-    sscanf(ctmp2, "%d %lf\n", &x0, &dReValue);
-    ArrayIdx[idx] = x0;
+  for (idx = 0; idx < NArray; idx++) {
+    if (fgets(ctmp2, sizeof(ctmp2), fp) == NULL ||
+        sscanf(ctmp2, "%d %lf", &x0, &dReValue) != 2) {
+      return InvalidDefinitionRow(defname, idx);
+    }
     if (CheckSite(x0, Nsite) != 0) {
       fprintf(stderr, "Error: Site index is incorrect. \n");
-      info = 1;
-      break;
+      return 1;
     }
+    ArrayIdx[idx] = x0;
     ArrayValue[idx] = dReValue;
-    idx++;
   }
-  if (idx != NArray) info = ReadDefFileError(defname);
-  return info;
+  return CheckDefinitionEnd(fp, defname, NArray);
 }
 
 int ReadPairHopValue(FILE *fp, int **ArrayIdx, double *ArrayValue, int Nsite, int NArray, char *defname) {
   char ctmp2[256];
-  int idx = 0, info = 0;
+  int idx;
   int x0 = 0, x1 = 0;
   double dReValue = 0;
-  if (NArray == 0) return 0;
-  while (fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp) != NULL) {
-    sscanf(ctmp2, "%d %d %lf\n", &x0, &x1, &dReValue);
+  for (idx = 0; idx < NArray / 2; idx++) {
+    if (fgets(ctmp2, sizeof(ctmp2), fp) == NULL ||
+        sscanf(ctmp2, "%d %d %lf", &x0, &x1, &dReValue) != 3) {
+      return InvalidDefinitionRow(defname, idx);
+    }
+    if (CheckPairSite(x0, x1, Nsite) != 0) {
+      fprintf(stderr, "Error: Site index is incorrect. \n");
+      return 1;
+    }
     ArrayIdx[2 * idx][0] = x0;
     ArrayIdx[2 * idx][1] = x1;
     ArrayValue[2 * idx] = dReValue;
-    if (CheckPairSite(x0, x1, Nsite) != 0) {
-      fprintf(stderr, "Error: Site index is incorrect. \n");
-      info = 1;
-      break;
-    }
     ArrayIdx[2 * idx + 1][0] = x1;
     ArrayIdx[2 * idx + 1][1] = x0;
     ArrayValue[2 * idx + 1] = dReValue;
-    idx++;
   }
-  if (2 * idx != NArray) info = ReadDefFileError(defname);
-  return info;
+  return CheckDefinitionEnd(fp, defname, NArray / 2);
 }
 
 int ReadPairDValue(FILE *fp, int **ArrayIdx, double *ArrayValue, int Nsite, int NArray, char *defname) {
   char ctmp2[256];
-  int idx = 0, info = 0;
+  int idx;
   int x0 = 0, x1 = 0;
   double dReValue = 0;
-  if (NArray == 0) return 0;
-  while (fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp) != NULL) {
-    sscanf(ctmp2, "%d %d %lf\n", &x0, &x1, &dReValue);
-    ArrayIdx[idx][0] = x0;
-    ArrayIdx[idx][1] = x1;
+  for (idx = 0; idx < NArray; idx++) {
+    if (fgets(ctmp2, sizeof(ctmp2), fp) == NULL ||
+        sscanf(ctmp2, "%d %d %lf", &x0, &x1, &dReValue) != 3) {
+      return InvalidDefinitionRow(defname, idx);
+    }
     if (CheckPairSite(x0, x1, Nsite) != 0) {
       fprintf(stderr, "Error: Site index is incorrect. \n");
-      info = 1;
-      break;
+      return 1;
     }
+    ArrayIdx[idx][0] = x0;
+    ArrayIdx[idx][1] = x1;
     ArrayValue[idx] = dReValue;
-    idx++;
   }
-  if (idx != NArray) info = ReadDefFileError(defname);
-  return info;
+  return CheckDefinitionEnd(fp, defname, NArray);
 }
 
 int GetInfoOptOrbitalParalell(FILE *fp, int *ArrayOpt, int iComplxFlag, int *iTotalOptCount, int fidx) {
@@ -4575,122 +4580,80 @@ int GetInfoTransSym(FILE *fp, int **Array, int **ArraySgn, int **ArrayInv,
                                 Nsite, NArray, defname);
 }
 
-int
-GetInfoOneBodyG(FILE *fp, int **ArrayIdx, int **ArrayToIdx, int IndirectGFOn, int Nsite, int NArray, char *defname) {
-  char ctmp2[256];
-  int idx = 0, info = 0;
-  int x0 = 0, x1 = 0, x2 = 0, x3 = 0;
-  int isite1 = 0, isite2 = 0;
-  int idxLanczos = 0;
-  if (NArray == 0) return 0;
-  while (fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp) != NULL) {
-    sscanf(ctmp2, "%d %d %d %d\n", &x0, &x1, &x2, &x3);
-    if (!IndirectGFOn) { // Normal
-      ArrayIdx[idx][0] = x0;
-      ArrayIdx[idx][1] = x1;
-      ArrayIdx[idx][2] = x2;
-      ArrayIdx[idx][3] = x3;
-    } else { //For Calc Green func indirectly
-      isite1 = x0 + x1 * Nsite;
-      isite2 = x2 + x3 * Nsite;
-      idxLanczos = ArrayToIdx[isite1][isite2];
-      ArrayIdx[idxLanczos][0] = x0;
-      ArrayIdx[idxLanczos][1] = x1;
-      ArrayIdx[idxLanczos][2] = x2;
-      ArrayIdx[idxLanczos][3] = x3;
+static int ValidateGreenIndices(const int *indices, int pairs, int nsite,
+                                const char *file, int row) {
+  for (int i = 0; i < 2 * pairs; i += 2) {
+    if (CheckSite(indices[i], nsite) != 0 ||
+        (indices[i + 1] != 0 && indices[i + 1] != 1)) {
+      fprintf(stderr, "Error in %s: invalid site or spin at data row %d.\n", file, row + 1);
+      return 1;
     }
-    if (CheckPairSite(x0, x2, Nsite) != 0) {
-      fprintf(stderr, "Error: Site index is incorrect. \n");
-      info = 1;
-      break;
+  }
+  return 0;
+}
+
+int GetInfoOneBodyG(FILE *fp, int **ArrayIdx, int **ArrayToIdx,
+                    int Nsite, int NArray, char *defname) {
+  char line[256];
+  int idx = 0, values[4];
+  while (fgets(line, sizeof(line), fp) != NULL) {
+    if (ArrayToIdx == NULL && idx >= NArray) {
+      fprintf(stderr, "Error in %s: more than the declared %d data rows.\n", defname, NArray);
+      return 1;
     }
+    if (sscanf(line, "%d %d %d %d", &values[0], &values[1], &values[2], &values[3]) != 4)
+      return InvalidDefinitionRow(defname, idx);
+    if (ValidateGreenIndices(values, 2, Nsite, defname, idx) != 0) return 1;
+
+    int dest = idx;
+    if (ArrayToIdx != NULL) {
+      /* ReadGreen already checked the file count before building this map.
+       * NArray now counts distinct pairs from OneBodyG and TwoBodyGEx. */
+      dest = ArrayToIdx[values[0] + values[1] * Nsite][values[2] + values[3] * Nsite];
+      if (dest < 0 || dest >= NArray) return ReadDefFileError(defname);
+    }
+    memcpy(ArrayIdx[dest], values, sizeof(values));
     idx++;
   }
+  if (ArrayToIdx == NULL && idx != NArray) return InvalidDefinitionRow(defname, idx);
+  return ferror(fp) ? ReadDefFileError(defname) : 0;
+}
 
-  if (!IndirectGFOn && idx != NArray)
-    info = ReadDefFileError(defname);
-  return info;
+static int ReadTwoBodyGRow(FILE *fp, int values[8], int nsite, const char *file, int row) {
+  char line[256];
+  if (fgets(line, sizeof(line), fp) == NULL ||
+      sscanf(line, "%d %d %d %d %d %d %d %d", &values[0], &values[1], &values[2], &values[3],
+             &values[4], &values[5], &values[6], &values[7]) != 8)
+    return InvalidDefinitionRow(file, row);
+  return ValidateGreenIndices(values, 4, nsite, file, row);
 }
 
 // Formerly CisAjsCktAlt
 int GetInfoTwoBodyGEx(FILE *fp, int **ArrayIdx, int **ArrayToIdx, int **ArrayIdxOneBodyG,
                       int Nsite, int NArray, char *defname) {
-  char ctmp2[256];
-  int idx = 0, info = 0;
-  int x0 = 0, x1 = 0, x2 = 0, x3 = 0;
-  int x4 = 0, x5 = 0, x6 = 0, x7 = 0;
-  int isite1 = 0, isite2 = 0;
-  int idxLanczos = 0;
-
-  if (NArray == 0) return 0;
-  while (fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp) != NULL) {
-    sscanf(ctmp2, "%d %d %d %d %d %d %d %d\n", &x0, &x1, &x2, &x3, &x4, &x5, &x6, &x7);
-
-    isite1 = x0 + x1 * Nsite;
-    isite2 = x2 + x3 * Nsite;
-    idxLanczos = ArrayToIdx[isite1][isite2];
-    ArrayIdxOneBodyG[idxLanczos][0] = x0;
-    ArrayIdxOneBodyG[idxLanczos][1] = x1;
-    ArrayIdxOneBodyG[idxLanczos][2] = x2;
-    ArrayIdxOneBodyG[idxLanczos][3] = x3;
-    ArrayIdx[idx][0] = idxLanczos;
-
-    isite1 = x6 + x7 * Nsite;
-    isite2 = x4 + x5 * Nsite;
-    idxLanczos = ArrayToIdx[isite1][isite2];
-    /*
-    ArrayIdxOneBodyG[idxLanczos][0] = x4;
-    ArrayIdxOneBodyG[idxLanczos][1] = x5;
-    ArrayIdxOneBodyG[idxLanczos][2] = x6;
-    ArrayIdxOneBodyG[idxLanczos][3] = x7;
-     */
-    ArrayIdxOneBodyG[idxLanczos][0] = x6;
-    ArrayIdxOneBodyG[idxLanczos][1] = x7;
-    ArrayIdxOneBodyG[idxLanczos][2] = x4;
-    ArrayIdxOneBodyG[idxLanczos][3] = x5;
-    ArrayIdx[idx][1] = idxLanczos;
-
-    if (CheckQuadSite(x0, x2, x4, x6, Nsite) != 0) {
-      fprintf(stderr, "Error: Site index is incorrect. \n");
-      info = 1;
-      break;
-    }
-    idx++;
+  for (int idx = 0; idx < NArray; idx++) {
+    int indices[8];
+    if (ReadTwoBodyGRow(fp, indices, Nsite, defname, idx) != 0) return 1;
+    int first = ArrayToIdx[indices[0] + indices[1] * Nsite][indices[2] + indices[3] * Nsite];
+    /* The second one-body pair is stored in reversed order. */
+    int second = ArrayToIdx[indices[6] + indices[7] * Nsite][indices[4] + indices[5] * Nsite];
+    if (first < 0 || first >= NCisAjs || second < 0 || second >= NCisAjs)
+      return ReadDefFileError(defname);
+    memcpy(ArrayIdxOneBodyG[first], indices, 4 * sizeof(int));
+    memcpy(ArrayIdxOneBodyG[second], indices + 6, 2 * sizeof(int));
+    memcpy(ArrayIdxOneBodyG[second] + 2, indices + 4, 2 * sizeof(int));
+    ArrayIdx[idx][0] = first;
+    ArrayIdx[idx][1] = second;
   }
-  if (idx != NArray) info = ReadDefFileError(defname);
-  return info;
+  return CheckDefinitionEnd(fp, defname, NArray);
 }
 
 // Formerly CisAjsCktAltDC
 int GetInfoTwoBodyG(FILE *fp, int **ArrayIdx, int Nsite, int NArray, char *defname) {
-  char ctmp2[256];
-  int idx = 0, info = 0;
-  int x0 = 0, x1 = 0, x2 = 0, x3 = 0;
-  int x4 = 0, x5 = 0, x6 = 0, x7 = 0;
-  int isite1 = 0, isite2 = 0;
-  int idxLanczos = 0;
-
-  if (NArray == 0) return 0;
-  while (fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp) != NULL) {
-    sscanf(ctmp2, "%d %d %d %d %d %d %d %d\n", &x0, &x1, &x2, &x3, &x4, &x5, &x6, &x7);
-    ArrayIdx[idx][0] = x0; //G1: site i
-    ArrayIdx[idx][1] = x1; //G1: sigma i
-    ArrayIdx[idx][2] = x2; //G1: site j
-    ArrayIdx[idx][3] = x3; //G1: sigma j
-    ArrayIdx[idx][4] = x4; //G2: site k
-    ArrayIdx[idx][5] = x5; //G2: sigma k
-    ArrayIdx[idx][6] = x6; //G2: site l
-    ArrayIdx[idx][7] = x7; //G2: sigma l
-    if (CheckQuadSite(x0, x2, x4, x6, Nsite) != 0) {
-      fprintf(stderr, "Error: Site index is incorrect. \n");
-      info = 1;
-      break;
-    }
-
-    idx++;
+  for (int idx = 0; idx < NArray; idx++) {
+    if (ReadTwoBodyGRow(fp, ArrayIdx[idx], Nsite, defname, idx) != 0) return 1;
   }
-  if (idx != NArray) info = ReadDefFileError(defname);
-  return info;
+  return CheckDefinitionEnd(fp, defname, NArray);
 }
 
 static int ReadNBodyGLine(FILE *fp, char **line, size_t *cap) {
@@ -5444,17 +5407,23 @@ int GetInfoOptTrans(FILE *fp, int **Array, double *ArrayPara,
 int GetInfoInterAll(FILE *fp, int **ArrayIdx, double complex *ArrayValue,
                     int Nsite, int NArray, char *defname) {
   char ctmp2[256];
-  int idx = 0, info = 0;
+  int idx;
   int x0 = 0, x1 = 0, x2 = 0, x3 = 0;
   int x4 = 0, x5 = 0, x6 = 0, x7 = 0;
   double dReValue = 0, dImValue = 0;
 
-  if (NArray == 0) return 0;
-  while (fgets(ctmp2, sizeof(ctmp2) / sizeof(char), fp) != NULL) {
-    sscanf(ctmp2, "%d %d %d %d %d %d %d %d %lf %lf\n",
-           &x0, &x1, &x2, &x3, &x4, &x5, &x6, &x7,
-           &dReValue, &dImValue);
+  for (idx = 0; idx < NArray; idx++) {
+    if (fgets(ctmp2, sizeof(ctmp2), fp) == NULL ||
+        sscanf(ctmp2, "%d %d %d %d %d %d %d %d %lf %lf",
+               &x0, &x1, &x2, &x3, &x4, &x5, &x6, &x7,
+               &dReValue, &dImValue) != 10) {
+      return InvalidDefinitionRow(defname, idx);
+    }
 
+    if (CheckQuadSite(x0, x2, x4, x6, Nsite) != 0) {
+      fprintf(stderr, "Error: Site index is incorrect. \n");
+      return 1;
+    }
     ArrayIdx[idx][0] = x0;
     ArrayIdx[idx][1] = x1;
     ArrayIdx[idx][2] = x2;
@@ -5464,25 +5433,16 @@ int GetInfoInterAll(FILE *fp, int **ArrayIdx, double complex *ArrayValue,
     ArrayIdx[idx][6] = x6;
     ArrayIdx[idx][7] = x7;
 
-    if (CheckQuadSite(x0, x2, x4, x6, Nsite) != 0) {
-      fprintf(stderr, "Error: Site index is incorrect. \n");
-      info = 1;
-      break;
-    }
-
     ArrayValue[idx] = dReValue + I * dImValue;
 
     /* Anti-parallel GC checks Sz conservation of the whole term later. */
     if (TwoSz != -1 && !GCAntiEnabled(FlagGrandCanonical, iFlgOrbitalGeneral) &&
         !(x1 == x3 && x5 == x7)) {
       fprintf(stderr, "  Error:  Sz non-conserved system is not yet supported for InterAll.\n");
-      info = ReadDefFileError(defname);
-      break;
+      return ReadDefFileError(defname);
     }
-    idx++;
   }
-  if (idx != NArray) info = ReadDefFileError(defname);
-  return info;
+  return CheckDefinitionEnd(fp, defname, NArray);
 }
 
 int GetInfoAnomalousTerm(FILE *fp, int **ArrayIdx,

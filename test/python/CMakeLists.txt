@@ -3055,6 +3055,17 @@ if(MPI_FOUND)
         ENVIRONMENT "OMP_NUM_THREADS=1" PROCESSORS 2)
 endif()
 
+add_test(NAME Expert_Definition_Counts
+    COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_definition_counts.py $<TARGET_FILE:vmc.out>)
+set_tests_properties(Expert_Definition_Counts PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
+if(MPI_FOUND)
+    add_test(NAME Expert_Definition_Counts_mpi
+        COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtest_definition_counts.py $<TARGET_FILE:vmc.out>
+                ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2)
+    set_tests_properties(Expert_Definition_Counts_mpi PROPERTIES
+        ENVIRONMENT "OMP_NUM_THREADS=1" PROCESSORS 2 LABELS requires_mpi)
+endif()
+
 add_test(NAME Real_Correlation_Input
     COMMAND ${PYTHON_EXECUTABLE} runtest_real_correlation_input.py $<TARGET_FILE:vmc.out>)
 set_tests_properties(Real_Correlation_Input PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
