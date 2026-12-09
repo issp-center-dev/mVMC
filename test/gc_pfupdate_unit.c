@@ -468,6 +468,8 @@ static void test_add_conjugate_transpose_mutation(void) {
                     (size_t)configuration[i]];
     b1[i] = slater[(size_t)3 * (size_t)Nsite2 +
                     (size_t)configuration[i]];
+  }
+  for (i = 0; i < 2; i++) {
     y0[i] = 0.0;
     y1[i] = 0.0;
     for (j = 0; j < 2; j++) {
