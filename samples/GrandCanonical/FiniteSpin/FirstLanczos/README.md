@@ -1,15 +1,17 @@
 ---
-date: 2026-10-27
-datetime: 2026-10-27 13:43 JST
+date: 2026-12-09
+datetime: 2026-12-09 20:37 JST
 model: OpenAI GPT-6 Codex
 summary: |
   Five-site S=2 first-step stabilized grand-canonical Lanczos input.
   Fixed complex anti-parallel parameters, PBC, G=16, and N=4/6 support.
   The public input is checked against an independent Fock-space replay.
+  Documented the build setting required for this estimator.
 ---
 
 # Finite total spin with the first Lanczos step
 
+Build mVMC with `-DPFAFFIAN_BLOCKED=OFF` (the default) for this estimator.
 Copy this directory to a separate working directory and run:
 
 ```sh

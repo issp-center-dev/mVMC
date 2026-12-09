@@ -12,6 +12,7 @@ An example of input file for the standard mode is shown below:
     W = 2
     L = 4
     model = "spin"
+    2Sz = 0
 
     lattice = "triangular lattice"
     //mu = 1.0

@@ -1,7 +1,7 @@
 ---
-date: 2026-10-27
-datetime: 2026-10-27 11:36 JST
-model: OpenAI GPT-6 Codex (number-output documentation); Claude Opus 5.5 (original sample)
+date: 2026-12-09
+datetime: 2026-12-09 20:37 JST
+model: OpenAI GPT-6 Codex (number-output documentation and build requirements); Claude Opus 5.5 (original sample)
 summary: |
   Expert-mode input for the first-step stabilized power-Lanczos estimator
   with grand-canonical sampling (NGrandCanonical=1) and anti-parallel
@@ -9,6 +9,7 @@ summary: |
   GCLanczos_Sample test. Final-state particle-number moments and block errors
   are written separately from the eleven energy columns.
   Updated the refinement-backend behavior and linked the finite-S example.
+  Documented the build setting required for this estimator.
 ---
 
 # First-step Lanczos with grand-canonical sampling
@@ -18,7 +19,10 @@ of the first Lanczos step
 
     |Phi> = (c0 + c1 H) |Psi_GC>
 
-for a grand-canonical pair wave function `|Psi_GC>`. Run it with
+for a grand-canonical pair wave function `|Psi_GC>`.
+
+Build mVMC with `-DPFAFFIAN_BLOCKED=OFF` (the default) for this estimator.
+Run it with
 
 ```
 vmc.out -e namelist.def initial.def
