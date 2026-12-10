@@ -30,7 +30,7 @@ CMakeLists.txt, dist.sh and doc/(en|ja)/source/conf.py read the four lines
 below, so keep the form "#define NAME value".
 */
 #define MVMC_VERSION_MAJOR  1
-#define MVMC_VERSION_MINOR  4
+#define MVMC_VERSION_MINOR  5
 #define MVMC_VERSION_PATCH  0
 #define MVMC_VERSION_PRERELEASE  "" /* "alpha", "beta.1", etc. */
 
