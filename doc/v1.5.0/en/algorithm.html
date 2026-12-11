@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Algorithm &#8212; mVMC 1.5.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/classic.css?v=2bf1fcf8" />
+    
+    <script src="_static/documentation_options.js?v=e0a75244"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Program for the unrestricted Hartree-Fock approximation" href="appendix.html" />
+    <link rel="prev" title="Output files" href="output.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="appendix.html" title="Program for the unrestricted Hartree-Fock approximation"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="output.html" title="Output files"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Algorithm</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="algorithm">
+<h1>Algorithm<a class="headerlink" href="#algorithm" title="Link to this heading">¶</a></h1>
+<section id="variational-monte-calro-method">
+<h2>Variational Monte Calro Method<a class="headerlink" href="#variational-monte-calro-method" title="Link to this heading">¶</a></h2>
+<p>The variational Monte Carlo (VMC) method is a method for calculating
+approximate wave functions of a ground state and low-lying excited
+states by optimizing variational parameters included in a trial wave
+function. In calculating expectation values of physical quantities for
+the trial wave functions, the Markov chain Monte Carlo method is applied
+for efficient important sampling.</p>
+<p>In the mVMC package, we choose a spatial configuration for electrons as
+a complete set of bases in sampling:</p>
+<div class="math notranslate nohighlight">
+\[| x\rangle =  \prod_{n=1}^{N_e/2} c_{r_{n\uparrow}}^{\dagger} \prod_{n=1}^{N_e/2} c_{r_{n\downarrow}}^{\dagger} |0 \rangle,\]</div>
+<p>where <span class="math notranslate nohighlight">\(r_{n\sigma}\)</span> is a position of <span class="math notranslate nohighlight">\(n\)</span>-th electron with
+<span class="math notranslate nohighlight">\(\sigma (=\uparrow \rm{or} \downarrow)\)</span> spin, and
+<span class="math notranslate nohighlight">\(c_{r_{n\sigma}}^{\dagger}\)</span> is a creation operator of electrons. By
+using this basis set, the expectation value of an operator <span class="math notranslate nohighlight">\(A\)</span> is
+expressed as</p>
+<div class="math notranslate nohighlight">
+\[\langle A \rangle =\frac{\langle \psi| A| \psi \rangle}{\langle \psi | \psi \rangle}
+=\sum_x \frac{\langle \psi| A | x\rangle \langle x| \psi \rangle}{\langle \psi |\psi \rangle}.\]</div>
+<p>If we define a weight of the Markov chain Monte Carlo method as</p>
+<div class="math notranslate nohighlight">
+\[\rho(x)=\frac{|\langle x| \psi \rangle|^2}{\langle \psi | \psi \rangle} \ge 0, \quad \sum_{x} \rho(x)=1,\]</div>
+<p>we can rewrite <span class="math notranslate nohighlight">\(\langle A \rangle\)</span> in the following form:</p>
+<div class="math notranslate nohighlight">
+\[\langle A \rangle =\sum_x \rho(x) \frac{\langle \psi| A | x\rangle }{\langle \psi |x \rangle}.\]</div>
+<p>By using this form, the Markov chain Monte Carlo method is performed
+for sampling with respect to <span class="math notranslate nohighlight">\(x\)</span>. The local Green’s function
+<span class="math notranslate nohighlight">\(G_{ij\sigma\sigma'}(x)\)</span>, which is defined as</p>
+<div class="math notranslate nohighlight">
+\[G_{ij\sigma\sigma'}(x)=\frac{\langle \psi | c_{i\sigma}^{\dagger} c_{j\sigma'} | \psi \rangle}{\langle \psi | x \rangle},\]</div>
+<p>is also evaluated by the same sampling method by taking
+<span class="math notranslate nohighlight">\(A = c_{i\sigma}^{\dagger} c_{j\sigma'}\)</span>. We adopt the Mersenne
+twister method as a random number generator for
+sampling [<a class="reference external" href="http://www.math.sci.hiroshima-u.ac.jp/~m-mat/MT/SFMT">Mutsuo2008</a> ].</p>
+</section>
+<section id="bogoliubov-representation">
+<h2>Bogoliubov representation<a class="headerlink" href="#bogoliubov-representation" title="Link to this heading">¶</a></h2>
+<p>In the VMC calculation for spin systems, we use the Bogoliubov
+representation. In the input files defining the one-body term
+(<code class="docutils literal notranslate"><span class="pre">transfer</span></code>) and the two-body term (<code class="docutils literal notranslate"><span class="pre">InterAll</span></code>), and the output
+files for correlation functions, the indices must be assigned by the
+Bogoliubov representation, in which the spin operators are generally
+expressed by creation/annihilation operators of fermions as</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+S_{i z} &amp;= \sum_{\sigma = -S}^{S} \sigma c_{i \sigma}^\dagger c_{i \sigma},
+\\
+S_{i}^+ &amp;= \sum_{\sigma = -S}^{S-1}
+\sqrt{S(S+1) - \sigma(\sigma+1)}
+c_{i \sigma+1}^\dagger c_{i \sigma},
+\\
+S_{i}^- &amp;= \sum_{\sigma = -S}^{S-1}
+\sqrt{S(S+1) - \sigma(\sigma+1)}
+c_{i \sigma}^\dagger c_{i \sigma+1}.
+\end{aligned}\end{split}\]</div>
+<p>Since the present package support only <span class="math notranslate nohighlight">\(S=1/2\)</span> spin systems, the
+Bogoliubov representation obtained by substituting <span class="math notranslate nohighlight">\(S=1/2\)</span> into
+the above equations is used.</p>
+</section>
+<section id="properties-of-the-pfaffian-slater-determinant">
+<span id="puffandslater"></span><h2>Properties of the Pfaffian-Slater determinant<a class="headerlink" href="#properties-of-the-pfaffian-slater-determinant" title="Link to this heading">¶</a></h2>
+<p>In this section, we explain some properties of the Pfaffian-Slater
+determinant. We derive the general relation between a Pfaffian-Slater
+determinant and a single Slater determinant in <a class="reference internal" href="#pfaffianap"><span class="std std-ref">Antiparallel Pfaffian</span></a>
+and <a class="reference internal" href="#pfaffianp"><span class="std std-ref">General Pfaffian</span></a> . We also discuss meaning of the singular value
+decomposition of coefficients <span class="math notranslate nohighlight">\(f_{ij}\)</span> in
+<a class="reference internal" href="#pfaffiansingular"><span class="std std-ref">SVD</span></a>.</p>
+<section id="relation-between-f-ij-and-phi-in-sigma-the-case-of-the-anti-parallel-pairing">
+<span id="pfaffianap"></span><h3>Relation between <span class="math notranslate nohighlight">\(f_{ij}\)</span> and <span class="math notranslate nohighlight">\(\Phi_{in\sigma}\)</span> (the case of the anti-parallel pairing)<a class="headerlink" href="#relation-between-f-ij-and-phi-in-sigma-the-case-of-the-anti-parallel-pairing" title="Link to this heading">¶</a></h3>
+<p>In the many-variable variational Monte Carlo (mVMC) method, the one-body
+part of the trial wave function is expressed by the Pfaffian Slater
+determinant defined as</p>
+<div class="math notranslate nohighlight">
+\[|\phi_{\rm Pf}\rangle=\Big(\sum_{i,j=1}^{N_{s}}f_{ij}
+c_{i\uparrow}^{\dagger}c_{j\downarrow}^{\dagger}\Big)^{N_{\rm e}/2}|0\rangle,\]</div>
+<p>where <span class="math notranslate nohighlight">\(N_{s}\)</span> is number of sites, <span class="math notranslate nohighlight">\(N_{e}\)</span> is number of
+total particles, and <span class="math notranslate nohighlight">\(f_{ij}\)</span> are variational parameters. For
+simplicity, we assume that <span class="math notranslate nohighlight">\(f_{ij}\)</span> are a real number. The single
+Slater determinant is defined as</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+|\phi_{\rm SL}\rangle&amp;=\Big(\prod_{n=1}^{N_{e}/2}\psi_{n\uparrow}^{\dagger}\Big)
+\Big(\prod_{m=1}^{N_{e}/2}\psi_{m\downarrow}^{\dagger}\Big)|0\rangle, \\
+\psi_{n\sigma}^{\dagger}&amp;=\sum_{i=1}^{N_{s}}\Phi_{in\sigma}c^{\dagger}_{i\sigma},
+\end{aligned}\end{split}\]</div>
+<p>Here, <span class="math notranslate nohighlight">\(\Phi_{in\sigma}\)</span> is an orthonormal basis, i.e., satisfies</p>
+<div class="math notranslate nohighlight">
+\[\sum_{i=1}^{N_{s}}\Phi_{in\sigma}\Phi_{im\sigma}=\delta_{nm},\]</div>
+<p>where <span class="math notranslate nohighlight">\(\delta_{nm}\)</span> is the Kronecker’s delta. From this
+orthogonality, we can prove the relation</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+[\psi^{\dagger}_{n\sigma},\psi_{m\sigma}]_{+}&amp;=\delta_{nm},\\
+G_{ij\sigma}=\langle c_{i\sigma}^{\dagger}c_{j\sigma}\rangle
+&amp;=\frac{\langle \phi_{\rm SL}| c_{i\sigma}^{\dagger}c_{j\sigma} | \phi_{\rm SL}\rangle}{\langle \phi_{\rm SL}|\phi_{\rm SL}\rangle } \\
+&amp;=\sum_{n} \Phi_{in\sigma} \Phi_{jn\sigma}.
+\end{aligned}\end{split}\]</div>
+<p>Next, let us prove the relation between <span class="math notranslate nohighlight">\(f_{ij}\)</span> and
+<span class="math notranslate nohighlight">\(\Phi_{in\sigma}\)</span> by modifying <span class="math notranslate nohighlight">\(|\phi_{\rm SL}\rangle\)</span>. By
+the commutation relation for <span class="math notranslate nohighlight">\(\psi^{\dagger}_{n\sigma}\)</span>,
+<span class="math notranslate nohighlight">\(|\phi_{\rm SL}\rangle\)</span> is rewritten as</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+|\phi_{\rm SL}\rangle \propto \prod_{n=1}^{N_{e}/2}\Big(\psi_{n\uparrow}^{\dagger}\psi_{\mu(n)\downarrow}^{\dagger}\Big)|0\rangle,
+\end{aligned}\]</div>
+<p>where <span class="math notranslate nohighlight">\(\mu(n)\)</span> represents permutation of a sequence of natural
+numbers, <span class="math notranslate nohighlight">\(n= 1, 2, \cdots, N_{e}/2\)</span>. For simplicity, let us take
+identity permutation (<span class="math notranslate nohighlight">\(\mu(n) = n\)</span>). By defining
+<span class="math notranslate nohighlight">\(K_{n}^{\dagger}=\psi_{n\uparrow}^{\dagger}\psi_{n\downarrow}^{\dagger}\)</span>,
+and by using the relation
+<span class="math notranslate nohighlight">\(K_{n}^{\dagger}K_{m}^{\dagger}=K_{m}^{\dagger}K_{n}^{\dagger}\)</span>,
+we can derive the relation</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+|\phi_{\rm SL}\rangle &amp;\propto \prod_{n=1}^{N_{e}/2}\Big(\psi_{n\uparrow}^{\dagger}\psi_{n\downarrow}^{\dagger}\Big)|0\rangle
+=\prod_{n=1}^{N_{e}/2} K_{n}^{\dagger}|0\rangle \\
+&amp;\propto\Big(\sum_{n=1}^{\frac{N_{e}}{2}}K_{n}^{\dagger}\Big)^{\frac{N_{e}}{2}} |0\rangle
+=\Big(\sum_{i,j=1}^{N_{s}}\Big[\sum_{n=1}^{\frac{N_{e}}{2}}\Phi_{in\uparrow}\Phi_{jn\downarrow}\Big]
+c_{i\uparrow}^{\dagger}c_{j\downarrow}^{\dagger}\Big)|0\rangle.
+\end{aligned}\end{split}\]</div>
+<p>This result indicates that <span class="math notranslate nohighlight">\(f_{ij}\)</span> is expressed by the
+coefficients of the single Slater determinant as</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+f_{ij}=\sum_{n=1}^{\frac{N_{e}}{2}}\Phi_{in\uparrow}\Phi_{jn\downarrow}.
+\end{aligned}\]</div>
+<p>We note that this is one of a number of possible expressions of
+<span class="math notranslate nohighlight">\(f_{ij}\)</span> derived from one single Slater determinant. Since
+<span class="math notranslate nohighlight">\(f_{ij}\)</span> depends not only on the choice of the pairing degrees of
+freedom (i.e., the choice of <span class="math notranslate nohighlight">\(\mu(n)\)</span>) but also on the choice of
+the gauge degrees of freedom (i.e., the sign of
+<span class="math notranslate nohighlight">\(\Phi_{in\sigma}\)</span>), the parameter <span class="math notranslate nohighlight">\(f_{ij}\)</span> has huge
+redundancy.</p>
+</section>
+<section id="relation-between-f-ij-and-phi-in-the-case-of-the-general-pairing">
+<span id="pfaffianp"></span><h3>Relation between <span class="math notranslate nohighlight">\(F_{IJ}\)</span> and <span class="math notranslate nohighlight">\(\Phi_{In}\)</span> (the case of the general pairing)<a class="headerlink" href="#relation-between-f-ij-and-phi-in-the-case-of-the-general-pairing" title="Link to this heading">¶</a></h3>
+<p>We extend the relation between the Pfaffian-Slater wave function and the
+single Slater wave function into the general pairing case including the
+spin-parallel pairing. We define the Pfaffian-Slater wave function and
+the single Slater wave function as</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+|\phi_{\rm Pf}\rangle&amp;=\Big(\sum_{I,J=1}^{2N_{s}}F_{IJ}c_{I}^{\dagger}c_{J}^{\dagger}\Big)^{N_{\rm e}/2}|0\rangle, \\
+|\phi_{\rm SL}\rangle&amp;=\Big(\prod_{n=1}^{N_{e}}\psi_{n}^{\dagger}\Big)|0\rangle,~~\psi_{n}^{\dagger}=\sum_{I=1}^{2N_{s}}\Phi_{In}c^{\dagger}_{I},
+\end{aligned}\end{split}\]</div>
+<p>respectively, where <span class="math notranslate nohighlight">\(I\)</span>, <span class="math notranslate nohighlight">\(J\)</span> denote the site index
+including the spin degrees of freedom. By the similar argument as the
+anti-parallel pairing case, we can derive the following relation:</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+F_{IJ}=\sum_{n=1}^{\frac{N_{e}}{2}}\Big(\Phi_{I,2n-1}\Phi_{J,2n}-\Phi_{J,2n-1}\Phi_{I,2n}\Big).
+\end{aligned}\]</div>
+<p>Because this relation hold for the case of anti-parallel pairing, we
+employ this relation in mVMC ver 1.0 and later.</p>
+</section>
+<section id="singular-value-decomposition-of-f-ij">
+<span id="pfaffiansingular"></span><h3>Singular value decomposition of <span class="math notranslate nohighlight">\(f_{ij}\)</span><a class="headerlink" href="#singular-value-decomposition-of-f-ij" title="Link to this heading">¶</a></h3>
+<p>We define matrices <span class="math notranslate nohighlight">\(F\)</span>, <span class="math notranslate nohighlight">\(\Phi_{\uparrow}\)</span>,
+<span class="math notranslate nohighlight">\(\Phi_{\downarrow}\)</span>, and <span class="math notranslate nohighlight">\(\Sigma\)</span> as</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+&amp;(F)_{ij}=f_{ij},~~~
+(\Phi_{\uparrow})_{in}=\Phi_{in\uparrow},~~~
+(\Phi_{\downarrow})_{in}=\Phi_{in\downarrow}, \\
+&amp;\Sigma={\rm diag}[\underbrace{1,\cdots,1}_{N_e/2},0,0,0].
+\end{aligned}\end{split}\]</div>
+<p>When <span class="math notranslate nohighlight">\(f_{ij}\)</span> (i.e., the matrix <span class="math notranslate nohighlight">\(F\)</span>) is related with a
+single Slater determinant of the wave function, we can show that the
+singular value decomposition of <span class="math notranslate nohighlight">\(F\)</span> becomes</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+F=\Phi_{\uparrow}\Sigma\Phi_{\downarrow}^{t}.
+\end{aligned}\]</div>
+<p>This result indicates that when the number of nonzero singular values
+is <span class="math notranslate nohighlight">\(N_{e}/2\)</span>, and when all the nonzero singular values of
+<span class="math notranslate nohighlight">\(F\)</span> are one in the singular value decomposition of <span class="math notranslate nohighlight">\(F\)</span>, the
+Pfaffian-Slater wave function parametrized by <span class="math notranslate nohighlight">\(f_{ij}\)</span> coincides
+with a single Slater determinant (i.e. a solution of the mean-field
+approximation). In other words, the numbers of the nonzero singular
+values and their difference from one offer a quantitative criterion how
+the Pfaffian-Slater determinant deviates from the single Slate
+determinant.</p>
+</section>
+</section>
+<section id="power-lanczos-method">
+<h2>Power Lanczos method<a class="headerlink" href="#power-lanczos-method" title="Link to this heading">¶</a></h2>
+<p>The power-Lanczos method improves an optimized VMC wave function
+<span class="math notranslate nohighlight">\(|\psi\rangle\)</span> by using the trial wave function</p>
+<div class="math notranslate nohighlight">
+\[|\phi_p\rangle
+=P_p(\hat H)|\psi\rangle
+=\sum_{k=0}^{p}c_k\hat H^k|\psi\rangle.\]</div>
+<p>The coefficients <span class="math notranslate nohighlight">\(c_k\)</span> minimize the energy in the Krylov subspace
+spanned by
+<span class="math notranslate nohighlight">\(\{|\psi\rangle,\hat H|\psi\rangle,\ldots,\hat H^p|\psi\rangle\}\)</span>.
+The first- and second-step trial wave functions used by mVMC are</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+|\phi_1\rangle &amp;= (1+\alpha\hat H)|\psi\rangle,\\
+|\phi_2\rangle &amp;= (1+\alpha\hat H+\beta\hat H^2)|\psi\rangle.
+\end{aligned}\end{split}\]</div>
+<p>The first step requires <code class="docutils literal notranslate"><span class="pre">NVMCCalMode=1</span></code>, <code class="docutils literal notranslate"><span class="pre">NLanczosMode&gt;=1</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">NLanczosStep=1</span></code>. The second step requires <code class="docutils literal notranslate"><span class="pre">NVMCCalMode=1</span></code>,
+<code class="docutils literal notranslate"><span class="pre">NLanczosMode=1</span></code>, and <code class="docutils literal notranslate"><span class="pre">NLanczosStep=2</span></code>.</p>
+<p>The following subsections first explain the first-step optimization of
+<span class="math notranslate nohighlight">\(\alpha\)</span>. They then separate the variational principle that
+determines <span class="math notranslate nohighlight">\(\alpha,\beta\)</span> in the second step from the numerical
+stabilization used by the implementation. The final subsection describes
+the calculation of observables after the first power-Lanczos step.</p>
+<section id="first-power-lanczos-step-and-determination-of-alpha">
+<h3>First power-Lanczos step and determination of <span class="math notranslate nohighlight">\(\alpha\)</span><a class="headerlink" href="#first-power-lanczos-step-and-determination-of-alpha" title="Link to this heading">¶</a></h3>
+<p>First, we briefly explain the sampling procedure of the variational
+Monte Carlo (VMC) method. Here, <span class="math notranslate nohighlight">\(x\)</span> denotes a configuration sampled
+from the base VMC wave function <span class="math notranslate nohighlight">\(|\psi\rangle\)</span>. The expectation
+value of an observable <span class="math notranslate nohighlight">\(\hat A\)</span> is</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+&amp;\langle \hat{A}\rangle_\psi
+= \frac{\langle \psi|\hat A|\psi\rangle}{\langle \psi|\psi\rangle}
+= \sum_x \rho_\psi(x)F(x,\hat A),\\
+&amp;\rho_\psi(x)=\frac{|\langle x|\psi\rangle|^2}{\langle\psi|\psi\rangle},
+\qquad
+F(x,\hat A)=\frac{\langle x|\hat A|\psi\rangle}
+                  {\langle x|\psi\rangle}.
+\end{aligned}\end{split}\]</div>
+<p>The quantity <span class="math notranslate nohighlight">\(F(x,\hat A)\)</span> is the local estimator of <span class="math notranslate nohighlight">\(\hat A\)</span>
+at configuration <span class="math notranslate nohighlight">\(x\)</span>. The expectation value of a product
+<span class="math notranslate nohighlight">\(\hat A\hat B\)</span> has the following two representations:</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+&amp;\langle \hat A\hat B\rangle_\psi
+= \sum_x\rho_\psi(x)F(x,\hat A\hat B),\\
+&amp;\langle \hat A\hat B\rangle_\psi
+= \sum_x\rho_\psi(x)F^\dagger(x,\hat A)F(x,\hat B).
+\end{aligned}\end{split}\]</div>
+<p>In the former representation, the product <span class="math notranslate nohighlight">\(\hat A\hat B\)</span> is
+evaluated as a single local estimator. In the latter, the complete set
+<span class="math notranslate nohighlight">\(\sum_{x} |x\rangle \langle x|\)</span> is inserted between
+<span class="math notranslate nohighlight">\(\hat A\)</span> and <span class="math notranslate nohighlight">\(\hat B\)</span>, i.e., the product is split into the
+bra part <span class="math notranslate nohighlight">\(\hat A\)</span> and the ket part <span class="math notranslate nohighlight">\(\hat B\)</span>.
+The latter expression assumes that <span class="math notranslate nohighlight">\(\hat A\)</span> is Hermitian. For a
+general <span class="math notranslate nohighlight">\(\hat A\)</span>, <span class="math notranslate nohighlight">\(F^\dagger(x,\hat A)\)</span> must be replaced by
+<span class="math notranslate nohighlight">\(F^\dagger(x,\hat A^\dagger)\)</span>.
+Both representations give the same expectation value only when the
+resolution of the identity may be restricted to the sampled support
+<span class="math notranslate nohighlight">\(\operatorname{supp}(\psi)\)</span>. In particular, all omitted terms must
+vanish. If <span class="math notranslate nohighlight">\(\psi(x)=0\)</span> but an intermediate state such as
+<span class="math notranslate nohighlight">\((\hat B\psi)(x)\)</span> is nonzero, the ratio defining the local estimator
+is unavailable and product sampling from <span class="math notranslate nohighlight">\(|\psi|^2\)</span> never visits that
+configuration. The split-product estimator then remains biased even with
+infinitely many samples. Subject to this support condition, the two
+representations differ for a finite number of samples, and the latter is
+numerically more stable in general. For compact notation,
+<span class="math notranslate nohighlight">\(\rho_\psi(x)\)</span> is abbreviated as <span class="math notranslate nohighlight">\(\rho(x)\)</span> below.</p>
+<p>mVMC audits this necessary support condition independently of the moment
+table. For both power-Lanczos steps it compares
+<span class="math notranslate nohighlight">\(M_{02}=\langle F_0^*F_2\rangle\)</span> with
+<span class="math notranslate nohighlight">\(M_{11}=\langle F_1^*F_1\rangle\)</span>; the second step also compares
+<span class="math notranslate nohighlight">\(M_{03}\)</span> with <span class="math notranslate nohighlight">\(M_{12}\)</span>. Block estimates provide the sampling
+standard error. A run with fewer than 32 valid samples is inconclusive.
+Otherwise a pair is reported as a mismatch when its relative difference is
+at least <span class="math notranslate nohighlight">\(10^{-8}\)</span> and its difference is at least 4.5 block standard
+errors (with a roundoff floor). A relative difference of at least 0.5 that
+does not reach the 4.5-score threshold is reported as inconclusive rather
+than passed: the sampling precision is too poor to dismiss such a large
+observed disagreement. Exactly zero reweighting weights are omitted from
+the audit and reduce its valid-sample count. In strict mode, which is the
+default, a mismatch or inconclusive audit stops before the Lanczos solver.
+The explicit experimental mode can reproduce the legacy support-restricted
+estimator, but marks it as <code class="docutils literal notranslate"><span class="pre">biased-diagnostic-only</span></code>. Passing these low-order
+anchors is a necessary check, not proof that all higher Krylov supports are
+complete.</p>
+<p>For example, the variance of the energy,
+<span class="math notranslate nohighlight">\(\sigma^2=\langle (\hat{H}-\langle \hat{H}\rangle)^2\rangle\)</span>, can
+be calculated in the two ways:</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+\sigma^2&amp;=\sum_{x} \rho(x) F(x,  (\hat{H}-\langle \hat{H}\rangle)^2) = \sum_{x} \rho(x) F(x,  \hat{H}^2) - \left[ \sum_{x} \rho(x) F(x,  \hat{H})\right]^2 ,\\
+\sigma^2&amp;=\sum_{x} \rho(x) F^{\dagger}(x,  \hat{H}-\langle \hat{H}\rangle)F(x,  \hat{H}-\langle \hat{H}\rangle) \nonumber \\
+&amp;= \sum_{x} \rho(x) F^{\dagger}(x,  \hat{H}) F(x, \hat{H})- \left[ \sum_{x} \rho(x) F(x,  \hat{H})\right]^2
+\end{aligned}\end{split}\]</div>
+<p>The latter way guarantees that the variance is non-negative even for a
+finite number of samples, while the former way does not.</p>
+<p>Next, we consider the energy expectation value of the first-step wave
+function <span class="math notranslate nohighlight">\(|\phi_1\rangle =(1+\alpha \hat{H}) |\psi \rangle\)</span>.
+Expanding it with respect to <span class="math notranslate nohighlight">\(\alpha\)</span> (the numerator and the
+denominator are divided by <span class="math notranslate nohighlight">\(\langle \psi | \psi \rangle\)</span>) gives</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+E_{LS}(\alpha) =\frac{\langle \phi_1| \hat{H} |\phi_1\rangle}{\langle \phi_1|\phi_1\rangle}
+=\frac{\langle \hat{H} \rangle_\psi + 2\alpha \langle \hat{H}^2 \rangle_\psi + \alpha^2 \langle \hat{H}^3 \rangle_\psi}
+{1 + 2\alpha \langle \hat{H} \rangle_\psi + \alpha^2 \langle \hat{H}^2 \rangle_\psi},
+\end{aligned}\]</div>
+<p>which requires the moments of <span class="math notranslate nohighlight">\(\hat{H}\)</span> up to the third order. To
+estimate these moments with the splitting described above, we introduce
+the following notation:</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+h_{n(ij)}=\sum_{x} \rho(x) F^{\dagger}(x,  \hat{H}^i) F(x, \hat{H}^j), ~~~~ i+j=n.
+\end{aligned}\]</div>
+<p>Namely, <span class="math notranslate nohighlight">\(h_{n(ij)}\)</span> is an estimator of the <span class="math notranslate nohighlight">\(n\)</span>-th moment
+<span class="math notranslate nohighlight">\(\langle \hat{H}^n \rangle_\psi\)</span>, in which <span class="math notranslate nohighlight">\(\hat{H}^i\)</span> is
+assigned to the bra side and <span class="math notranslate nohighlight">\(\hat{H}^j\)</span> to the ket side (we set
+<span class="math notranslate nohighlight">\(F(x, \hat{H}^0)=1\)</span> and abbreviate <span class="math notranslate nohighlight">\(h_{1(10)}\)</span> as
+<span class="math notranslate nohighlight">\(h_1\)</span>). The quantities used in the calculation are</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+&amp;h_1 =\sum_{x} \rho(x) F^{\dagger}(x,  \hat{H}),\\
+&amp;h_{2(11)}=\sum_{x} \rho(x) F^{\dagger}(x,  \hat{H}) F(x, \hat{H}),\\
+&amp;h_{2(20)}=\sum_{x} \rho(x) F^{\dagger}(x,  \hat{H}^2),\\
+&amp;h_{3(12)}=\sum_{x} \rho(x) F^{\dagger}(x,  \hat{H})F(x,  \hat{H}^2),\\
+&amp;h_{4(22)}=\sum_{x} \rho(x) F^{\dagger}(x,  \hat{H}^2)F(x,  \hat{H}^2).
+\end{aligned}\end{split}\]</div>
+<p>Note that both <span class="math notranslate nohighlight">\(h_{2(11)}\)</span> and <span class="math notranslate nohighlight">\(h_{2(20)}\)</span> are estimators
+of <span class="math notranslate nohighlight">\(\langle \hat{H}^2 \rangle_\psi\)</span>, but they differ for a finite
+number of samples because of the different splittings. By assigning the
+powers of <span class="math notranslate nohighlight">\(\hat{H}\)</span> to the bra and ket sides as evenly as
+possible, only <span class="math notranslate nohighlight">\(F(x, \hat{H}^2)\)</span> appears as the local estimator,
+i.e., it is not necessary to evaluate the local estimators of
+<span class="math notranslate nohighlight">\(\hat{H}^3\)</span> and <span class="math notranslate nohighlight">\(\hat{H}^4\)</span> directly.</p>
+<p>With these estimators, the energy expectation value is evaluated as</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+E_{LS}(\alpha) =\frac{h_1 + \alpha(h_{2(20)} + h_{2(11)}) + \alpha^2 h_{3(12)}}{1 + 2\alpha h_1 + \alpha^2 h_{2(11)}}.
+\end{aligned}\]</div>
+<p>The two <span class="math notranslate nohighlight">\(\langle \hat{H}^2 \rangle_\psi\)</span> terms in the first order
+of <span class="math notranslate nohighlight">\(\alpha\)</span> in the numerator originate from the different factors
+<span class="math notranslate nohighlight">\((1+\alpha \hat{H})\)</span> on the bra and ket sides, and thus one of
+them is estimated by <span class="math notranslate nohighlight">\(h_{2(11)}\)</span> and the other by
+<span class="math notranslate nohighlight">\(h_{2(20)}\)</span>.</p>
+<p>The stationary condition
+<span class="math notranslate nohighlight">\(\partial E_{LS}(\alpha)/\partial \alpha=0\)</span> reduces to the
+following quadratic equation for <span class="math notranslate nohighlight">\(\alpha\)</span>:</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+\left[2 h_1 h_{3(12)} - h_{2(11)}\left(h_{2(11)}+h_{2(20)}\right)\right] \alpha^2
++ 2\left[h_{3(12)} - h_1 h_{2(11)}\right] \alpha
++ \left(h_{2(11)}+h_{2(20)}\right) - 2h_1^2 = 0.
+\end{aligned}\]</div>
+<p>We evaluate <span class="math notranslate nohighlight">\(E_{LS}(\alpha_{\pm})\)</span> for the two real roots
+<span class="math notranslate nohighlight">\(\alpha_{\pm}\)</span> of this quadratic equation and adopt the one that
+gives the lower energy as the optimized <span class="math notranslate nohighlight">\(\alpha\)</span> (if the
+discriminant is negative and no real root exists, the Lanczos
+calculation stops with an error). The variance of the energy for the
+optimized <span class="math notranslate nohighlight">\(|\phi_1\rangle\)</span> is also calculated as</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+\sigma^2_{LS}(\alpha) = \frac{\langle \phi_1| \hat{H}^2 |\phi_1\rangle}{\langle \phi_1|\phi_1\rangle} - E_{LS}(\alpha)^2,~~~~
+\frac{\langle \phi_1| \hat{H}^2 |\phi_1\rangle}{\langle \phi_1|\phi_1\rangle}
+= \frac{h_{2(11)} + 2\alpha h_{3(12)} + \alpha^2 h_{4(22)}}{1 + 2\alpha h_1 + \alpha^2 h_{2(11)}}.
+\end{aligned}\]</div>
+</section>
+<section id="grand-canonical-first-step-refinement-and-resource-limits">
+<h3>Grand-canonical first-step refinement and resource limits<a class="headerlink" href="#grand-canonical-first-step-refinement-and-resource-limits" title="Link to this heading">¶</a></h3>
+<p>For the supported grand-canonical first-step stabilized estimator
+(<code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code>, <code class="docutils literal notranslate"><span class="pre">NLanczosMode=1</span></code>, <code class="docutils literal notranslate"><span class="pre">NLanczosStep=1</span></code>,
+<code class="docutils literal notranslate"><span class="pre">NLanczosEstimatorMode=1</span></code>), an optional GMP/MPFR backend resolves ambiguous
+final-chain decisions using the exact binary64 inputs. It reuses the proposal
+and uniform random number. A failure to certify a decision stops the run;
+it does not reinterpret an unresolved amplitude as zero.</p>
+<p>Configure with <code class="docutils literal notranslate"><span class="pre">-DMVMC_GC_REFINEMENT=ON</span></code> to require GMP and MPFR development
+packages (<code class="docutils literal notranslate"><span class="pre">libgmp-dev</span> <span class="pre">libmpfr-dev</span></code> on Debian/Ubuntu, <code class="docutils literal notranslate"><span class="pre">gmp</span> <span class="pre">mpfr</span></code> on Homebrew).
+The default <code class="docutils literal notranslate"><span class="pre">AUTO</span></code> enables refinement only when these dependencies are found;
+<code class="docutils literal notranslate"><span class="pre">OFF</span></code> retains explicit numerical stops. Check the configure output.
+GNU/Clang-family compilers disable fast-math and contraction for this backend;
+Intel/IntelLLVM use strict floating-point mode. Other compiler IDs are rejected
+when the backend is enabled until a floating-point contract is provided.</p>
+<p>The backend has separate resource limits from the ordinary bounded engine:
+16,384 occupied-matrix entries, 8,192 cached (depth, configuration) pairs,
+8,192 stored expression terms in total, 65,536 bits per rational numerator or
+denominator, 2,000,000 recursive calls (including cache hits), and 4,096 bits of
+MPFR precision. These defaults are fixed in the production adapter, not ModPara
+options. In particular, refined acceptance also evaluates the local energy,
+which requires one more Hamiltonian application than the acceptance decision.
+A model accepted by the ordinary engine can therefore still stop with
+<code class="docutils literal notranslate"><span class="pre">RESOURCE_LIMIT</span></code> in refinement. The error line identifies the refinement
+stage. Increasing only the ordinary engine limit does not remove this limit.</p>
+<p>Production regression coverage for this backend comprises two- and four-site
+fixtures, including projected four-site forced-refinement checks. This is a
+verified scope, not a guarantee for every model of those sizes. A separate
+synthetic two-dimensional hopping probe with a constant base amplitude,
+checkerboard occupation, and uniform value zero succeeds at 4 by 4 sites
+(128 Hamiltonian terms), but reaches the default limits at 6 by 6 sites
+(288 terms). Enlarging limits allowed that synthetic probe to reach 16 by 16;
+this does not establish support for a physical 16 by 16 calculation. There is
+no universal lattice-size cutoff: connectivity, occupation, projection, and
+exponent diversity all affect resource use. Large-system throughput has not
+been established. Exact Pfaffian arithmetic can be expensive, and each rank
+in a chain currently repeats the refinement computation.</p>
+<p>A completed run also needs adequate statistical coverage. Extremely rare
+nonzero sectors may never appear in a finite sample; a zero empirical error
+bar then does not certify agreement with the exact expectation. Such cases
+must remain statistically inconclusive. The final <code class="docutils literal notranslate"><span class="pre">GC</span> <span class="pre">Lanczos</span> <span class="pre">refinement:</span></code>
+line reports calls, accepted proposals, exact zeros, and maximum precision;
+GEVP failures and refinement failures are reported on stderr.</p>
+</section>
+<section id="second-power-lanczos-step">
+<h3>Second power-Lanczos step<a class="headerlink" href="#second-power-lanczos-step" title="Link to this heading">¶</a></h3>
+<section id="variational-determination-of-alpha-and-beta">
+<h4>Variational determination of <span class="math notranslate nohighlight">\(\alpha\)</span> and <span class="math notranslate nohighlight">\(\beta\)</span><a class="headerlink" href="#variational-determination-of-alpha-and-beta" title="Link to this heading">¶</a></h4>
+<p>For <code class="docutils literal notranslate"><span class="pre">NLanczosStep=2</span></code>, mVMC minimizes the variational energy</p>
+<div class="math notranslate nohighlight">
+\[E_2(\alpha,\beta)
+=\frac{\langle\phi_2|\hat H|\phi_2\rangle}
+       {\langle\phi_2|\phi_2\rangle}\]</div>
+<p>of the trial wave function
+<span class="math notranslate nohighlight">\(|\phi_2\rangle=(1+\alpha\hat H+\beta\hat H^2)|\psi\rangle\)</span>
+with respect to <span class="math notranslate nohighlight">\(\alpha,\beta\)</span>. This is the direct extension of
+determining <span class="math notranslate nohighlight">\(\alpha\)</span> from the stationary condition of
+<span class="math notranslate nohighlight">\(E_{LS}(\alpha)\)</span> in the first step.</p>
+<p>The minimization can be written as a generalized eigenvalue problem in the
+Krylov basis</p>
+<div class="math notranslate nohighlight">
+\[|v_a\rangle=\hat H^a|\psi\rangle,\qquad a=0,1,2.\]</div>
+<p>Define the overlap and Hamiltonian matrices by</p>
+<div class="math notranslate nohighlight">
+\[S_{ab}=\frac{\langle v_a|v_b\rangle}{\langle\psi|\psi\rangle},
+\qquad
+{\cal H}_{ab}
+=\frac{\langle v_a|\hat H|v_b\rangle}{\langle\psi|\psi\rangle}.\]</div>
+<p>From the definition of <span class="math notranslate nohighlight">\(|v_a\rangle\)</span>, these matrix elements are
+nothing but the moments of the Hamiltonian with respect to the base wave
+function:</p>
+<div class="math notranslate nohighlight">
+\[S_{ab}=\langle \hat H^{a+b}\rangle_\psi,
+\qquad
+{\cal H}_{ab}=\langle \hat H^{a+b+1}\rangle_\psi.\]</div>
+<p>The second step therefore requires the moments up to
+<span class="math notranslate nohighlight">\(\langle \hat H^5\rangle_\psi\)</span> (up to
+<span class="math notranslate nohighlight">\(\langle \hat H^6\rangle_\psi\)</span> when the variance described below
+is also evaluated). For <span class="math notranslate nohighlight">\(\boldsymbol{c}=(c_0,c_1,c_2)^{\mathsf T}\)</span>,</p>
+<div class="math notranslate nohighlight">
+\[|\phi_2\rangle=\sum_{a=0}^{2}c_a|v_a\rangle,\qquad
+E_2(\boldsymbol{c})
+=\frac{\boldsymbol{c}^\dagger{\cal H}\boldsymbol{c}}
+       {\boldsymbol{c}^\dagger S\boldsymbol{c}}.\]</div>
+<p>The stationary condition is therefore</p>
+<div class="math notranslate nohighlight">
+\[{\cal H}\boldsymbol{c}=E_2 S\boldsymbol{c}.\]</div>
+<p>The eigenvector associated with the lowest eigenvalue gives the optimal
+coefficients. Its overall scale is arbitrary; setting
+<span class="math notranslate nohighlight">\(\alpha=c_1/c_0\)</span> and <span class="math notranslate nohighlight">\(\beta=c_2/c_0\)</span> recovers the
+<span class="math notranslate nohighlight">\((1+\alpha\hat H+\beta\hat H^2)|\psi\rangle\)</span> notation above.
+This generalized eigenvalue problem is the principle of the second
+power-Lanczos step. Note that fixing <span class="math notranslate nohighlight">\(c_2=0\)</span> and optimizing only
+<span class="math notranslate nohighlight">\(c_1/c_0\)</span> reduces this generalized eigenvalue problem to the
+quadratic equation of the first step. In other words, the second step
+applies the same variational principle with the dimension of the Krylov
+subspace extended from two to three.</p>
+</section>
+<section id="numerically-stable-implementation">
+<h4>Numerically stable implementation<a class="headerlink" href="#numerically-stable-implementation" title="Link to this heading">¶</a></h4>
+<p>The following operations do not change the variational principle. They
+evaluate the same matrix elements from Monte Carlo samples and solve the
+generalized eigenvalue problem more stably.</p>
+<p>First, mVMC applies the local-estimator definition above to
+<span class="math notranslate nohighlight">\(\hat A=\hat H^a\)</span> and samples the four local powers</p>
+<div class="math notranslate nohighlight">
+\[F_a(x)\equiv F(x,\hat H^a)
+=\frac{\langle x|\hat H^a|\psi\rangle}
+       {\langle x|\psi\rangle},
+\qquad a=0,1,2,3.\]</div>
+<p>For every sampled configuration <span class="math notranslate nohighlight">\(x\)</span>, mVMC retains these four
+quantities. Here, <span class="math notranslate nohighlight">\(F_0(x)=1\)</span>, <span class="math notranslate nohighlight">\(F_1(x)\)</span> is the usual local
+energy, and <span class="math notranslate nohighlight">\(F_2(x)\)</span> and <span class="math notranslate nohighlight">\(F_3(x)\)</span> are the local estimators of
+<span class="math notranslate nohighlight">\(\hat H^2\)</span> and <span class="math notranslate nohighlight">\(\hat H^3\)</span>, respectively. They are not trial
+wave functions; they are sample-local quantities used to construct the
+overlap matrix <span class="math notranslate nohighlight">\(S\)</span>, Hamiltonian matrix <span class="math notranslate nohighlight">\({\cal H}\)</span>, and the
+squared-Hamiltonian matrix used to calculate the variance.</p>
+<p>After the sample loop, the globally weighted energy of the base VMC wave
+function, <span class="math notranslate nohighlight">\(E_{\rm shift}=\langle\hat H\rangle_\psi\)</span>, is computed,
+and <span class="math notranslate nohighlight">\(X=\hat H-E_{\rm shift}\)</span> is introduced. Because</p>
+<div class="math notranslate nohighlight">
+\[{\rm span}\{|\psi\rangle,\hat H|\psi\rangle,\hat H^2|\psi\rangle\}
+=
+{\rm span}\{|\psi\rangle,X|\psi\rangle,X^2|\psi\rangle\},\]</div>
+<p>this basis transformation changes neither the variational space nor its
+optimum. It is introduced only for numerical stability. Before any
+moment products are accumulated, each sample is transformed to</p>
+<div class="math notranslate nohighlight">
+\[\widetilde F_a(x)
+=\sum_{j=0}^{a}{a\choose j}(-E_{\rm shift})^{a-j}F_j(x).\]</div>
+<p>Thus <span class="math notranslate nohighlight">\(\widetilde F_a\)</span> is the local estimator of <span class="math notranslate nohighlight">\(X^a\)</span>, and
+mVMC forms the centered moment matrix</p>
+<div class="math notranslate nohighlight">
+\[\widetilde M_{ab}
+=\sum_x \rho(x)\widetilde F_a(x)^\dagger\widetilde F_b(x).\]</div>
+<p>The implementation retains all combinations with
+<span class="math notranslate nohighlight">\(a,b=0,\ldots,3\)</span>. As in <span class="math notranslate nohighlight">\(h_{n(ij)}\)</span> for the first step,
+each <span class="math notranslate nohighlight">\(\widetilde M_{ab}\)</span> estimates the <span class="math notranslate nohighlight">\((a+b)\)</span>-th moment
+<span class="math notranslate nohighlight">\(\langle X^{a+b}\rangle_\psi\)</span> by splitting the powers between the
+bra <span class="math notranslate nohighlight">\(\widetilde F_a^\dagger\)</span> and the ket
+<span class="math notranslate nohighlight">\(\widetilde F_b\)</span>. Because neither side has an exponent larger
+than three, <span class="math notranslate nohighlight">\(\widetilde M_{33}\)</span> represents the moment through
+<span class="math notranslate nohighlight">\(X^6\)</span> while requiring local powers only through <span class="math notranslate nohighlight">\(F_3\)</span>.
+Centering before accumulation avoids the precision loss that would occur
+when raw moments such as <span class="math notranslate nohighlight">\(\langle H^6\rangle\)</span> are formed for a
+large extensive energy.  It requires storage proportional to four local
+powers per Monte Carlo sample.
+Centering primarily removes the offset from the mean energy.  When
+<span class="math notranslate nohighlight">\(|\langle H\rangle|\)</span> is small compared with the width of the energy
+distribution, the dynamic range of the high-order local powers may remain
+large; centering alone therefore does not guarantee numerical accuracy for
+every system.</p>
+<p>Because <span class="math notranslate nohighlight">\(\widetilde M_{ab}\)</span> and
+<span class="math notranslate nohighlight">\(\widetilde M_{ba}^\dagger\)</span> are accumulated from the same
+samples, their contributions are equal sample by sample; finite sampling
+itself does not create a difference between them. Small anti-Hermitian
+components can nevertheless arise from floating-point arithmetic and
+parallel reductions, so mVMC projects the moment matrix onto its
+Hermitian part. In contrast, finite-sample statistical error affects
+different splittings <span class="math notranslate nohighlight">\(\widetilde M_{ab}\)</span> and
+<span class="math notranslate nohighlight">\(\widetilde M_{cd}\)</span> with <span class="math notranslate nohighlight">\(a+b=c+d\)</span>; this difference is
+reported as <code class="docutils literal notranslate"><span class="pre">hankel_residual</span></code>. mVMC then constructs the overlap,
+Hamiltonian, and squared-Hamiltonian matrices in the centered Krylov basis:</p>
+<div class="math notranslate nohighlight">
+\[\widetilde S_{ab}=\widetilde M_{ab},\qquad
+\widetilde{\cal H}_{ab}
+=\frac{\widetilde M_{a,b+1}+\widetilde M_{a+1,b}}{2},\qquad
+\widetilde G_{ab}=\widetilde M_{a+1,b+1},\]</div>
+<p>where <span class="math notranslate nohighlight">\(a,b=0,1,2\)</span>. Averaging the two moment estimates in
+<span class="math notranslate nohighlight">\(\widetilde{\cal H}\)</span> also preserves Hermiticity at finite sample
+size.</p>
+<p>To reduce differences among the norms of the basis vectors, mVMC applies
+the diagonal scaling</p>
+<div class="math notranslate nohighlight">
+\[D_{aa}=\frac{1}{\sqrt{\widetilde S_{aa}}}\]</div>
+<p>and solves</p>
+<div class="math notranslate nohighlight">
+\[(D\widetilde{\cal H}D)\boldsymbol{u}
+=E_X(D\widetilde S D)\boldsymbol{u}.\]</div>
+<p>Only if the overlap factorization fails, a small regularization is added
+to the diagonal of <span class="math notranslate nohighlight">\(D\widetilde S D\)</span> before retrying. Centering,
+Hermitian projection, diagonal scaling, and this fallback regularization
+are numerical stabilization steps separate from the variational
+principle.</p>
+<p>The lowest eigenvalue gives the energy of the original Hamiltonian as
+<span class="math notranslate nohighlight">\(E=E_X+E_{\rm shift}\)</span>. If
+<span class="math notranslate nohighlight">\(\boldsymbol{d}=(d_0,d_1,d_2)^{\mathsf T}\)</span> denotes the coefficients
+in the centered basis, the unshifted coefficients are</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+c_0 &amp;= d_0-E_{\rm shift}d_1+E_{\rm shift}^2d_2,\\
+c_1 &amp;= d_1-2E_{\rm shift}d_2,\\
+c_2 &amp;= d_2.
+\end{aligned}\end{split}\]</div>
+<p>mVMC reports <span class="math notranslate nohighlight">\(c_0,c_1,c_2\)</span> and reports the
+<span class="math notranslate nohighlight">\(\alpha,\beta\)</span> defined above as <span class="math notranslate nohighlight">\(\alpha_1,\alpha_2\)</span>,
+respectively.
+With <span class="math notranslate nohighlight">\(\boldsymbol{d}^\dagger\widetilde S\boldsymbol{d}=1\)</span>, the
+variance is evaluated in the centered basis as</p>
+<div class="math notranslate nohighlight">
+\[\sigma_E^2
+=\boldsymbol{d}^\dagger\widetilde G\boldsymbol{d}
+ -(\boldsymbol{d}^\dagger\widetilde{\cal H}\boldsymbol{d})^2.\]</div>
+</section>
+<section id="computational-cost">
+<h4>Computational cost<a class="headerlink" href="#computational-cost" title="Link to this heading">¶</a></h4>
+<p>The new cost introduced by the second step is the evaluation of the
+local powers <span class="math notranslate nohighlight">\(F_2(x)\)</span> and <span class="math notranslate nohighlight">\(F_3(x)\)</span> for every sample, among
+which
+<span class="math notranslate nohighlight">\(F_3(x)=\langle x|\hat H^3|\psi\rangle/\langle x|\psi\rangle\)</span>
+dominates.</p>
+<p>The current second-step implementation has two Hamiltonian classes.
+The electronic class contains spin-conserving <code class="docutils literal notranslate"><span class="pre">Transfer</span></code> terms and
+number-operator-type diagonal interactions. The pure spin-1/2 class
+contains diagonal interactions and <code class="docutils literal notranslate"><span class="pre">Exchange</span></code> terms, preserves one
+electron per site, and is currently limited to <code class="docutils literal notranslate"><span class="pre">NQPFull=1</span></code>.</p>
+<p>For the electronic class, the evaluation of <span class="math notranslate nohighlight">\(F_3\)</span> runs nested
+outer and inner loops over the off-diagonal <code class="docutils literal notranslate"><span class="pre">Transfer</span></code> terms. Since
+the product of two <code class="docutils literal notranslate"><span class="pre">Transfer</span></code> terms combines into the two-body operator</p>
+<div class="math notranslate nohighlight">
+\[CACA \equiv
+c_{i\sigma}^\dagger c_{j\sigma} c_{k\tau}^\dagger c_{l\tau},\]</div>
+<p>the double loop generates <span class="math notranslate nohighlight">\(O(N_{\mathrm{Transfer}}^2)\)</span> <code class="docutils literal notranslate"><span class="pre">CACA</span></code>
+operators, and for each of them the matrix element containing the
+remaining <span class="math notranslate nohighlight">\(\hat H\)</span>,
+<span class="math notranslate nohighlight">\(\langle \psi|\hat H\,CACA|x\rangle/\langle \psi|x\rangle\)</span>, must
+be evaluated.</p>
+<p>With the identity quantum projection (<code class="docutils literal notranslate"><span class="pre">NQPFull=1</span></code>), this matrix
+element factorizes: <code class="docutils literal notranslate"><span class="pre">CACA</span></code> is applied to the sampled configuration
+<span class="math notranslate nohighlight">\(x\)</span> to form a temporary configuration <span class="math notranslate nohighlight">\(x'\)</span>, and the local
+estimator of <span class="math notranslate nohighlight">\(\hat H\)</span> at <span class="math notranslate nohighlight">\(x'\)</span> is multiplied by the overlap
+ratio <span class="math notranslate nohighlight">\(\langle \psi|CACA|x\rangle/\langle \psi|x\rangle\)</span>. The
+double loop generates <span class="math notranslate nohighlight">\(O(N_{\mathrm{Transfer}}^2)\)</span> <code class="docutils literal notranslate"><span class="pre">CACA</span></code>
+operators, but the Hamiltonian local estimator for each <code class="docutils literal notranslate"><span class="pre">CACA</span></code> has
+another <code class="docutils literal notranslate"><span class="pre">Transfer</span></code> loop. Therefore, the worst-case complexity of this
+path is also <span class="math notranslate nohighlight">\(O(N_{\mathrm{Transfer}}^3)\)</span>. Its prefactor is
+smaller than that of the nontrivial-projection path because it can use
+the ordinary local estimator and a rank-two update and avoids the
+<code class="docutils literal notranslate"><span class="pre">GreenFuncN</span></code> work proportional to <code class="docutils literal notranslate"><span class="pre">NQPFull</span></code>.</p>
+<p>For a nontrivial quantum projection (<code class="docutils literal notranslate"><span class="pre">NQPFull&gt;1</span></code>), this factorization
+does not preserve the sum over quantum-projection components. The second
+power-Lanczos implementation therefore expands
+<span class="math notranslate nohighlight">\(\hat H=\sum_\mu h_\mu\hat O_\mu\)</span> and treats
+<span class="math notranslate nohighlight">\(\hat O_\mu\,CACA\)</span> as one many-body operator for every term.
+<code class="docutils literal notranslate"><span class="pre">GreenFuncN</span></code> evaluates the corresponding many-body Green function from
+the original configuration <span class="math notranslate nohighlight">\(x\)</span>, including the quantum-projection
+components, and the results are accumulated with weights <span class="math notranslate nohighlight">\(h_\mu\)</span>.
+This direct evaluation introduces one additional internal loop over
+<code class="docutils literal notranslate"><span class="pre">Transfer</span></code> terms for each <span class="math notranslate nohighlight">\(\hat O_\mu\,CACA\)</span> many-body Green
+function, so the dominant operator count of this path grows as
+<span class="math notranslate nohighlight">\(O(N_{\mathrm{Transfer}}^3)\)</span>, and the <code class="docutils literal notranslate"><span class="pre">GreenFuncN</span></code> work is also
+proportional to <code class="docutils literal notranslate"><span class="pre">NQPFull</span></code>. Wall-clock cost therefore depends strongly
+on the projection as well as the wave function and execution
+environment.</p>
+<p>For the pure-spin class, write each exchange bond as the sum of two
+oriented operators <span class="math notranslate nohighlight">\(X_a\)</span>. Direct contraction gives</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+F_3(x)={}&amp;V_0^3
++\sum_a j_a(V_0^2+V_0V_a+V_a^2)G_a\\
+&amp;+\sum_{a,b}j_bj_a(V_0+V_a+V_{ba})G_{ba}
++\sum_{a,b,c}j_cj_bj_aG_{cba},
+\end{aligned}\end{split}\]</div>
+<p>where <span class="math notranslate nohighlight">\(V_a\)</span> and <span class="math notranslate nohighlight">\(V_{ba}\)</span> are the diagonal energies after
+the indicated exchanges, and <span class="math notranslate nohighlight">\(G_a\)</span>, <span class="math notranslate nohighlight">\(G_{ba}\)</span>, and
+<span class="math notranslate nohighlight">\(G_{cba}\)</span> are evaluated from the original sampled configuration
+with <code class="docutils literal notranslate"><span class="pre">GreenFuncN</span></code> orders 2, 4, and 6. This avoids division by an
+intermediate wave-function amplitude and remains valid when that
+amplitude is zero. For <span class="math notranslate nohighlight">\(A\)</span> active oriented exchanges, the
+depth-three call count is bounded by <span class="math notranslate nohighlight">\(A^3\)</span>.</p>
+</section>
+</section>
+<section id="calculation-of-physical-quantities-after-the-first-power-lanczos-step">
+<h3>Calculation of physical quantities after the first power-Lanczos step<a class="headerlink" href="#calculation-of-physical-quantities-after-the-first-power-lanczos-step" title="Link to this heading">¶</a></h3>
+<p>For <code class="docutils literal notranslate"><span class="pre">NLanczosMode=2</span></code>, by using the optimized parameter
+<span class="math notranslate nohighlight">\(\alpha\)</span>, the physical quantities (one-body and two-body Green
+functions) are calculated for the first-step wave function
+<span class="math notranslate nohighlight">\(|\phi_1\rangle\)</span> (Green functions for the second step are not
+supported). The numerator of the expectation value of an operator
+<span class="math notranslate nohighlight">\(\hat{A}\)</span> is expanded with respect to <span class="math notranslate nohighlight">\(\alpha\)</span> as</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+\langle \phi_1| \hat{A} |\phi_1\rangle = \langle \psi| \hat{A} |\psi\rangle
++ \alpha \langle \psi| \hat{H}\hat{A} |\psi\rangle
++ \alpha \langle \psi| \hat{A}\hat{H} |\psi\rangle
++ \alpha^2 \langle \psi| \hat{H}\hat{A}\hat{H} |\psi\rangle.
+\end{aligned}\]</div>
+<p>As in the case of the energy, each term is estimated by splitting it
+into the bra part <span class="math notranslate nohighlight">\(\hat{H}^i\)</span> and the ket part
+<span class="math notranslate nohighlight">\(\hat{A}\hat{H}^j\)</span>:</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+&amp;A_0 =\sum_{x} \rho(x) F(x,  \hat{A}),\\
+&amp;A_{1(10)}=\sum_{x} \rho(x) F^{\dagger}(x,  \hat{H}) F(x, \hat{A}),\\
+&amp;A_{1(01)}=\sum_{x} \rho(x) F(x, \hat{A}\hat{H}),\\
+&amp;A_{2(11)}=\sum_{x} \rho(x) F^{\dagger}(x,  \hat{H})F(x,  \hat{A}\hat{H}).
+\end{aligned}\end{split}\]</div>
+<p>Here, as in the case of the energy, the subscript <span class="math notranslate nohighlight">\(n(ij)\)</span> denotes
+the total power <span class="math notranslate nohighlight">\(n=i+j\)</span> of <span class="math notranslate nohighlight">\(\hat{H}\)</span> and its assignment to
+the bra side (<span class="math notranslate nohighlight">\(\hat{H}^i\)</span>) and the ket side
+(<span class="math notranslate nohighlight">\(\hat{A}\hat{H}^j\)</span>). With these estimators, the expectation
+value is calculated as</p>
+<div class="math notranslate nohighlight">
+\[\begin{aligned}
+A_{LS}(\alpha) =\frac{\langle \phi_1| \hat{A} |\phi_1\rangle}{\langle \phi_1|\phi_1\rangle}=\frac{A_0 + \alpha(A_{1(10)} + A_{1(01)}) + \alpha^2 A_{2(11)}}{1 + 2\alpha h_1 + \alpha^2 h_{2(11)}},
+\end{aligned}\]</div>
+<p>where the denominator is the same normalization factor
+<span class="math notranslate nohighlight">\(\langle \phi_1 | \phi_1 \rangle\)</span> as that for the energy. In the
+program, the one-body and two-body Green functions are calculated based
+on this expression.</p>
+</section>
+<section id="selective-repair-in-the-first-lanczos-sampler">
+<h3>Selective repair in the first-Lanczos sampler<a class="headerlink" href="#selective-repair-in-the-first-lanczos-sampler" title="Link to this heading">¶</a></h3>
+<p>For real, spin-conserving canonical wave functions without BackFlow, RBM,
+or a sampling guide, the non-block sampler enables selective component
+repair in legacy first-Lanczos energy measurements (<code class="docutils literal notranslate"><span class="pre">NVMCCalMode=1</span></code>,
+<code class="docutils literal notranslate"><span class="pre">NLanczosMode=1</span></code>, <code class="docutils literal notranslate"><span class="pre">NLanczosStep=1</span></code>, <code class="docutils literal notranslate"><span class="pre">NLanczosEstimatorMode=0</span></code>,
+<code class="docutils literal notranslate"><span class="pre">NSplitSize=1</span></code>, <code class="docutils literal notranslate"><span class="pre">NExUpdatePath=1</span></code>).
+A positive <code class="docutils literal notranslate"><span class="pre">DLanczosGuideEps</span></code> disables automatic repair and its drift log.
+Explicitly requesting either with a guide is an input error, because the
+guide samples a different weight. Other paths retain their existing behavior.</p>
+<p>After an accepted hop or exchange, the sampler rebuilds only projection
+components whose normalized Pfaffian magnitude has grown by more than
+1000 relative to its reference, the previous configuration, or the minimum
+since its last repair. It then updates the stored sampling weight.
+A component with a zero reference is also rebuilt.
+The provisional accept decision uses the existing proposal evaluation, with
+log-space comparison when repair is enabled. This repair
+adds no high-order Hamiltonian evaluation and does not clip or discard
+samples. Small residual drift and physical heavy tails may remain.</p>
+<p>The following environment settings are read once on MPI world rank zero
+and broadcast to all ranks:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">MVMC_SAMPLER_REPAIR=0</span></code> disables repair to reproduce the previous path.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MVMC_SAMPLER_REPAIR=1</span></code> requires repair; an unsupported calculation is
+rejected before sampling. When unset, repair is automatic only for the
+supported path above.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MVMC_SAMPLER_DRIFT_LOG=0</span></code> disables the summary without changing repair.
+<code class="docutils literal notranslate"><span class="pre">1</span></code> enables the summary on the supported path, including when repair
+is off. By default, logging follows repair.</p></li>
+</ul>
+<p>Each rank writes <code class="docutils literal notranslate"><span class="pre">sampler_drift_rNNNN.dat</span></code> in the working directory.
+A <code class="docutils literal notranslate"><span class="pre">Q</span></code> row contains the zero-based bin, evaluated-sample count, nonfinite
+count, maximum absolute log-weight drift, counts above 1e-6, 1e-3 and 1,
+committed accepts, repair attempts, and repaired components. Repair attempts
+and component work include an accepted move subsequently rolled back. The rows
+of a bin are written when its measurement loop ends, before the support check
+and the BackFlow reject threshold are evaluated, so a bin that stops the run
+keeps its summary. The final
+<code class="docutils literal notranslate"><span class="pre">F</span> <span class="pre">refreshTotal</span></code> row gives the total component count and is written only on
+normal completion. Drift is
+<code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">(log(abs(ip_direct))</span> <span class="pre">+</span> <span class="pre">LogProjVal)</span> <span class="pre">-</span> <span class="pre">stored_log_weight</span></code>, using the
+direct recomputation already performed by measurement. It is a diagnostic
+of stored sampling weights, not a bound on energy errors. No per-proposal
+traces or additional full recomputations are performed for this summary.</p>
+<p>The same summary is available for the non-FSZ canonical BackFlow measurement
+(<code class="docutils literal notranslate"><span class="pre">NVMCCalMode=1</span></code>, <code class="docutils literal notranslate"><span class="pre">NBackFlowIdx</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">NSplitSize=1</span></code>, real or complex),
+where component repair is not implemented: <code class="docutils literal notranslate"><span class="pre">MVMC_SAMPLER_REPAIR=1</span></code> is still
+rejected there, and the sampler columns of <code class="docutils literal notranslate"><span class="pre">Q</span></code> (committed accepts, repair
+attempts, repaired components) stay zero. By default the BackFlow summary is
+written only for the first-Lanczos measurement (<code class="docutils literal notranslate"><span class="pre">NLanczosMode=1</span></code>);
+<code class="docutils literal notranslate"><span class="pre">MVMC_SAMPLER_DRIFT_LOG=1</span></code> also enables it for a plain BackFlow
+measurement. Drift uses the amplitude that the BackFlow measurement already
+recomputes from the stored configuration, so no additional factorization is
+performed. A fixed-configuration replay overwrites the stored weight with the
+direct value, and its drift is zero. Each bin additionally writes
+<code class="docutils literal notranslate"><span class="pre">B</span> <span class="pre">bin</span> <span class="pre">lanczosRejectRebuild</span> <span class="pre">lanczosRejectNonfinite</span></code> with the samples that
+the BackFlow first-Lanczos step rejected after a failed numerical candidate
+rebuild or a non-finite local vector; those samples also appear as
+<code class="docutils literal notranslate"><span class="pre">E</span> <span class="pre">measure</span></code> details with the actions <code class="docutils literal notranslate"><span class="pre">skip-lanczos-rebuild</span></code> and
+<code class="docutils literal notranslate"><span class="pre">skip-lanczos-nonfinite</span></code>. FSZ and grand-canonical BackFlow, and
+optimization, are unchanged.</p>
+<section id="zero-and-exceptional-event-logging">
+<h4>Zero and exceptional-event logging<a class="headerlink" href="#zero-and-exceptional-event-logging" title="Link to this heading">¶</a></h4>
+<p><code class="docutils literal notranslate"><span class="pre">Q</span></code> remains the compact drift/repair summary. Each bin also writes <code class="docutils literal notranslate"><span class="pre">Z</span></code>:</p>
+<p><code class="docutils literal notranslate"><span class="pre">Z</span> <span class="pre">bin</span> <span class="pre">proposalZero</span> <span class="pre">ratioUnderflow</span> <span class="pre">ratioNonfinite</span> <span class="pre">currentNonfinite</span> <span class="pre">componentZeroPre</span> <span class="pre">componentZeroPost</span> <span class="pre">measurementZero</span> <span class="pre">repairFailed</span> <span class="pre">measureWeightZero</span> <span class="pre">skipWeight</span> <span class="pre">skipEnergy</span> <span class="pre">measureFactorFailed</span> <span class="pre">detailsTotal</span> <span class="pre">suppressedTotal</span></code></p>
+<p><code class="docutils literal notranslate"><span class="pre">proposalZero</span></code> counts a computed projected-amplitude log of negative
+infinity, while <code class="docutils literal notranslate"><span class="pre">ratioUnderflow</span></code> counts a zero acceptance ratio with finite
+input logs and projection ratio. Component zeros refer to a single Pfaffian,
+not to the projected sum. <code class="docutils literal notranslate"><span class="pre">measurementZero</span></code> refers to the directly computed
+projected amplitude; <code class="docutils literal notranslate"><span class="pre">measureWeightZero</span></code> refers to the reweighting factor.
+Floating-point zeros do not by themselves establish mathematical zeros.
+<code class="docutils literal notranslate"><span class="pre">currentNonfinite</span></code> counts observations at repair/recompute checkpoints,
+not distinct configurations. Skip counters record the existing measurement
+failure branches; they do not introduce new sample exclusions. Samples skipped
+after failed factorization are counted in <code class="docutils literal notranslate"><span class="pre">measureFactorFailed</span></code>, not in <code class="docutils literal notranslate"><span class="pre">Q</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">E</span></code> rows record exceptional events, with a maximum of four per kind
+(<code class="docutils literal notranslate"><span class="pre">proposal</span></code>, <code class="docutils literal notranslate"><span class="pre">component</span></code>, <code class="docutils literal notranslate"><span class="pre">current</span></code>, <code class="docutils literal notranslate"><span class="pre">measure</span></code>), per rank, for the whole
+run: at most 16 detail rows/rank. <code class="docutils literal notranslate"><span class="pre">detailsTotal</span></code> and <code class="docutils literal notranslate"><span class="pre">suppressedTotal</span></code> are
+cumulative; the other <code class="docutils literal notranslate"><span class="pre">Z</span></code> counters reset each bin. Repeated events continue
+to increment counters after the detail budget is exhausted.</p>
+<p><code class="docutils literal notranslate"><span class="pre">E</span> <span class="pre">bin</span> <span class="pre">out</span> <span class="pre">in</span> <span class="pre">move</span> <span class="pre">kind</span> <span class="pre">qp</span> <span class="pre">mask</span> <span class="pre">a</span> <span class="pre">b</span> <span class="pre">c</span> <span class="pre">d</span> <span class="pre">e</span> <span class="pre">f</span> <span class="pre">info</span> <span class="pre">action</span></code></p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">proposal</span></code>: a/b are old/proposed log amplitudes, c is the projection log
+ratio, d is the raw acceptance ratio; e/f are unused. <code class="docutils literal notranslate"><span class="pre">reject</span></code> records
+zero/invalid-input rejection; <code class="docutils literal notranslate"><span class="pre">accept-log</span></code> records a provisional accept
+made in log space despite overflow/underflow of the diagnostic raw ratio.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">component</span></code>: a/b are old/proposed Pfaffians, c/d are the stored values
+before/after factorization, e/f are reference/minimum kappa. Mask bits
+1/2/4 mean reference/one-step/minimum growth. A nonzero <code class="docutils literal notranslate"><span class="pre">info</span></code> means
+failure; the post-factorization value is then not a valid repaired result.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">current</span></code>: a/b are the log amplitudes before/after the indicated existing
+operation; c through f are unused. Actions distinguish initial remake,
+completion of remake, component repair, and full recomputation.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">measure</span></code>: a/b/c are direct log amplitude/projection log/stored log
+weight, d/e are reweighting factor/energy, f is the sample index. Actions
+distinguish accumulation, zero contribution, and the existing weight,
+energy, or factorization skip. Unavailable fields are NaN.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">out</span></code>/<code class="docutils literal notranslate"><span class="pre">in</span></code> locate the proposal within the bin, and <code class="docutils literal notranslate"><span class="pre">move</span></code> is 1 for
+hop and 2 for exchange. Inapplicable locations and component indices are
+-1. New files grow with bins and ranks, not with proposal or repair counts.
+No configurations, inverse matrices, or higher-order evaluations are dumped.
+When this log is enabled, the existing per-sample measurement warnings are
+represented by bounded details and complete counters instead of repeated
+stderr lines. A failed repair additionally prints rank, bin, step, component,
+factorization status and before/after values to stderr before aborting.</p>
+</section>
+<section id="exceptional-current-state-recovery">
+<h4>Exceptional current-state recovery<a class="headerlink" href="#exceptional-current-state-recovery" title="Link to this heading">¶</a></h4>
+<p>With repair enabled, a zero/nonfinite log amplitude after an accepted update
+triggers one full reconstruction of that proposed configuration. A finite
+result replaces the stored weight and resets the repair reference/minimum.
+If the full evaluation still gives zero, the provisional hop or exchange is
+undone, and the previous configuration’s Pfaffians and inverse matrices are
+rebuilt. Projection counts and accept counters have not yet been committed.
+Sampling continues only if the restored log amplitude is finite. No extra
+random variate, amplitude floor, near-zero cutoff, or sample deletion is used.</p>
+<p>A failed reconstruction, NaN/positive-infinite rebuilt log amplitude, or an
+invalid restored state aborts with a diagnostic. Initialization retains the
+existing remake attempt but now requires a finite current amplitude and a
+successful factorization afterwards. A zero/nonfinite result of an existing
+periodic full reconstruction also aborts; repeating the same reconstruction
+or silently continuing would not establish a valid current state.</p>
+<p>Each bin adds <code class="docutils literal notranslate"><span class="pre">R</span> <span class="pre">bin</span> <span class="pre">fullRebuild</span> <span class="pre">recovered</span> <span class="pre">rollback</span> <span class="pre">failed</span></code>. These counters
+record exceptional full reconstructions (including the old-state rebuild),
+recovered proposed states, completed rollbacks, and fatal recovery/validation
+failures. Existing initialization/periodic rebuilds are not counted as
+exceptional full reconstructions. <code class="docutils literal notranslate"><span class="pre">E</span> <span class="pre">current</span></code> uses the existing four-detail
+budget: <code class="docutils literal notranslate"><span class="pre">recovered-accepted</span></code>, <code class="docutils literal notranslate"><span class="pre">rollback-zero</span></code>, <code class="docutils literal notranslate"><span class="pre">restored-old-reject</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">abort-*</span></code> distinguish outcomes. Even if that budget is exhausted, fatal
+failures print their location and values to stderr and flush partial counters.</p>
+<p>Log-space acceptance distinguishes overflow of an exponential of finite logs
+from an invalid amplitude. Positive ratio overflow is accepted; NaN and
+infinite proposed log amplitudes are rejected. Finite negative log ratios are
+compared with half the log of the same uniform variate. Explicitly disabling
+repair preserves the previous acceptance and recovery behavior.</p>
+<p>There is no additional full evaluation on the finite normal path. Recovery
+restores a usable current state, not a guarantee that earlier approximate
+acceptance decisions were exact; recovery counters remain part of the run’s
+numerical diagnostics.</p>
+</section>
+</section>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="index.html">
+              <img class="logo" src="_static/mVMC.png" alt="Logo of mVMC"/>
+            </a></p>
+  <div>
+    <h3><a href="index.html">Table of Contents</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">Algorithm</a><ul>
+<li><a class="reference internal" href="#variational-monte-calro-method">Variational Monte Calro Method</a></li>
+<li><a class="reference internal" href="#bogoliubov-representation">Bogoliubov representation</a></li>
+<li><a class="reference internal" href="#properties-of-the-pfaffian-slater-determinant">Properties of the Pfaffian-Slater determinant</a><ul>
+<li><a class="reference internal" href="#relation-between-f-ij-and-phi-in-sigma-the-case-of-the-anti-parallel-pairing">Relation between <span class="math notranslate nohighlight">\(f_{ij}\)</span> and <span class="math notranslate nohighlight">\(\Phi_{in\sigma}\)</span> (the case of the anti-parallel pairing)</a></li>
+<li><a class="reference internal" href="#relation-between-f-ij-and-phi-in-the-case-of-the-general-pairing">Relation between <span class="math notranslate nohighlight">\(F_{IJ}\)</span> and <span class="math notranslate nohighlight">\(\Phi_{In}\)</span> (the case of the general pairing)</a></li>
+<li><a class="reference internal" href="#singular-value-decomposition-of-f-ij">Singular value decomposition of <span class="math notranslate nohighlight">\(f_{ij}\)</span></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#power-lanczos-method">Power Lanczos method</a><ul>
+<li><a class="reference internal" href="#first-power-lanczos-step-and-determination-of-alpha">First power-Lanczos step and determination of <span class="math notranslate nohighlight">\(\alpha\)</span></a></li>
+<li><a class="reference internal" href="#grand-canonical-first-step-refinement-and-resource-limits">Grand-canonical first-step refinement and resource limits</a></li>
+<li><a class="reference internal" href="#second-power-lanczos-step">Second power-Lanczos step</a><ul>
+<li><a class="reference internal" href="#variational-determination-of-alpha-and-beta">Variational determination of <span class="math notranslate nohighlight">\(\alpha\)</span> and <span class="math notranslate nohighlight">\(\beta\)</span></a></li>
+<li><a class="reference internal" href="#numerically-stable-implementation">Numerically stable implementation</a></li>
+<li><a class="reference internal" href="#computational-cost">Computational cost</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#calculation-of-physical-quantities-after-the-first-power-lanczos-step">Calculation of physical quantities after the first power-Lanczos step</a></li>
+<li><a class="reference internal" href="#selective-repair-in-the-first-lanczos-sampler">Selective repair in the first-Lanczos sampler</a><ul>
+<li><a class="reference internal" href="#zero-and-exceptional-event-logging">Zero and exceptional-event logging</a></li>
+<li><a class="reference internal" href="#exceptional-current-state-recovery">Exceptional current-state recovery</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="output.html"
+                          title="previous chapter">Output files</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="appendix.html"
+                          title="next chapter">Program for the unrestricted Hartree-Fock approximation</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="_sources/algorithm.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="appendix.html" title="Program for the unrestricted Hartree-Fock approximation"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="output.html" title="Output files"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Algorithm</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2017, mVMC team.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
+    </div>
+  </body>
+</html>
