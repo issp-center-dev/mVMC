@@ -454,6 +454,7 @@ file format is shown as follows.
     --------------------
     Nsite          16
     Nelectron      8
+    2Sz            0
     NSPGaussLeg    1
     NSPStot        0
     NMPTrans       1
@@ -993,6 +994,13 @@ Keywords and parameters
    a block count between 4 and 16 with at least two samples per block; a
    multiple of 16 is recommended.
 
+   In canonical runs using the Hamiltonian as the Lanczos operator
+   (no ``LsTrans`` or ``LsInterAll``), the following restrictions apply
+   at both steps. The electronic model allows only spin-conserving ``Trans``
+   terms and does not support ``Exchange``. The pure-spin model allows
+   ``Exchange`` and requires zero ``Trans`` terms. Both models exclude
+   ``PairHop``, ``InterAll``, ``NBodyInterAll``, and ``NBodyG``.
+
    In this estimator mode, each inner MPI group defined by ``NSplitSize`` runs
    one independent coefficient chain and one independent final chain. MPI
    ranks within a group cooperate in the quantum-projection amplitude
@@ -1016,8 +1024,9 @@ Keywords and parameters
    measurements are rejected. ``NQPFull`` remains a run-time value and is not
    fixed by this feature.
 
-   With ``NGrandCanonical=1`` the estimator is available for the first step
-   only: ``NLanczosMode=1``, ``NLanczosStep=1``, ``NLanczosEstimatorMode=1``,
+   With ``NGrandCanonical=1``, build with ``PFAFFIAN_BLOCKED=OFF``
+   (the default). The estimator requires ``NLanczosMode=1``,
+   ``NLanczosStep=1``, ``NLanczosEstimatorMode=1``,
    ``NVMCCalMode=1``, ``NExUpdatePath=0``, and ``reweight=0``. Any other
    Lanczos setting, including the legacy estimator, is rejected when the input
    is read. The corrected state is
@@ -1249,7 +1258,7 @@ Keywords and parameters
 
 -  ``NMPTrans``
 
-   **Type :** int-type (default value: 1)
+   **Type :** nonzero integer (required)
 
    **Description :** The absolute value gives the number of the momentum
    and lattice translational quantum-number projection. When the value
@@ -1269,12 +1278,12 @@ Keywords and parameters
 
 -  ``NSROptItrSmp``
 
-   **Type :** int-type (Positive integer, default value:
-   ``NSROptItrStep``/10)
+   **Type :** positive integer (default value: 100)
 
-   **Description :** In the ``NSROptItrStep`` step, the average values
-   of the each variational parameters at the ``NSROptItrStep`` step are
-   adopted as the optimized values. Only used for ``NVMCCalMode`` =0.
+   **Description :** For ``NVMCCalMode=0``, the optimized parameters are
+   averaged over the last ``NSROptItrSmp`` optimization steps. If
+   ``NSROptItrStep < 100``, set ``NSROptItrSmp`` explicitly to a value
+   between 1 and ``NSROptItrStep`` (inclusive).
 
 -  ``DSROptRedCut``
 
@@ -4597,8 +4606,7 @@ Parameters
 
    **Type :** string-type (blank parameter not allowed)
 
-   **Description :** A keyword for total number of projection patterns.
-   You can freely give a name of the keyword.
+   **Description :** Use the keyword ``NQPTrans`` (case-sensitive).
 
 -  [ int01 ]
 
