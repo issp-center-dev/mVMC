@@ -1,26 +1,26 @@
 <!DOCTYPE html>
 
-<html lang="ja">
+<html lang="ja" data-content_root="./">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>出力ファイル &#8212; mVMC 1.4.0 ドキュメント</title>
+    <title>出力ファイル &#8212; mVMC 1.5.0 ドキュメント</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
-    <link rel="stylesheet" type="text/css" href="_static/classic.css?v=89b800e6" />
+    <link rel="stylesheet" type="text/css" href="_static/classic.css?v=2bf1fcf8" />
     
-    <script data-url_root="./" id="documentation_options" src="_static/documentation_options.js?v=2a1275fb"></script>
-    <script src="_static/doctools.js?v=888ff710"></script>
-    <script src="_static/sphinx_highlight.js?v=4825356b"></script>
-    <script src="_static/translations.js?v=4dbe4bdc"></script>
-    <script async="async" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="_static/documentation_options.js?v=79bde9ea"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/translations.js?v=4755f45a"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     
     <link rel="index" title="索引" href="genindex.html" />
     <link rel="search" title="検索" href="search.html" />
     <link rel="next" title="アルゴリズム" href="algorithm.html" />
     <link rel="prev" title="エキスパートモード入力ファイル書式" href="expert.html" /> 
   </head><body>
-    <div class="related" role="navigation" aria-label="related navigation">
+    <div class="related" role="navigation" aria-label="Related">
       <h3>ナビゲーション</h3>
       <ul>
         <li class="right" style="margin-right: 10px">
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="expert.html" title="エキスパートモード入力ファイル書式"
              accesskey="P">前へ</a> |</li>
-        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.4.0 ドキュメント</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 ドキュメント</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">出力ファイル</a></li> 
       </ul>
     </div>  
@@ -43,7 +43,7 @@
           <div class="body" role="main">
             
   <section id="outputfile">
-<span id="id1"></span><h1>出力ファイル<a class="headerlink" href="#outputfile" title="この見出しへのパーマリンク">¶</a></h1>
+<span id="id1"></span><h1>出力ファイル<a class="headerlink" href="#outputfile" title="Link to this heading">¶</a></h1>
 <p>出力ファイルの一覧は下記の通りです。***には <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">CParaFileHead</span></code> で指定されるヘッダが、xxxには <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> で指定されるヘッダが、yyyには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>,
 <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> に従い <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> の順に記載されます。また、zzzには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> が記載されます。</p>
 <table class="docutils align-default">
@@ -86,31 +86,51 @@
 <tr class="row-even"><td><p>xxx_out_yyy.dat</p></td>
 <td><p>エネルギーとその分散.</p></td>
 </tr>
-<tr class="row-odd"><td><p>xxx_SRinfo.dat</p></td>
+<tr class="row-odd"><td><p>zvo_gc.dat</p></td>
+<td><p>grand-canonical modeの粒子数moment.</p></td>
+</tr>
+<tr class="row-even"><td><p>xxx_SRinfo.dat</p></td>
 <td><p>SR法に関連した情報.</p></td>
 </tr>
-<tr class="row-even"><td><p>xxx_var_yyy.dat</p></td>
+<tr class="row-odd"><td><p>xxx_var_yyy.dat</p></td>
 <td><p>パラメータ最適化過程の情報.</p></td>
 </tr>
-<tr class="row-odd"><td><p>xxx_CalcTimer.dat</p></td>
+<tr class="row-even"><td><p>xxx_CalcTimer.dat</p></td>
 <td><p>各プロセスに対する計算時間に関する情報.</p></td>
 </tr>
-<tr class="row-even"><td><p>xxx_time_zzz.dat</p></td>
+<tr class="row-odd"><td><p>xxx_time_zzz.dat</p></td>
 <td><p>モンテカルロサンプリングの過程に関する情報.</p></td>
 </tr>
-<tr class="row-odd"><td><p>xxx_cisajs_yyy.dat</p></td>
+<tr class="row-even"><td><p>xxx_cisajs_yyy.dat</p></td>
 <td><p>一体グリーン関数.</p></td>
 </tr>
-<tr class="row-even"><td><p>xxx_cisajscktalt_yyy.dat</p></td>
+<tr class="row-odd"><td><p>xxx_cisajscktalt_yyy.dat</p></td>
 <td><p>二体グリーン関数.</p></td>
 </tr>
-<tr class="row-odd"><td><p>xxx_twist_yyy.dat</p></td>
+<tr class="row-even"><td><p>xxx_NBodyG_yyy.dat</p></td>
+<td><p><span class="math notranslate nohighlight">\(N\)</span> 体相関関数.</p></td>
+</tr>
+<tr class="row-odd"><td><p>xxx_anomalousg_yyy.dat</p></td>
+<td><p>grand-canonical pair生成・消滅期待値.</p></td>
+</tr>
+<tr class="row-even"><td><p>xxx_twist_yyy.dat</p></td>
 <td><p>Twist演算子の期待値.</p></td>
 </tr>
 </tbody>
 </table>
+<section id="grand-canonical-zvo-gc-dat">
+<h2>Grand-canonical粒子数出力 (zvo_gc.dat)<a class="headerlink" href="#grand-canonical-zvo-gc-dat" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code> のとき、この固定名fileへ
+<span class="math notranslate nohighlight">\(\langle N\rangle\)</span>、<span class="math notranslate nohighlight">\(\langle N^2\rangle\)</span>、
+<span class="math notranslate nohighlight">\(\langle N^2\rangle-\langle N\rangle^2\)</span> の3列を出力します。
+変分最適化ではSR stepごとに1行、物理量計算ではbinごとに1行を書きます。
+ファイル名には <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> と <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> を適用しません。同じ
+directoryで別runを開始すると、以前の <code class="docutils literal notranslate"><span class="pre">zvo_gc.dat</span></code> は置き換えられます。
+<code class="docutils literal notranslate"><span class="pre">NLanczosMode=1</span></code> （grand-canonical samplingによる1 stepのLanczos）では
+このfileを出力しません。</p>
+</section>
 <section id="opt-dat">
-<h2>変分パラメータ出力ファイル(***_opt.dat)<a class="headerlink" href="#opt-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>変分パラメータ出力ファイル(***_opt.dat)<a class="headerlink" href="#opt-dat" title="Link to this heading">¶</a></h2>
 <p>SR法で最適化された変分パラメータとエネルギーが一斉出力されます。
 変分パラメータが一斉に読み込めるため、変分パラメータ最適化後の物理量の計算を行う場合に使用します。
 出力されるデータは</p>
@@ -121,49 +141,73 @@
 ***には <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">CParaFileHead</span></code> で指定されるヘッダが記載されます。</p>
 </section>
 <section id="xxx-var-yyy-dat">
-<h2>ステップ別変分パラメータ出力ファイル(xxx_var_yyy.dat)<a class="headerlink" href="#xxx-var-yyy-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>ステップ別変分パラメータ出力ファイル(xxx_var_yyy.dat)<a class="headerlink" href="#xxx-var-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>SR 法の各ステップにおける変分パラメータとエネルギーがzqp_opt.dat
 と同形式で“追記しながら” 出力されます(標準偏差はゼロ)が出力されます。
 xxxには <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> で指定されるヘッダが、yyyには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>,
 <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> に従い <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> の順に記載されます。</p>
 </section>
+<section id="xxx-varbin-yyy-dat">
+<h2>バイナリ変分パラメータ出力ファイル(xxx_varbin_yyy.dat)<a class="headerlink" href="#xxx-varbin-yyy-dat" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">-b</span></code> オプション（例: <code class="docutils literal notranslate"><span class="pre">vmc.out</span> <span class="pre">-b</span> <span class="pre">-e</span> <span class="pre">namelist.def</span> <span class="pre">initial.def</span></code>）を指定すると、
+<code class="docutils literal notranslate"><span class="pre">xxx_var_yyy.dat</span></code> の代わりに以下の形式のバイナリファイルを出力します。</p>
+<ul class="simple">
+<li><p>ヘッダはCのnative <code class="docutils literal notranslate"><span class="pre">int</span></code> 型2個で、<code class="docutils literal notranslate"><span class="pre">NPara</span></code> と予定レコード数です。
+最適化では <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> を添字とする1ファイルに <code class="docutils literal notranslate"><span class="pre">NSROptItrStep</span></code> レコード、
+通常の物理量計算では各ビンのファイルに1レコードを出力します。</p></li>
+<li><p>各レコードはCのnative <code class="docutils literal notranslate"><span class="pre">double</span> <span class="pre">complex</span></code> 型 <code class="docutils literal notranslate"><span class="pre">NPara</span></code> 個です。
+text出力と同じパラメータ順で、各値の実部・虚部の <code class="docutils literal notranslate"><span class="pre">double</span></code> を保存します。
+実変数として扱うパラメータにも両成分があります。エネルギー・標準偏差の列は含みません。</p></li>
+</ul>
+<p>完了したファイルのサイズは <code class="docutils literal notranslate"><span class="pre">2*sizeof(int)</span> <span class="pre">+</span> <span class="pre">records*NPara*sizeof(double</span> <span class="pre">complex)</span></code> byteです。
+byte順序と型のサイズは生成環境に依存し、ヘッダに形式のversion情報はありません。
+途中終了時には、ヘッダが示すレコード数に達しないことがあります。</p>
+<div class="admonition warning">
+<p class="admonition-title">警告</p>
+<p>パラメータのサイズ指定に不具合がある旧実行ファイルは、各レコードに <code class="docutils literal notranslate"><span class="pre">NPara</span></code> 個の
+<code class="docutils literal notranslate"><span class="pre">double</span></code> だけを書き出し、複素数配列の後半を欠落させていました。
+旧ファイルを前提とするreaderは、上記の完全な複素数レコードに対応する必要があります。
+生成した実行ファイルのversionとファイルサイズを確認してください。
+欠落した値をそのファイルだけから復元することはできません。</p>
+</div>
+</section>
 <section id="gutzwiller-gutzwiller-opt-dat">
-<h2>Gutzwiller因子出力ファイル(***_gutzwiller_opt.dat)<a class="headerlink" href="#gutzwiller-gutzwiller-opt-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>Gutzwiller因子出力ファイル(***_gutzwiller_opt.dat)<a class="headerlink" href="#gutzwiller-gutzwiller-opt-dat" title="Link to this heading">¶</a></h2>
 <p>SR法で最適化されたGutzwiller因子が出力されます。
 出力形式は <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">変分パラメータ初期値指定ファイル</span></a> のInGutzwiller指定ファイルと同じです。</p>
 </section>
 <section id="jastrow-jastrow-opt-dat">
-<h2>Jastrow因子出力ファイル(***_jastrow_opt.dat)<a class="headerlink" href="#jastrow-jastrow-opt-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>Jastrow因子出力ファイル(***_jastrow_opt.dat)<a class="headerlink" href="#jastrow-jastrow-opt-dat" title="Link to this heading">¶</a></h2>
 <p>SR法で最適化されたJastrow因子が出力されます。
 出力形式は <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">変分パラメータ初期値指定ファイル</span></a> のInJastrow指定ファイルと同じです。</p>
 </section>
 <section id="spin-jastrow-spinjastrow-opt-dat">
-<h2>Spin Jastrow因子出力ファイル(***_spinjastrow_opt.dat)<a class="headerlink" href="#spin-jastrow-spinjastrow-opt-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>Spin Jastrow因子出力ファイル(***_spinjastrow_opt.dat)<a class="headerlink" href="#spin-jastrow-spinjastrow-opt-dat" title="Link to this heading">¶</a></h2>
 <p>SR法で最適化されたSpin Jastrow因子が出力されます。
 出力形式は <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">変分パラメータ初期値指定ファイル</span></a> のInSpinJastrow指定ファイルと同じです。</p>
 </section>
 <section id="doublonholon2site-opt-dat">
-<h2>2サイトダブロンホロン相関因子出力ファイル(***_doublonHolon2site_opt.dat)<a class="headerlink" href="#doublonholon2site-opt-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>2サイトダブロンホロン相関因子出力ファイル(***_doublonHolon2site_opt.dat)<a class="headerlink" href="#doublonholon2site-opt-dat" title="Link to this heading">¶</a></h2>
 <p>SR法で最適化された2サイトのdoublon-holon相関因子が出力されます。
 出力形式は <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">変分パラメータ初期値指定ファイル</span></a> のInDH2指定ファイルと同じです。</p>
 </section>
 <section id="doublonholon4site-opt-dat">
-<h2>4サイトダブロンホロン相関因子出力ファイル(***_doublonHolon4site_opt.dat)<a class="headerlink" href="#doublonholon4site-opt-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>4サイトダブロンホロン相関因子出力ファイル(***_doublonHolon4site_opt.dat)<a class="headerlink" href="#doublonholon4site-opt-dat" title="Link to this heading">¶</a></h2>
 <p>SR法で最適化された4サイトのdoublon-holon相関因子が出力されます。
 出力形式は <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">変分パラメータ初期値指定ファイル</span></a> のInDH4指定ファイルと同じです。</p>
 </section>
 <section id="rbm-generalrbm-physlayer-opt-dat-generalrbm-hiddenlayer-opt-dat-generalrbm-physhidden-opt-dat">
-<h2>RBM相関因子出力ファイル(***_generalRBM_physlayer_opt.dat, ***_generalRBM_hiddenlayer_opt.dat, ***_generalRBM_physhidden_opt.dat)<a class="headerlink" href="#rbm-generalrbm-physlayer-opt-dat-generalrbm-hiddenlayer-opt-dat-generalrbm-physhidden-opt-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>RBM相関因子出力ファイル(***_generalRBM_physlayer_opt.dat, ***_generalRBM_hiddenlayer_opt.dat, ***_generalRBM_physhidden_opt.dat)<a class="headerlink" href="#rbm-generalrbm-physlayer-opt-dat-generalrbm-hiddenlayer-opt-dat-generalrbm-physhidden-opt-dat" title="Link to this heading">¶</a></h2>
 <p>SR法で最適化されたRBM相関因子が出力されます。
 それぞれの出力形式は <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">変分パラメータ初期値指定ファイル</span></a> のInGeneralRBM_PhysLayer, InGeneralRBM_HiddenLayer, InGeneralRBM_PhysHidden指定ファイルと同じです。</p>
 </section>
 <section id="orbital-opt-dat">
-<h2>ペア軌道出力ファイル(***_orbital_opt.dat)<a class="headerlink" href="#orbital-opt-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>ペア軌道出力ファイル(***_orbital_opt.dat)<a class="headerlink" href="#orbital-opt-dat" title="Link to this heading">¶</a></h2>
 <p>SR法で最適化されたペア軌道の変分パラメータが出力されます。
 出力形式は <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">変分パラメータ初期値指定ファイル</span></a> のInOrbital指定ファイルと同じです。</p>
 </section>
 <section id="xxx-out-yyy-dat">
-<h2>xxx_out_yyy.dat<a class="headerlink" href="#xxx-out-yyy-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_out_yyy.dat<a class="headerlink" href="#xxx-out-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>ビン毎の計算情報として、</p>
 <div class="math notranslate nohighlight">
 \[\langle H \rangle, \langle H^2 \rangle, \frac{\langle H^2 \rangle- \langle H \rangle^2 }{\langle H \rangle^2},
@@ -171,7 +215,10 @@ xxxには <code class="docutils literal notranslate"><span class="pre">CDataFile
 \nonumber.\]</div>
 <p>が順に出力されます。 <span class="math notranslate nohighlight">\(\langle H \rangle\)</span> については実部と虚部がそれぞれ出力され、それ以外は実部のみ出力されます。
 xxxには <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> で指定されるヘッダが、yyyには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>,
-<code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> に従い <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> の順に記載されます。以下に出力例を記載します。</p>
+<code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> に従い <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> の順に記載されます。
+反平行のgrand-canonical mode（<code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code> で <code class="docutils literal notranslate"><span class="pre">OrbitalAntiParallel</span></code> または <code class="docutils literal notranslate"><span class="pre">Orbital</span></code> のみ、<code class="docutils literal notranslate"><span class="pre">2Sz=0</span></code>）では
+全sampleが <span class="math notranslate nohighlight">\(S^z=0\)</span> なので最後の2列は0になり、<span class="math notranslate nohighlight">\(\langle H^2\rangle\)</span> にはExpert入力の
+<code class="docutils literal notranslate"><span class="pre">NGrandCanonical</span></code> に記載した制限があります。以下に出力例を記載します。</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>1.151983765704212992e+01  8.124622418360909482e-01  \
 1.619082955438887268e+02  2.019905203939084959e-01
 1.288482613817423150e+01  5.006903733262847433e-01
@@ -183,7 +230,7 @@ xxxには <code class="docutils literal notranslate"><span class="pre">CDataFile
 </div>
 </section>
 <section id="xxx-srinfo-dat">
-<h2>xxx_SRinfo.dat<a class="headerlink" href="#xxx-srinfo-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_SRinfo.dat<a class="headerlink" href="#xxx-srinfo-dat" title="Link to this heading">¶</a></h2>
 <p>各最適化ステップごとに、
 変分パラメータ数 <code class="docutils literal notranslate"><span class="pre">Npara</span></code> 、S行列の次元数 <code class="docutils literal notranslate"><span class="pre">Msize</span></code> 、 <code class="docutils literal notranslate"><span class="pre">Orbital</span></code> などの入力ファイルで最適化しないと指定した実パラメータ数 <code class="docutils literal notranslate"><span class="pre">optCut</span></code> 、 <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">DSROptRedCut</span></code> の値により削減された実パラメータ数 <code class="docutils literal notranslate"><span class="pre">diagCut</span></code> 、S行列の対角成分の最大値 <code class="docutils literal notranslate"><span class="pre">sDiagMax</span></code> と最小値 <code class="docutils literal notranslate"><span class="pre">sDiagMin</span></code> 、変分パラメータの変化量の最大値 <code class="docutils literal notranslate"><span class="pre">absRmax</span></code> とそのパラメータインデックス <code class="docutils literal notranslate"><span class="pre">imax</span></code> が順に出力されます。
 xxxには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> で指定されるヘッダが記載されます。以下に出力例を記載します。なお、変分パラメータが実変数( <code class="docutils literal notranslate"><span class="pre">ComplexType=0</span></code> )として扱われた場合、虚部のパラメータ数は <code class="docutils literal notranslate"><span class="pre">optCut</span></code> にカウントされます。</p>
@@ -215,7 +262,7 @@ SR-CGが収束しない、または数値不安定になった場合、フォー
 </div>
 </section>
 <section id="xxx-calctimer-dat">
-<h2>xxx_CalcTimer.dat<a class="headerlink" href="#xxx-calctimer-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_CalcTimer.dat<a class="headerlink" href="#xxx-calctimer-dat" title="Link to this heading">¶</a></h2>
 <p>計算終了後に、処理毎の計算処理時間が処理名、処理に割り当てられた識別番号、実行秒数の順に出力されます。出力例は以下の通りです。</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">All</span>                         <span class="p">[</span><span class="mi">0</span><span class="p">]</span>     <span class="mf">15.90724</span>
 <span class="n">Initialization</span>              <span class="p">[</span><span class="mi">1</span><span class="p">]</span>      <span class="mf">0.04357</span>
@@ -263,7 +310,7 @@ SR-CGが収束しない、または数値不安定になった場合、フォー
 </div>
 </section>
 <section id="xxx-time-zzz-dat">
-<h2>xxx_time_zzz.dat<a class="headerlink" href="#xxx-time-zzz-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_time_zzz.dat<a class="headerlink" href="#xxx-time-zzz-dat" title="Link to this heading">¶</a></h2>
 <div class="line-block">
 <div class="line">計算情報としてビン毎にサンプリング数、hoppingおよびexchangeのアップデートに対するacceptance
 ratio(acc_hopp, acc_ex)、それぞれのアップデートの試行回数(n_hopp,
@@ -282,7 +329,7 @@ n_ex)および実行した際の時間を順に出力します。xxxには <code
 </div>
 </section>
 <section id="xxx-cisajs-yyy-dat">
-<h2>xxx_cisajs_yyy.dat<a class="headerlink" href="#xxx-cisajs-yyy-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_cisajs_yyy.dat<a class="headerlink" href="#xxx-cisajs-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>OneBodyG指定ファイルで指定された一体グリーン関数 <span class="math notranslate nohighlight">\(\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}\rangle\)</span> の計算結果を出力します。
 xxxには <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> で指定されるヘッダが、yyyには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>,
 <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> に従い <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> の順に記載されます。以下にファイル例を記載します。</p>
@@ -298,13 +345,13 @@ xxxには <code class="docutils literal notranslate"><span class="pre">CDataFile
 </pre></div>
 </div>
 <section id="id2">
-<h3>ファイル形式<a class="headerlink" href="#id2" title="この見出しへのパーマリンク">¶</a></h3>
+<h3>ファイル形式<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><span class="math notranslate nohighlight">\([\)</span> int01 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int02 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int03 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int04 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double01 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double02 <span class="math notranslate nohighlight">\(]\)</span></p></li>
 </ul>
 </section>
 <section id="id3">
-<h3>パラメータ<a class="headerlink" href="#id3" title="この見出しへのパーマリンク">¶</a></h3>
+<h3>パラメータ<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p><span class="math notranslate nohighlight">\([\)</span> int01 <span class="math notranslate nohighlight">\(]\)</span>, <span class="math notranslate nohighlight">\([\)</span> int03 <span class="math notranslate nohighlight">\(]\)</span></p>
 <p><strong>形式 :</strong> int型</p>
@@ -333,7 +380,7 @@ xxxには <code class="docutils literal notranslate"><span class="pre">CDataFile
 </section>
 </section>
 <section id="xxx-cisajscktalt-yyy-dat">
-<h2>xxx_cisajscktalt_yyy.dat<a class="headerlink" href="#xxx-cisajscktalt-yyy-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_cisajscktalt_yyy.dat<a class="headerlink" href="#xxx-cisajscktalt-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>TwoBodyG指定ファイルで指定された二体グリーン関数 <span class="math notranslate nohighlight">\(\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}c_{k\sigma_3}^{\dagger}c_{l\sigma_4}\rangle\)</span> の計算結果を出力します。xxxには <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> で指定されるヘッダが、yyyには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>,
 <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> に従い <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> の順に記載されます。以下にファイル例を記載します。</p>
 <p>15cm</p>
@@ -349,13 +396,13 @@ xxxには <code class="docutils literal notranslate"><span class="pre">CDataFile
 </pre></div>
 </div>
 <section id="id4">
-<h3>ファイル形式<a class="headerlink" href="#id4" title="この見出しへのパーマリンク">¶</a></h3>
+<h3>ファイル形式<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><span class="math notranslate nohighlight">\([\)</span> int01 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int02 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int03 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int04 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int05 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int06 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int07 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> int08 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double01 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double02 <span class="math notranslate nohighlight">\(]\)</span></p></li>
 </ul>
 </section>
 <section id="id5">
-<h3>パラメータ<a class="headerlink" href="#id5" title="この見出しへのパーマリンク">¶</a></h3>
+<h3>パラメータ<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p><span class="math notranslate nohighlight">\([\)</span> int01 <span class="math notranslate nohighlight">\(]\)</span>,
 <span class="math notranslate nohighlight">\([\)</span> int03 <span class="math notranslate nohighlight">\(]\)</span>, <span class="math notranslate nohighlight">\([\)</span> int05 <span class="math notranslate nohighlight">\(]\)</span>,
@@ -387,8 +434,78 @@ xxxには <code class="docutils literal notranslate"><span class="pre">CDataFile
 </ul>
 </section>
 </section>
+<section id="xxx-nbodyg-yyy-dat">
+<h2>xxx_NBodyG_yyy.dat<a class="headerlink" href="#xxx-nbodyg-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>NBodyG指定ファイルで指定された <span class="math notranslate nohighlight">\(N\)</span> 体相関関数
+<span class="math notranslate nohighlight">\(\langle \prod_{a=1}^{N} c_{i_a\sigma_a}^{\dagger} c_{j_a\tau_a} \rangle\)</span>
+の計算結果を出力します。xxxには <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> で指定されるヘッダが、yyyには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>,
+<code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> に従い <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> の順に記載されます。以下にファイル例を記載します。</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>1    0    0    0    0 0.4452776740 0.0000000000
+2    0    0    0    0    1    1    1    1 0.1175764436 0.0000000000
+3    0    0    0    0    1    0    1    0    2    1    2    1 0.0523019284 0.0000000000
+…
+</pre></div>
+</div>
+<section id="id6">
+<h3>ファイル形式<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>[N] [i_1] [sigma_1] [j_1] [tau_1] ... [i_N] [sigma_N] [j_N] [tau_N] [double01] [double02]</p></li>
+</ul>
+</section>
+<section id="id7">
+<h3>パラメータ<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h3>
+<ul>
+<li><p>[N]</p>
+<p><strong>形式 :</strong> Int</p>
+<p><strong>説明 :</strong> 相関関数の次数を表します。</p>
+</li>
+<li><p>[i_a], [j_a]</p>
+<p><strong>形式 :</strong> Int</p>
+<p><strong>説明 :</strong> サイト番号を表します。</p>
+</li>
+<li><p>[sigma_a], [tau_a]</p>
+<p><strong>形式 :</strong> Int</p>
+<div class="line-block">
+<div class="line"><strong>説明 :</strong> スピンを表します。</div>
+<div class="line">0: アップスピン</div>
+<div class="line">1: ダウンスピン。</div>
+</div>
+</li>
+<li><p>[double01], [double02]</p>
+<p><strong>形式 :</strong> Double</p>
+<div class="line-block">
+<div class="line"><strong>説明 :</strong>
+<span class="math notranslate nohighlight">\(\langle \prod_{a=1}^{N} c_{i_a\sigma_a}^{\dagger} c_{j_a\tau_a} \rangle\)</span> の値を表します。</div>
+<div class="line"><span class="math notranslate nohighlight">\([\)</span> double01 <span class="math notranslate nohighlight">\(]\)</span> が実部、 <span class="math notranslate nohighlight">\([\)</span> double02 <span class="math notranslate nohighlight">\(]\)</span> が虚部を表します。</div>
+</div>
+</li>
+</ul>
+</section>
+</section>
+<section id="xxx-anomalousg-yyy-dat">
+<h2>xxx_anomalousg_yyy.dat<a class="headerlink" href="#xxx-anomalousg-yyy-dat" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code> かつ <code class="docutils literal notranslate"><span class="pre">NVMCCalMode=1</span></code> のとき、<code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code> で
+指定したpair期待値を出力します。実際のfilenameは
+<code class="docutils literal notranslate"><span class="pre">&lt;CDataFileHead&gt;_anomalousg_&lt;index:03d&gt;.dat</span></code> です。<code class="docutils literal notranslate"><span class="pre">index</span></code> は
+<code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> から始まり、物理量計算のbinごとに独立したfileを作成します。
+出力例を次に示します。</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="mi">1</span> <span class="mi">0</span> <span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span>  <span class="mf">5.299557869812032000e-02</span> <span class="o">-</span><span class="mf">6.578111353403385000e-02</span>
+<span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span> <span class="mi">0</span> <span class="mi">0</span>  <span class="mf">5.299557869812032000e-02</span>  <span class="mf">6.578111353403385000e-02</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="mi">1</span> <span class="mi">0</span> <span class="mi">0</span> <span class="o">-</span><span class="mf">5.299557869812032000e-02</span>  <span class="mf">6.578111353403385000e-02</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span> <span class="o">-</span><span class="mf">5.299557869812032000e-02</span> <span class="o">-</span><span class="mf">6.578111353403385000e-02</span>
+</pre></div>
+</div>
+<p>各行は <code class="docutils literal notranslate"><span class="pre">type</span> <span class="pre">s1</span> <span class="pre">spin1</span> <span class="pre">s2</span> <span class="pre">spin2</span> <span class="pre">Re</span> <span class="pre">Im</span></code> の7列です。先頭5列は
+<code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code> の入力順と演算子規約を保持し、末尾2列はsample weight平均と
+MPI reduction後の実部・虚部です。<code class="docutils literal notranslate"><span class="pre">type=1</span></code> はpair生成、<code class="docutils literal notranslate"><span class="pre">type=0</span></code> はpair消滅を
+表し、いずれも第2演算子を先に作用させます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">NAnomalousG=0</span></code> または最適化modeではfileを作成しません。
+<code class="docutils literal notranslate"><span class="pre">NVMCCalMode=0</span></code> で <code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code> keywordを指定すると、count 0の場合を含めて
+実行前に入力errorとなります。mVMCとHPhiではfilenameが異なりますが、入力演算子規約と
+出力7列は直接cross-checkできます。</p>
+</section>
 <section id="xxx-twist-yyy-dat">
-<h2>xxx_twist_yyy.dat<a class="headerlink" href="#xxx-twist-yyy-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_twist_yyy.dat<a class="headerlink" href="#xxx-twist-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>Twist指定ファイルで指定されたTwist演算子 <span class="math notranslate nohighlight">\(P^{(\alpha)} = \langle \exp ( i 2\pi \sum_{i\sigma} \sum_{\mu=x,y,z} c^{(\alpha)\mu }_{i\sigma } \mu_{i} n_{i\sigma} ) \rangle\)</span> の計算結果を出力します。xxxには <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> で指定されるヘッダが、yyyには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>,
 <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> に従い <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> の順に記載されます。以下にファイル例を記載します。</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>-8.450000000179783144e-02  -5.022947287359245602e-03  8.464915829324838603e-02  -3.082219356298420809e+00
@@ -396,14 +513,14 @@ xxxには <code class="docutils literal notranslate"><span class="pre">CDataFile
 …
 </pre></div>
 </div>
-<section id="id6">
-<h3>ファイル形式<a class="headerlink" href="#id6" title="この見出しへのパーマリンク">¶</a></h3>
+<section id="id8">
+<h3>ファイル形式<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><span class="math notranslate nohighlight">\([\)</span> double01 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double02 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double03 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double04 <span class="math notranslate nohighlight">\(]\)</span></p></li>
 </ul>
 </section>
-<section id="id7">
-<h3>パラメータ<a class="headerlink" href="#id7" title="この見出しへのパーマリンク">¶</a></h3>
+<section id="id9">
+<h3>パラメータ<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p><span class="math notranslate nohighlight">\([\)</span> double01 <span class="math notranslate nohighlight">\(]\)</span>, <span class="math notranslate nohighlight">\([\)</span> double02 <span class="math notranslate nohighlight">\(]\)</span>, <span class="math notranslate nohighlight">\([\)</span> double03 <span class="math notranslate nohighlight">\(]\)</span>, <span class="math notranslate nohighlight">\([\)</span> double04 <span class="math notranslate nohighlight">\(]\)</span></p>
 <p><strong>形式 :</strong> double型</p>
@@ -417,23 +534,176 @@ xxxには <code class="docutils literal notranslate"><span class="pre">CDataFile
 </section>
 </section>
 <section id="xxx-ls-out-yyy-dat">
-<h2>xxx_ls_out_yyy.dat<a class="headerlink" href="#xxx-ls-out-yyy-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_ls_out_yyy.dat<a class="headerlink" href="#xxx-ls-out-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>Power Lanczos法により求めた <span class="math notranslate nohighlight">\(\langle H \rangle\)</span>,
 <span class="math notranslate nohighlight">\((\langle H^2\rangle - \langle H \rangle^2)/\langle H \rangle^2\)</span> および最適化パラメータ <span class="math notranslate nohighlight">\(\alpha\)</span> の順に出力されます。
 <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> 指定ファイルで <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span></code> =1, <code class="docutils literal notranslate"><span class="pre">NLanczosmode</span></code> =1,
-2に設定することで計算されます。
+2、<code class="docutils literal notranslate"><span class="pre">NLanczosStep</span></code> = 1に設定することで計算されます。
 xxxには <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> で指定されるヘッダが、yyyには <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> ファイルの <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>,
 <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> に従い <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> の順に記載されます。</p>
+<p>通常の第1ステップ推定では、固有状態などで標本から得た基底が数値的に一次従属になるかを調べます。
+重なり行列式の相対許容値は <span class="math notranslate nohighlight">\(\max(64,4N)\epsilon\)</span> です。
+<span class="math notranslate nohighlight">\(N\)</span> はその測定区間の全チェーンで集計した有効な標本の個数、<span class="math notranslate nohighlight">\(\epsilon\)</span> は倍精度の機械イプシロンです。
+特異と判定した場合、mVMC はその区間の通常の測定結果とサポート診断を保存してエラー終了します。
+その区間の Lanczos エネルギー・モーメント・補正後の Green 関数は出力せず、後続の区間も計算しません。</p>
+</section>
+<section id="xxx-nzguide-yyy-dat">
+<h2>xxx_nzguide_yyy.dat<a class="headerlink" href="#xxx-nzguide-yyy-dat" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">DLanczosGuideEps</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> のときだけ出力されます。1行9列で、順に
+<span class="math notranslate nohighlight">\(\varepsilon\)</span>、guide分布から得た全保存sample数、
+<span class="math notranslate nohighlight">\(|P| &lt; \sqrt{\varepsilon} A\)</span> となったsample数、<span class="math notranslate nohighlight">\(P=0\)</span> のため
+局所量を評価しなかったsample数、数値guardで評価を中止したsample数、重み
+<span class="math notranslate nohighlight">\(|\psi|^2/q_\varepsilon\)</span> の和、その二乗和、重みの最小値、有限かつ
+非零の <span class="math notranslate nohighlight">\(P\)</span> に対する <span class="math notranslate nohighlight">\(A/|P|\)</span> の最大値です。
+<span class="math notranslate nohighlight">\(P=0, A&gt;0\)</span> のsampleは最初の2つのsample数に含まれ、重み0として
+重み和へ寄与しません。数値guardによる中止が0なら、全保存sample数を
+重みの和で割った値が <span class="math notranslate nohighlight">\(Z_q/Z_\psi\)</span> の推定になります。
+<span class="math notranslate nohighlight">\(P=0\)</span> または数値guardによる中止が1件でもあるbinは、Lanczos momentに
+欠落があるため採用しないでください。両方が0でも、<span class="math notranslate nohighlight">\(A=0\)</span> または
+<span class="math notranslate nohighlight">\(J=0\)</span> でguide重み自体が0となる状態のfull supportを証明するものでは
+ありません。</p>
+</section>
+<section id="xxx-ls2-out-yyy-dat">
+<h2>xxx_ls2_out_yyy.dat<a class="headerlink" href="#xxx-ls2-out-yyy-dat" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">NVMCCalMode=1</span></code>、<code class="docutils literal notranslate"><span class="pre">NLanczosMode=1</span></code>、<code class="docutils literal notranslate"><span class="pre">NLanczosStep=2</span></code> の場合に
+出力する2行のファイルです。1行目はversion付きheaderです。2行目には次の
+17項目を出力します: <code class="docutils literal notranslate"><span class="pre">E</span></code>、<code class="docutils literal notranslate"><span class="pre">sigma2_over_E2</span></code>、<code class="docutils literal notranslate"><span class="pre">c0</span></code>・<code class="docutils literal notranslate"><span class="pre">c1</span></code>・
+<code class="docutils literal notranslate"><span class="pre">c2</span></code> の実部と虚部、<code class="docutils literal notranslate"><span class="pre">alpha1=c1/c0</span></code>・<code class="docutils literal notranslate"><span class="pre">alpha2=c2/c0</span></code> の実部と
+虚部、<code class="docutils literal notranslate"><span class="pre">solve_flag</span></code>、<code class="docutils literal notranslate"><span class="pre">epsilon</span></code>、<code class="docutils literal notranslate"><span class="pre">shift</span></code>、
+<code class="docutils literal notranslate"><span class="pre">antihermitian_residual</span></code>、<code class="docutils literal notranslate"><span class="pre">hankel_residual</span></code>。
+係数はunshiftedな多項式 <span class="math notranslate nohighlight">\(c_0+c_1H+c_2H^2\)</span> に対する値です。
+<code class="docutils literal notranslate"><span class="pre">shift</span></code> はconditioned一般化固有値問題で使用した全energy shiftであり、通常は
+丸め誤差の範囲で <code class="docutils literal notranslate"><span class="pre">xxx_ls2_moment_yyy.dat</span></code> に記録するaccumulation shiftと
+一致します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">solve_flag</span></code> はbit maskです。bit 0は <span class="math notranslate nohighlight">\(10^{-12}\)</span> のoverlap
+regularizationによる1回だけの再試行を使用したことを表します。bit 1は
+<code class="docutils literal notranslate"><span class="pre">c0</span></code> が数値的に0で <code class="docutils literal notranslate"><span class="pre">alpha1</span></code>・<code class="docutils literal notranslate"><span class="pre">alpha2</span></code> を定義できないことを表し、
+この場合のalpha欄にはNaNを出力します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">antihermitian_residual</span></code> は
+<span class="math notranslate nohighlight">\(M'_{ba}=M_{ab}^{\prime *}\)</span> からのずれです。全ての表要素を同じ
+sample-local outer productから構成するため、構造上ほぼ丸め誤差となり、
+主にaccumulationやreductionの破損検出に使用します。独立な物理精度の指標
+ではありません。<code class="docutils literal notranslate"><span class="pre">hankel_residual</span></code> は <span class="math notranslate nohighlight">\(a+b\)</span> が同じ要素間のずれを
+各反対角ごとに
+<span class="math notranslate nohighlight">\(\max_{a+b=k}\sqrt{|M_{aa}M_{bb}|}\)</span> というCauchyスケール
+（および観測要素の最大絶対値）で正規化してから、その最大値を取ります。
+このため高次momentが低次の不一致を隠さず、期待値が0の反対角にも同次数の
+有限なスケールを与えます。独立な有限sampleでは
+<span class="math notranslate nohighlight">\(O(1/\sqrt{N_{\mathrm{VMCSample}}})\)</span> 程度で減少する統計的診断であり、
+solver toleranceではありません。</p>
+</section>
+<section id="xxx-pl-out-yyy-dat">
+<h2>xxx_pl_out_yyy.dat<a class="headerlink" href="#xxx-pl-out-yyy-dat" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">NLanczosEstimatorMode=1</span></code> の数値安定化Power-Lanczos計算が出力する
+3行のファイルです。headerにはversion、次数、独立chain数、chain当たりの
+sample数、係数決定chainと最終chainの総sample数、block数を記録します。
+field名に続くdata行にはcorrected energyと
+variance、そのstandard error、虚部、energyの自己相関時間と有効sample数、
+一般化固有値問題のretained rank・condition estimate・residualを出力します。
+Green関数やsampleごとのtraceは出力しません。独立chainが複数ある場合、
+<code class="docutils literal notranslate"><span class="pre">effective_samples</span></code> はchainごとの有効sample数の合計、<code class="docutils literal notranslate"><span class="pre">tau_int</span></code> は
+<code class="docutils literal notranslate"><span class="pre">total_samples/(2*effective_samples)</span></code> で定義する等価な値です。
+chainごとのGeyer initial-positive推定器は統計的非効率度
+<span class="math notranslate nohighlight">\(g=1+2\sum_{k\geq1}\rho(k)\)</span> を返し、下限1へ補正します。
+公開値の規約は <span class="math notranslate nohighlight">\(\tau_{\mathrm{int}}=g/2\)</span>、
+<span class="math notranslate nohighlight">\(N_{\mathrm{eff}}=M/g\)</span> （Mは保存sample数）で、<code class="docutils literal notranslate"><span class="pre">tau_int</span></code> の下限は0.5です。
+定数系列も規約上この下限を使いますが、混合の成功を意味しません。
+以前の出力は <code class="docutils literal notranslate"><span class="pre">M/(2*g)</span></code> を用いていたため、有効sample数が修正後の1/2、
+自己相関時間が修正後の2倍でした。この修正はcanonical、grand canonical、独立Hamiltonianの
+各経路に適用され、sampleされた物理量は変わりません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code> （1 stepのみ）でも、headerは <code class="docutils literal notranslate"><span class="pre">order=1</span></code> の同じ形式で、
+data行は同じ11項目です。energyとvarianceは <span class="math notranslate nohighlight">\(-\mu N\)</span> を含む入力
+<span class="math notranslate nohighlight">\(H\)</span> の全粒子数にわたる値で、このfileには粒子数の項目を追加しません。
+最終状態の粒子数統計は別の <code class="docutils literal notranslate"><span class="pre">xxx_gc_pl_number_yyy.dat</span></code> に出力します。最終chainで
+数値的に零の候補が出た場合などrunが終了したときは結果行を出力せず、理由を
+標準エラーに出力します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">LsTrans</span></code> または <code class="docutils literal notranslate"><span class="pre">LsInterAll</span></code> で独立 <span class="math notranslate nohighlight">\(H'\)</span> を選択した場合、1行目の
+headerには <code class="docutils literal notranslate"><span class="pre">independent_power_lanczos</span></code> と <code class="docutils literal notranslate"><span class="pre">basis={Psi,HprimePsi}</span></code> を
+記録し、同じchain数・sample数metadataも記録します。data行の12項目は順に
+<code class="docutils literal notranslate"><span class="pre">energy</span></code>、<code class="docutils literal notranslate"><span class="pre">energy_se</span></code>、<code class="docutils literal notranslate"><span class="pre">variance</span></code>、
+<code class="docutils literal notranslate"><span class="pre">variance_se</span></code>、<code class="docutils literal notranslate"><span class="pre">energy_imag</span></code>、<code class="docutils literal notranslate"><span class="pre">variance_imag</span></code>、<code class="docutils literal notranslate"><span class="pre">tau_int</span></code>、
+<code class="docutils literal notranslate"><span class="pre">effective_samples</span></code>、<code class="docutils literal notranslate"><span class="pre">retained_rank</span></code>、<code class="docutils literal notranslate"><span class="pre">condition</span></code>、<code class="docutils literal notranslate"><span class="pre">gevp_residual</span></code>、
+<code class="docutils literal notranslate"><span class="pre">streamed_row_terms</span></code> です。最後の項目はcoefficient chainで採用した測定snapshotに
+対して作用した物理Hの行数です。失敗時はresult行を出力しません。</p>
+</section>
+<section id="xxx-gc-pl-number-yyy-dat">
+<h2>xxx_gc_pl_number_yyy.dat<a class="headerlink" href="#xxx-gc-pl-number-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>Grand-canonicalの第1段stabilized Lanczosが成功すると、<code class="docutils literal notranslate"><span class="pre">xxx_pl_out_yyy.dat</span></code> と
+同じ <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> と出力indexで必ず出力します。
+最終状態 <span class="math notranslate nohighlight">\((c_0+c_1 H)\Psi\)</span> の粒子数を、energyと同じ保存配置・blockで測定します。
+warm-upと係数決定chainのsampleは含みません。</p>
+<p>第1headerには <code class="docutils literal notranslate"><span class="pre">source=final</span></code>、<code class="docutils literal notranslate"><span class="pre">error=conditional_fixed_coefficients</span></code>、
+site数、chain数、chain当たりsample数、final総sample数、block数を記録します。
+第2headerは固定した係数 <code class="docutils literal notranslate"><span class="pre">c0</span></code>・<code class="docutils literal notranslate"><span class="pre">c1</span></code> の実部と虚部です。列名コメントの後に
+以下のrecordを出力します:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">summary</span> <span class="n">N_mean</span> <span class="n">N_se</span> <span class="n">N2_mean</span> <span class="n">N2_se</span> <span class="n">N_var</span> <span class="n">total_samples</span>
+<span class="n">hist</span> <span class="n">N</span> <span class="n">count</span>
+<span class="n">block</span> <span class="n">global_block_id</span> <span class="n">count</span> <span class="n">sum_N</span> <span class="n">sum_N2</span>
+</pre></div>
+</div>
+<p>summaryは1行、histはN=0からsite数の2倍まで各1行（count=0も含む）、blockは
+各blockについて1行です。<code class="docutils literal notranslate"><span class="pre">N_var</span></code> は <span class="math notranslate nohighlight">\(\langle N^2\rangle-\langle N\rangle^2\)</span>
+の点推定で、誤差は付けません。丸めによる小さな負値は
+<code class="docutils literal notranslate"><span class="pre">64*DBL_EPSILON*max(1,N2_mean,N_mean*N_mean)</span></code> 以内だけ0に補正し、
+それを超える負値やnonfiniteは計算失敗とします。</p>
+<p><code class="docutils literal notranslate"><span class="pre">N_se</span></code> と <code class="docutils literal notranslate"><span class="pre">N2_se</span></code> は等長blockの標準誤差です。
+<span class="math notranslate nohighlight">\(\mathrm{SE}^2=\sum_b(\overline{N}_b-\overline{N})^2/[K(K-1)]\)</span>
+で計算し、N²も同様です。係数を固定した条件付き誤差であり、係数決定の不確かさは
+含みません。十分な混合とblock長を前提とし、誤差が0でも収束を保証しません。
+Nの自己相関時間・有効sample数は出力しません。</p>
+<p>blockはchain順の列 <code class="docutils literal notranslate"><span class="pre">global_sample</span> <span class="pre">=</span> <span class="pre">chain_index*samples_per_chain</span> <span class="pre">+</span> <span class="pre">local_sample</span></code>
+をK等分します。chain境界をまたぐblockもあります。histは時系列情報を持たず、
+独立chainを連結して自己相関を推定してはいけません。<code class="docutils literal notranslate"><span class="pre">Testing=OFF</span></code> buildでも
+出力し、通常の <code class="docutils literal notranslate"><span class="pre">zvo_gc.dat</span></code> の意味は変えません。<code class="docutils literal notranslate"><span class="pre">Trans</span></code> から化学ポテンシャルを
+推測したり、報告するHamiltonianのenergyを変換したりしません。
+runが失敗した場合、そのrunの途中fileを成功した測定結果として使用しないでください。
+粒子数fileのopen・write・closeに失敗すると、対応する <code class="docutils literal notranslate"><span class="pre">xxx_pl_out_yyy.dat</span></code> の
+結果行は出力せず、終了コード1で終了します。</p>
+</section>
+<section id="xxx-ls2-moment-yyy-dat">
+<h2>xxx_ls2_moment_yyy.dat<a class="headerlink" href="#xxx-ls2-moment-yyy-dat" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">xxx_ls2_out_yyy.dat</span></code> と同時に出力する2行の診断用ファイルです。
+version 2のheaderには <code class="docutils literal notranslate"><span class="pre">basis_shift=&lt;sigma&gt;</span></code> を記録します。ここで
+<span class="math notranslate nohighlight">\(\sigma=\langle H\rangle\)</span> はmoment accumulation前に適用するglobalな
+weighted shiftです。data行には16個のcentered moment</p>
+<div class="math notranslate nohighlight">
+\[M'_{ab}=\left\langle
+(\hat H-\sigma)^a\psi\mid(\hat H-\sigma)^b\psi
+\right\rangle\]</div>
+<p>を <span class="math notranslate nohighlight">\(M'_{00}\)</span> から <span class="math notranslate nohighlight">\(M'_{33}\)</span> までrow-major順で出力します。
+各momentは実部・虚部の2項目で表し、数値項目は合計32個です。
+shiftとcentered momentによりsolver入力を再現でき、<span class="math notranslate nohighlight">\(|E|\)</span> が大きい場合の
+raw高次momentの桁落ちを避けられます。HermiticityおよびHankel恒等式の独立検証
+にも使用できます。</p>
+</section>
+<section id="xxx-ls-support-yyy-dat">
+<h2>xxx_ls_support_yyy.dat<a class="headerlink" href="#xxx-ls-support-yyy-dat" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">NLanczosMode&gt;0</span></code> のとき、<code class="docutils literal notranslate"><span class="pre">NLanczosStep=1</span></code> と <code class="docutils literal notranslate"><span class="pre">2</span></code> の両方で出力する
+version付き3行の診断ファイルです。1行目には <code class="docutils literal notranslate"><span class="pre">step</span></code>、<code class="docutils literal notranslate"><span class="pre">mode</span></code>
+（<code class="docutils literal notranslate"><span class="pre">strict</span></code> または <code class="docutils literal notranslate"><span class="pre">experimental</span></code>）、<code class="docutils literal notranslate"><span class="pre">result</span></code> （<code class="docutils literal notranslate"><span class="pre">pass</span></code>、
+<code class="docutils literal notranslate"><span class="pre">mismatch</span></code>、<code class="docutils literal notranslate"><span class="pre">inconclusive</span></code>、<code class="docutils literal notranslate"><span class="pre">invalid</span></code>）、<code class="docutils literal notranslate"><span class="pre">quality</span></code>、および
+<code class="docutils literal notranslate"><span class="pre">scope=necessary-not-sufficient</span></code> を記録します。experimental modeで監査に
+失敗した場合、<code class="docutils literal notranslate"><span class="pre">quality=biased-diagnostic-only</span></code> となります。</p>
+<p>2行目は数値を記録する3行目のfield名です。有効sample数、block数、総weight、
+effective sample数、<code class="docutils literal notranslate"><span class="pre">M02</span></code>・<code class="docutils literal notranslate"><span class="pre">M11</span></code> とその差の実部・虚部、relative
+difference、block standard error、scoreに続き、<code class="docutils literal notranslate"><span class="pre">M03</span></code>・<code class="docutils literal notranslate"><span class="pre">M12</span></code> に対する
+同じfieldを出力します。1st stepの3次anchor fieldはNaNです。
+<code class="docutils literal notranslate"><span class="pre">M02</span></code>/<code class="docutils literal notranslate"><span class="pre">M11</span></code> と <code class="docutils literal notranslate"><span class="pre">M03</span></code>/<code class="docutils literal notranslate"><span class="pre">M12</span></code> はsolverのmoment表とは独立に蓄積します。
+<code class="docutils literal notranslate"><span class="pre">inconclusive</span></code> には、有効sampleが32未満の場合、およびrelative differenceが
+0.5以上でscoreが4.5未満の未解決な大差を含みます。reweighting weightが厳密に
+0のsampleは有効sampleに数えません。
+strict modeで <code class="docutils literal notranslate"><span class="pre">pass</span></code> 以外となった場合、このfileをflushした後、Lanczos結果を
+出力する前に計算を停止します。</p>
 </section>
 <section id="xxx-ls-cisajs-yyy-dat">
-<h2>xxx_ls_cisajs_yyy.dat<a class="headerlink" href="#xxx-ls-cisajs-yyy-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_ls_cisajs_yyy.dat<a class="headerlink" href="#xxx-ls-cisajs-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>Power Lanczos法により求めた,
 OneBodyG指定ファイルで指定された一体グリーン関数 <span class="math notranslate nohighlight">\(\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}\rangle\)</span> の計算結果を出力します。
 ファイル形式はxxx_cisajs_yyy.datファイルと同じです。 <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> 指定ファイルで <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span></code> =1,
 <code class="docutils literal notranslate"><span class="pre">NLanczosmode</span></code> =2に設定することで計算されます。</p>
 </section>
 <section id="xxx-ls-cisajscktalt-yyy-dat">
-<h2>xxx_ls_cisajscktalt_yyy.dat<a class="headerlink" href="#xxx-ls-cisajscktalt-yyy-dat" title="この見出しへのパーマリンク">¶</a></h2>
+<h2>xxx_ls_cisajscktalt_yyy.dat<a class="headerlink" href="#xxx-ls-cisajscktalt-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>Power Lanczos法により求めた,
 TwoBodyG指定ファイルで指定された二体グリーン関数 <span class="math notranslate nohighlight">\(\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}c_{k\sigma_3}^{\dagger}c_{l\sigma_4}\rangle\)</span> の計算結果を出力します。ファイル形式はxxx_cisajscktalt_yyy.datファイルと同じです。 <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> 指定ファイルで <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span></code>
 = 1, <code class="docutils literal notranslate"><span class="pre">NLanczosmode</span></code> = 2 に設定することで計算されます。</p>
@@ -445,17 +715,19 @@ TwoBodyG指定ファイルで指定された二体グリーン関数 <span class
           </div>
         </div>
       </div>
-      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
         <div class="sphinxsidebarwrapper">
             <p class="logo"><a href="index.html">
-              <img class="logo" src="_static/mVMC.png" alt="Logo"/>
+              <img class="logo" src="_static/mVMC.png" alt="Logo of mVMC"/>
             </a></p>
   <div>
     <h3><a href="index.html">目次</a></h3>
     <ul>
 <li><a class="reference internal" href="#">出力ファイル</a><ul>
+<li><a class="reference internal" href="#grand-canonical-zvo-gc-dat">Grand-canonical粒子数出力 (zvo_gc.dat)</a></li>
 <li><a class="reference internal" href="#opt-dat">変分パラメータ出力ファイル(***_opt.dat)</a></li>
 <li><a class="reference internal" href="#xxx-var-yyy-dat">ステップ別変分パラメータ出力ファイル(xxx_var_yyy.dat)</a></li>
+<li><a class="reference internal" href="#xxx-varbin-yyy-dat">バイナリ変分パラメータ出力ファイル(xxx_varbin_yyy.dat)</a></li>
 <li><a class="reference internal" href="#gutzwiller-gutzwiller-opt-dat">Gutzwiller因子出力ファイル(***_gutzwiller_opt.dat)</a></li>
 <li><a class="reference internal" href="#jastrow-jastrow-opt-dat">Jastrow因子出力ファイル(***_jastrow_opt.dat)</a></li>
 <li><a class="reference internal" href="#spin-jastrow-spinjastrow-opt-dat">Spin Jastrow因子出力ファイル(***_spinjastrow_opt.dat)</a></li>
@@ -477,12 +749,24 @@ TwoBodyG指定ファイルで指定された二体グリーン関数 <span class
 <li><a class="reference internal" href="#id5">パラメータ</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#xxx-twist-yyy-dat">xxx_twist_yyy.dat</a><ul>
+<li><a class="reference internal" href="#xxx-nbodyg-yyy-dat">xxx_NBodyG_yyy.dat</a><ul>
 <li><a class="reference internal" href="#id6">ファイル形式</a></li>
 <li><a class="reference internal" href="#id7">パラメータ</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#xxx-anomalousg-yyy-dat">xxx_anomalousg_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-twist-yyy-dat">xxx_twist_yyy.dat</a><ul>
+<li><a class="reference internal" href="#id8">ファイル形式</a></li>
+<li><a class="reference internal" href="#id9">パラメータ</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#xxx-ls-out-yyy-dat">xxx_ls_out_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-nzguide-yyy-dat">xxx_nzguide_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-ls2-out-yyy-dat">xxx_ls2_out_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-pl-out-yyy-dat">xxx_pl_out_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-gc-pl-number-yyy-dat">xxx_gc_pl_number_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-ls2-moment-yyy-dat">xxx_ls2_moment_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-ls-support-yyy-dat">xxx_ls_support_yyy.dat</a></li>
 <li><a class="reference internal" href="#xxx-ls-cisajs-yyy-dat">xxx_ls_cisajs_yyy.dat</a></li>
 <li><a class="reference internal" href="#xxx-ls-cisajscktalt-yyy-dat">xxx_ls_cisajscktalt_yyy.dat</a></li>
 </ul>
@@ -507,7 +791,7 @@ TwoBodyG指定ファイルで指定された二体グリーン関数 <span class
             rel="nofollow">ソースコードを表示</a></li>
     </ul>
    </div>
-<div id="searchbox" style="display: none" role="search">
+<search id="searchbox" style="display: none" role="search">
   <h3 id="searchlabel">クイック検索</h3>
     <div class="searchformwrapper">
     <form class="search" action="search.html" method="get">
@@ -515,13 +799,13 @@ TwoBodyG指定ファイルで指定された二体グリーン関数 <span class
       <input type="submit" value="検索" />
     </form>
     </div>
-</div>
+</search>
 <script>document.getElementById('searchbox').style.display = "block"</script>
         </div>
       </div>
       <div class="clearer"></div>
     </div>
-    <div class="related" role="navigation" aria-label="related navigation">
+    <div class="related" role="navigation" aria-label="Related">
       <h3>ナビゲーション</h3>
       <ul>
         <li class="right" style="margin-right: 10px">
@@ -533,13 +817,13 @@ TwoBodyG指定ファイルで指定された二体グリーン関数 <span class
         <li class="right" >
           <a href="expert.html" title="エキスパートモード入力ファイル書式"
              >前へ</a> |</li>
-        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.4.0 ドキュメント</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 ドキュメント</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">出力ファイル</a></li> 
       </ul>
     </div>
     <div class="footer" role="contentinfo">
     &#169; 著作権 2017, mVMC team.
-      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 7.1.2.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
     </div>
   </body>
 </html>

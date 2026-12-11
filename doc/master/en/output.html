@@ -1,25 +1,25 @@
 <!DOCTYPE html>
 
-<html lang="en">
+<html lang="en" data-content_root="./">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Output files &#8212; mVMC 1.4.0 documentation</title>
+    <title>Output files &#8212; mVMC 1.5.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
-    <link rel="stylesheet" type="text/css" href="_static/classic.css?v=89b800e6" />
+    <link rel="stylesheet" type="text/css" href="_static/classic.css?v=2bf1fcf8" />
     
-    <script data-url_root="./" id="documentation_options" src="_static/documentation_options.js?v=b308ce55"></script>
-    <script src="_static/doctools.js?v=888ff710"></script>
-    <script src="_static/sphinx_highlight.js?v=4825356b"></script>
-    <script async="async" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="_static/documentation_options.js?v=e0a75244"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="Algorithm" href="algorithm.html" />
     <link rel="prev" title="Input files for Expert mode" href="expert.html" /> 
   </head><body>
-    <div class="related" role="navigation" aria-label="related navigation">
+    <div class="related" role="navigation" aria-label="Related">
       <h3>Navigation</h3>
       <ul>
         <li class="right" style="margin-right: 10px">
@@ -31,7 +31,7 @@
         <li class="right" >
           <a href="expert.html" title="Input files for Expert mode"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.4.0 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 documentation</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Output files</a></li> 
       </ul>
     </div>  
@@ -42,10 +42,10 @@
           <div class="body" role="main">
             
   <section id="output-files">
-<span id="outputfile"></span><h1>Output files<a class="headerlink" href="#output-files" title="Permalink to this heading">¶</a></h1>
+<span id="outputfile"></span><h1>Output files<a class="headerlink" href="#output-files" title="Link to this heading">¶</a></h1>
 <p>The list of output files are shown in Table [Table:Output], where ***
 and xxx are the header indicated by
-<code class="docutils literal notranslate"><span class="pre">CParaFileHead</span></code>,``CDataFileHead`` in <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file, respectively.
+<code class="docutils literal notranslate"><span class="pre">CParaFileHead</span></code>, <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> in <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file, respectively.
 yyy is a number given by
 <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code>,
 where both <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> and <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> are defined in
@@ -91,31 +91,51 @@ where both <code class="docutils literal notranslate"><span class="pre">NDataIdx
 <tr class="row-even"><td><p>xxx_out_yyy.dat</p></td>
 <td><p>Energy and deviation.</p></td>
 </tr>
-<tr class="row-odd"><td><p>xxx_SRinfo.dat</p></td>
+<tr class="row-odd"><td><p>zvo_gc.dat</p></td>
+<td><p>Particle-number moments in grand-canonical mode.</p></td>
+</tr>
+<tr class="row-even"><td><p>xxx_SRinfo.dat</p></td>
 <td><p>Information related to SR optimization method.</p></td>
 </tr>
-<tr class="row-even"><td><p>xxx_var_yyy.dat</p></td>
+<tr class="row-odd"><td><p>xxx_var_yyy.dat</p></td>
 <td><p>Progress information for optimizing variational parameters.</p></td>
 </tr>
-<tr class="row-odd"><td><p>xxx_CalcTimer.dat</p></td>
+<tr class="row-even"><td><p>xxx_CalcTimer.dat</p></td>
 <td><p>Computation time for each processes.</p></td>
 </tr>
-<tr class="row-even"><td><p>xxx_time_zzz.dat</p></td>
+<tr class="row-odd"><td><p>xxx_time_zzz.dat</p></td>
 <td><p>Progress information for Monte Carlo samplings.</p></td>
 </tr>
-<tr class="row-odd"><td><p>xxx_cisajs_yyy.dat</p></td>
+<tr class="row-even"><td><p>xxx_cisajs_yyy.dat</p></td>
 <td><p>One body Green’s functions.</p></td>
 </tr>
-<tr class="row-even"><td><p>xxx_cisajscktalt_yyy.dat</p></td>
+<tr class="row-odd"><td><p>xxx_cisajscktalt_yyy.dat</p></td>
 <td><p>Correlation functions.</p></td>
 </tr>
-<tr class="row-odd"><td><p>xxx_twist_yyy.dat</p></td>
+<tr class="row-even"><td><p>xxx_NBodyG_yyy.dat</p></td>
+<td><p><span class="math notranslate nohighlight">\(N\)</span>-body correlation functions.</p></td>
+</tr>
+<tr class="row-odd"><td><p>xxx_anomalousg_yyy.dat</p></td>
+<td><p>Grand-canonical pair-creation and pair-annihilation expectation values.</p></td>
+</tr>
+<tr class="row-even"><td><p>xxx_twist_yyy.dat</p></td>
 <td><p>Twist operators.</p></td>
 </tr>
 </tbody>
 </table>
+<section id="grand-canonical-particle-number-output-zvo-gc-dat">
+<h2>Grand-canonical particle-number output (zvo_gc.dat)<a class="headerlink" href="#grand-canonical-particle-number-output-zvo-gc-dat" title="Link to this heading">¶</a></h2>
+<p>When <code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code>, this fixed-name file contains three columns:
+<span class="math notranslate nohighlight">\(\langle N\rangle\)</span>, <span class="math notranslate nohighlight">\(\langle N^2\rangle\)</span>, and
+<span class="math notranslate nohighlight">\(\langle N^2\rangle-\langle N\rangle^2\)</span>. Parameter optimization writes
+one line per SR step; physical calculation writes one line per bin. The name
+does not use <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> or <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>. Starting another run in
+the same directory replaces the previous <code class="docutils literal notranslate"><span class="pre">zvo_gc.dat</span></code>. The file is not
+written when <code class="docutils literal notranslate"><span class="pre">NLanczosMode=1</span></code> (first-step Lanczos with grand-canonical
+sampling).</p>
+</section>
 <section id="output-file-for-variational-parameters-opt-dat">
-<h2>Output file for variational parameters (***_opt.dat)<a class="headerlink" href="#output-file-for-variational-parameters-opt-dat" title="Permalink to this heading">¶</a></h2>
+<h2>Output file for variational parameters (***_opt.dat)<a class="headerlink" href="#output-file-for-variational-parameters-opt-dat" title="Link to this heading">¶</a></h2>
 <p>The average and deviation values of variational parameters and the
 energy optimized by the SR method are outputted in the following order:</p>
 <div class="math notranslate nohighlight">
@@ -130,7 +150,7 @@ Here, *** is the header indicated by <code class="docutils literal notranslate">
 file.</p>
 </section>
 <section id="output-files-for-variational-parameters-at-each-steps-xxx-var-yyy-dat">
-<h2>Output files for variational parameters at each steps (xxx_var_yyy.dat)<a class="headerlink" href="#output-files-for-variational-parameters-at-each-steps-xxx-var-yyy-dat" title="Permalink to this heading">¶</a></h2>
+<h2>Output files for variational parameters at each steps (xxx_var_yyy.dat)<a class="headerlink" href="#output-files-for-variational-parameters-at-each-steps-xxx-var-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>The average and deviation values of variational parameters and the
 energy optimized by the SR method are postscripted by the order same as
 $$$_opt.dat file (the deviation is always outputted as 0). Here, xxx is
@@ -140,49 +160,75 @@ a number given by
 where both <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> and <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> are defined in
 <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file.</p>
 </section>
+<section id="binary-parameter-output-xxx-varbin-yyy-dat">
+<h2>Binary parameter output (xxx_varbin_yyy.dat)<a class="headerlink" href="#binary-parameter-output-xxx-varbin-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">-b</span></code> option (for example, <code class="docutils literal notranslate"><span class="pre">vmc.out</span> <span class="pre">-b</span> <span class="pre">-e</span> <span class="pre">namelist.def</span> <span class="pre">initial.def</span></code>)
+replaces <code class="docutils literal notranslate"><span class="pre">xxx_var_yyy.dat</span></code> with binary parameter output. The file contains:</p>
+<ul class="simple">
+<li><p>Two native C <code class="docutils literal notranslate"><span class="pre">int</span></code> values: <code class="docutils literal notranslate"><span class="pre">NPara</span></code> and the planned number of records.
+Optimization writes <code class="docutils literal notranslate"><span class="pre">NSROptItrStep</span></code> records to the file indexed by
+<code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>; ordinary physical measurement writes one record per bin.</p></li>
+<li><p>For each record, <code class="docutils literal notranslate"><span class="pre">NPara</span></code> native C <code class="docutils literal notranslate"><span class="pre">double</span> <span class="pre">complex</span></code> values in the same
+parameter order as the text output: real and imaginary <code class="docutils literal notranslate"><span class="pre">double</span></code> components
+for each parameter, including parameters treated as real variables.
+Energy and deviation columns are not included.</p></li>
+</ul>
+<p>A complete file occupies <code class="docutils literal notranslate"><span class="pre">2*sizeof(int)</span> <span class="pre">+</span> <span class="pre">records*NPara*sizeof(double</span> <span class="pre">complex)</span></code>
+bytes. This is a native binary format: byte order and type sizes depend on the
+producer, and the header has no format-version field. Interrupted calculations
+can leave fewer records than the header declares.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Older executables with the parameter-size bug wrote only <code class="docutils literal notranslate"><span class="pre">NPara</span></code> doubles
+per record, truncating half of each complex parameter array. Readers of
+those files must be updated for the complete complex records described
+here. Check the producer version and file size; missing values cannot be
+recovered from the truncated file alone.</p>
+</div>
+</section>
 <section id="output-file-for-gutzwiller-factors-gutzwiller-opt-dat">
-<h2>Output file for gutzwiller factors (***_gutzwiller_opt.dat)<a class="headerlink" href="#output-file-for-gutzwiller-factors-gutzwiller-opt-dat" title="Permalink to this heading">¶</a></h2>
+<h2>Output file for gutzwiller factors (***_gutzwiller_opt.dat)<a class="headerlink" href="#output-file-for-gutzwiller-factors-gutzwiller-opt-dat" title="Link to this heading">¶</a></h2>
 <p>The optimized Gutzwiller factors by SR method are outputted. The file
 format is same as the <code class="docutils literal notranslate"><span class="pre">InGutzwiller</span></code> file defined in Sec.
 <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">Files to set initial values of variational parameters</span></a>.</p>
 </section>
 <section id="output-file-for-jastrow-factors-jastrow-opt-dat">
-<h2>Output file for jastrow factors (***_jastrow_opt.dat)<a class="headerlink" href="#output-file-for-jastrow-factors-jastrow-opt-dat" title="Permalink to this heading">¶</a></h2>
+<h2>Output file for jastrow factors (***_jastrow_opt.dat)<a class="headerlink" href="#output-file-for-jastrow-factors-jastrow-opt-dat" title="Link to this heading">¶</a></h2>
 <p>The optimized Jastrow factors by SR method are outputted. The file
 format is same as the <code class="docutils literal notranslate"><span class="pre">InJastrow</span></code> file defined in Sec.
 <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">Files to set initial values of variational parameters</span></a>.</p>
 </section>
 <section id="output-file-for-spin-jastrow-factors-spinjastrow-opt-dat">
-<h2>Output file for spin Jastrow factors (***_spinjastrow_opt.dat)<a class="headerlink" href="#output-file-for-spin-jastrow-factors-spinjastrow-opt-dat" title="Permalink to this heading">¶</a></h2>
+<h2>Output file for spin Jastrow factors (***_spinjastrow_opt.dat)<a class="headerlink" href="#output-file-for-spin-jastrow-factors-spinjastrow-opt-dat" title="Link to this heading">¶</a></h2>
 <p>The optimized spin Jastrow factors by SR method are outputted. The file
 format is same as the <code class="docutils literal notranslate"><span class="pre">InSpinJastrow</span></code> file defined in Sec.
 <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">Files to set initial values of variational parameters</span></a>.</p>
 </section>
 <section id="output-file-for-doublonholon-2-site-factors-doublonholon2site-opt-dat">
-<h2>Output file for doublonHolon 2-site factors (***_doublonHolon2site_opt.dat)<a class="headerlink" href="#output-file-for-doublonholon-2-site-factors-doublonholon2site-opt-dat" title="Permalink to this heading">¶</a></h2>
+<h2>Output file for doublonHolon 2-site factors (***_doublonHolon2site_opt.dat)<a class="headerlink" href="#output-file-for-doublonholon-2-site-factors-doublonholon2site-opt-dat" title="Link to this heading">¶</a></h2>
 <p>The optimized 2-site doublon-holon correlation factors by SR method are
 outputted. The file format is same as the <code class="docutils literal notranslate"><span class="pre">InDH2</span></code> file defined in Sec.
 <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">Files to set initial values of variational parameters</span></a>.</p>
 </section>
 <section id="output-file-for-doublonholon-4-site-factors-doublonholon4site-opt-dat">
-<h2>Output file for doublonHolon 4-site factors (***_doublonHolon4site_opt.dat)<a class="headerlink" href="#output-file-for-doublonholon-4-site-factors-doublonholon4site-opt-dat" title="Permalink to this heading">¶</a></h2>
+<h2>Output file for doublonHolon 4-site factors (***_doublonHolon4site_opt.dat)<a class="headerlink" href="#output-file-for-doublonholon-4-site-factors-doublonholon4site-opt-dat" title="Link to this heading">¶</a></h2>
 <p>The optimized 4-site doublon-holon correlation factors by SR method are
 outputted. The file format is same as the <code class="docutils literal notranslate"><span class="pre">InDH4</span></code> file defined in Sec.
 <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">Files to set initial values of variational parameters</span></a>.</p>
 </section>
 <section id="output-files-for-general-rbm-factors-generalrbm-physlayer-opt-dat-generalrbm-hiddenlayer-opt-dat-generalrbm-physhidden-opt-dat">
-<h2>Output files for general RBM factors(***_generalRBM_physlayer_opt.dat, ***_generalRBM_hiddenlayer_opt.dat, ***_generalRBM_physhidden_opt.dat)<a class="headerlink" href="#output-files-for-general-rbm-factors-generalrbm-physlayer-opt-dat-generalrbm-hiddenlayer-opt-dat-generalrbm-physhidden-opt-dat" title="Permalink to this heading">¶</a></h2>
+<h2>Output files for general RBM factors(***_generalRBM_physlayer_opt.dat, ***_generalRBM_hiddenlayer_opt.dat, ***_generalRBM_physhidden_opt.dat)<a class="headerlink" href="#output-files-for-general-rbm-factors-generalrbm-physlayer-opt-dat-generalrbm-hiddenlayer-opt-dat-generalrbm-physhidden-opt-dat" title="Link to this heading">¶</a></h2>
 <p>The optimized general RBM correlation factors by SR method are outputted.
 The file format is same as the <code class="docutils literal notranslate"><span class="pre">InGeneralRBM_PhysLayer</span></code>, <code class="docutils literal notranslate"><span class="pre">InGeneralRBM_HiddenLayer</span></code> and <code class="docutils literal notranslate"><span class="pre">InGeneralRBM_PhysHidden</span></code> files defined in Sec.
 <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">Files to set initial values of variational parameters</span></a>.</p>
 </section>
 <section id="output-file-for-pair-orbitals-orbital-opt-dat">
-<h2>Output file for pair orbitals (***_orbital_opt.dat)<a class="headerlink" href="#output-file-for-pair-orbitals-orbital-opt-dat" title="Permalink to this heading">¶</a></h2>
+<h2>Output file for pair orbitals (***_orbital_opt.dat)<a class="headerlink" href="#output-file-for-pair-orbitals-orbital-opt-dat" title="Link to this heading">¶</a></h2>
 <p>The optimized pair orbitals by SR method are outputted. The file format
 is same as the <code class="docutils literal notranslate"><span class="pre">InOrbital</span></code> file defined in Sec. <a class="reference internal" href="expert.html#inputparam"><span class="std std-ref">Files to set initial values of variational parameters</span></a>.</p>
 </section>
 <section id="xxx-out-yyy-dat">
-<h2>xxx_out_yyy.dat<a class="headerlink" href="#xxx-out-yyy-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_out_yyy.dat<a class="headerlink" href="#xxx-out-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>The calculation information at each bins are outputted in the order:</p>
 <div class="math notranslate nohighlight">
 \[\langle H \rangle, \langle H^2 \rangle,
@@ -194,7 +240,12 @@ the others is a real number. Here, xxx is the header indicated by
 <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> in <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file and yyy is a number given by
 <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code>,
 where both <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> and <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> are defined in
-<code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file. An example of outputted file is shown as follows.</p>
+<code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file. In the anti-parallel grand-canonical mode
+(<code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code> with <code class="docutils literal notranslate"><span class="pre">OrbitalAntiParallel</span></code> or <code class="docutils literal notranslate"><span class="pre">Orbital</span></code> alone,
+<code class="docutils literal notranslate"><span class="pre">2Sz=0</span></code>), every sample has <span class="math notranslate nohighlight">\(S^z=0\)</span>, so the last two columns are
+zero, and <span class="math notranslate nohighlight">\(\langle H^2\rangle\)</span> has the limitation described for
+<code class="docutils literal notranslate"><span class="pre">NGrandCanonical</span></code> in the expert-mode input. An example of outputted file is
+shown as follows.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="mf">1.151983765704212992e+01</span>  <span class="mf">8.124622418360909482e-01</span>  \
 <span class="mf">1.619082955438887268e+02</span>  <span class="mf">2.019905203939084959e-01</span>
 <span class="mf">1.288482613817423150e+01</span>  <span class="mf">5.006903733262847433e-01</span>
@@ -206,7 +257,7 @@ where both <code class="docutils literal notranslate"><span class="pre">NDataIdx
 </div>
 </section>
 <section id="xxx-srinfo-dat">
-<h2>xxx_SRinfo.dat<a class="headerlink" href="#xxx-srinfo-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_SRinfo.dat<a class="headerlink" href="#xxx-srinfo-dat" title="Link to this heading">¶</a></h2>
 <p>This file provides the optimization information by the SR method at each step.
 From the left column, the number of variational parameters as complex numbers
 <code class="docutils literal notranslate"><span class="pre">Npara</span></code>, the dimension of the S metric matrix <code class="docutils literal notranslate"><span class="pre">Msize</span></code>, the number of
@@ -248,7 +299,7 @@ when fallback or warn-and-continue is enabled.</p>
 </div>
 </section>
 <section id="xxx-calctimer-dat">
-<h2>xxx_CalcTimer.dat<a class="headerlink" href="#xxx-calctimer-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_CalcTimer.dat<a class="headerlink" href="#xxx-calctimer-dat" title="Link to this heading">¶</a></h2>
 <p>After finishing calculation, the processing time is outputted in the
 order of the name, the number assigned by the process and the seconds at
 each processes. An example of outputted file is shown as follows.</p>
@@ -265,7 +316,7 @@ each processes. An example of outputted file is shown as follows.</p>
 </div>
 </section>
 <section id="xxx-time-zzz-dat">
-<h2>xxx_time_zzz.dat<a class="headerlink" href="#xxx-time-zzz-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_time_zzz.dat<a class="headerlink" href="#xxx-time-zzz-dat" title="Link to this heading">¶</a></h2>
 <p>The calculation information at each bins are outputted in the order of
 the sampling number, the acceptance ratio for hopping and exchange term
 (acc_hopp, acc_ex), trial numbers to update for hopping and exchange
@@ -285,7 +336,7 @@ is shown as follows.</p>
 </div>
 </section>
 <section id="xxx-cisajs-yyy-dat">
-<h2>xxx_cisajs_yyy.dat<a class="headerlink" href="#xxx-cisajs-yyy-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_cisajs_yyy.dat<a class="headerlink" href="#xxx-cisajs-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>This file is the outputted files for one-body Green’s function
 <span class="math notranslate nohighlight">\(\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}\rangle\)</span>. The target
 components are set in the input file with the keyword “OneBodyG”. Here,
@@ -307,13 +358,13 @@ where both <code class="docutils literal notranslate"><span class="pre">NDataIdx
 </pre></div>
 </div>
 <section id="file-format">
-<h3>File format<a class="headerlink" href="#file-format" title="Permalink to this heading">¶</a></h3>
+<h3>File format<a class="headerlink" href="#file-format" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>[int01]  [int02]  [int03]  [int04]  [double01]  [double02]</p></li>
 </ul>
 </section>
 <section id="parameters">
-<h3>Parameters<a class="headerlink" href="#parameters" title="Permalink to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>[int01], [int03]</p>
 <p><strong>Type :</strong> Int</p>
@@ -346,7 +397,7 @@ respectively.</div>
 </section>
 </section>
 <section id="xxx-cisajscktalt-yyy-dat">
-<h2>xxx_cisajscktalt_yyy.dat<a class="headerlink" href="#xxx-cisajscktalt-yyy-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_cisajscktalt_yyy.dat<a class="headerlink" href="#xxx-cisajscktalt-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>This file is the outputted files for the two-body Green’s function
 <span class="math notranslate nohighlight">\(\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}c_{k\sigma_3}^{\dagger}c_{l\sigma_4}\rangle\)</span>.
 The target components are set in the input file with the keyword
@@ -367,13 +418,13 @@ where both <code class="docutils literal notranslate"><span class="pre">NDataIdx
 </pre></div>
 </div>
 <section id="id1">
-<h3>File format<a class="headerlink" href="#id1" title="Permalink to this heading">¶</a></h3>
+<h3>File format<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>[int01]  [int02]  [int03]  [int04]  [int05]  [int06]  [int07]  [int08]  [double01]  [double02].</p></li>
 </ul>
 </section>
 <section id="id2">
-<h3>Parameters<a class="headerlink" href="#id2" title="Permalink to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>[int01],
 [int03],[int05],
@@ -409,22 +460,96 @@ respectively.</p>
 </ul>
 </section>
 </section>
+<section id="xxx-nbodyg-yyy-dat">
+<h2>xxx_NBodyG_yyy.dat<a class="headerlink" href="#xxx-nbodyg-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>This file is the outputted files for the <span class="math notranslate nohighlight">\(N\)</span>-body correlation
+function
+<span class="math notranslate nohighlight">\(\langle \prod_{a=1}^{N} c_{i_a\sigma_a}^{\dagger} c_{j_a\tau_a} \rangle\)</span>.
+The target components are set in the input file with the keyword
+“NBodyG”. Here, xxx is the header indicated by <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> in
+<code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file and yyy is a number given by
+<code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code>,
+where both <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> and <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> are defined in
+<code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file. An example of the file format is as follows.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="mi">1</span>    <span class="mi">0</span>    <span class="mi">0</span>    <span class="mi">0</span>    <span class="mi">0</span> <span class="mf">0.4452776740</span> <span class="mf">0.0000000000</span>
+<span class="mi">2</span>    <span class="mi">0</span>    <span class="mi">0</span>    <span class="mi">0</span>    <span class="mi">0</span>    <span class="mi">1</span>    <span class="mi">1</span>    <span class="mi">1</span>    <span class="mi">1</span> <span class="mf">0.1175764436</span> <span class="mf">0.0000000000</span>
+<span class="mi">3</span>    <span class="mi">0</span>    <span class="mi">0</span>    <span class="mi">0</span>    <span class="mi">0</span>    <span class="mi">1</span>    <span class="mi">0</span>    <span class="mi">1</span>    <span class="mi">0</span>    <span class="mi">2</span>    <span class="mi">1</span>    <span class="mi">2</span>    <span class="mi">1</span> <span class="mf">0.0523019284</span> <span class="mf">0.0000000000</span>
+<span class="o">...</span>
+</pre></div>
+</div>
+<section id="id3">
+<h3>File format<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>[N] [i_1] [sigma_1] [j_1] [tau_1] … [i_N] [sigma_N] [j_N] [tau_N] [double01] [double02].</p></li>
+</ul>
+</section>
+<section id="id4">
+<h3>Parameters<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
+<ul>
+<li><p>[N]</p>
+<p><strong>Type :</strong> Int</p>
+<p><strong>Description :</strong> The order of the correlation function.</p>
+</li>
+<li><p>[i_a], [j_a]</p>
+<p><strong>Type :</strong> Int</p>
+<p><strong>Description :</strong> The integer of the site number.</p>
+</li>
+<li><p>[sigma_a], [tau_a]</p>
+<p><strong>Type :</strong> Int</p>
+<p><strong>Description :</strong> The integer of the spin index:</p>
+<p>0: Up-spin</p>
+<p>1: Down-spin.</p>
+</li>
+<li><p>[double01], [double02]</p>
+<p><strong>Type :</strong> Double</p>
+<p><strong>Description :</strong> The value of
+<span class="math notranslate nohighlight">\(\langle \prod_{a=1}^{N} c_{i_a\sigma_a}^{\dagger} c_{j_a\tau_a} \rangle\)</span>.
+[double01] and [double02] show the real and imaginary part,
+respectively.</p>
+</li>
+</ul>
+</section>
+</section>
+<section id="xxx-anomalousg-yyy-dat">
+<h2>xxx_anomalousg_yyy.dat<a class="headerlink" href="#xxx-anomalousg-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>When <code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code> and <code class="docutils literal notranslate"><span class="pre">NVMCCalMode=1</span></code>, this file contains the
+pair expectation values selected by <code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code>. The exact filename is
+<code class="docutils literal notranslate"><span class="pre">&lt;CDataFileHead&gt;_anomalousg_&lt;index:03d&gt;.dat</span></code>. <code class="docutils literal notranslate"><span class="pre">index</span></code> starts at
+<code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> and one independent file is created for every physical
+calculation bin. For example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="mi">1</span> <span class="mi">0</span> <span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span>  <span class="mf">5.299557869812032000e-02</span> <span class="o">-</span><span class="mf">6.578111353403385000e-02</span>
+<span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span> <span class="mi">0</span> <span class="mi">0</span>  <span class="mf">5.299557869812032000e-02</span>  <span class="mf">6.578111353403385000e-02</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="mi">1</span> <span class="mi">0</span> <span class="mi">0</span> <span class="o">-</span><span class="mf">5.299557869812032000e-02</span>  <span class="mf">6.578111353403385000e-02</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span> <span class="o">-</span><span class="mf">5.299557869812032000e-02</span> <span class="o">-</span><span class="mf">6.578111353403385000e-02</span>
+</pre></div>
+</div>
+<p>Each row is <code class="docutils literal notranslate"><span class="pre">type</span> <span class="pre">s1</span> <span class="pre">spin1</span> <span class="pre">s2</span> <span class="pre">spin2</span> <span class="pre">Re</span> <span class="pre">Im</span></code>. The first five columns retain
+the input order and operator convention from <code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code>; the last two
+columns are the real and imaginary parts after sample-weight averaging and
+MPI reduction. <code class="docutils literal notranslate"><span class="pre">type=1</span></code> denotes pair creation and <code class="docutils literal notranslate"><span class="pre">type=0</span></code> pair
+annihilation, with the second operator acting first.</p>
+<p>No file is created when <code class="docutils literal notranslate"><span class="pre">NAnomalousG=0</span></code> or in optimization mode. Supplying
+the <code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code> keyword in <code class="docutils literal notranslate"><span class="pre">NVMCCalMode=0</span></code> is rejected before execution,
+even when its count is zero. The mVMC filename differs from HPhi’s filename,
+but the input operator convention and the seven output columns can be
+cross-checked directly.</p>
+</section>
 <section id="xxx-twist-yyy-dat">
-<h2>xxx_twist_yyy.dat<a class="headerlink" href="#xxx-twist-yyy-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_twist_yyy.dat<a class="headerlink" href="#xxx-twist-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>This file is the outputted files for the Twist operator  <span class="math notranslate nohighlight">\(P^{(\alpha)} = \langle \exp ( i 2\pi \sum_{i\sigma} \sum_{\mu=x,y,z} c^{(\alpha)\mu }_{i\sigma } \mu_{i} n_{i\sigma} ) \rangle\)</span>. The target components are set in the input file with the keyword “Twist”. Here, xxx is the header indicated by <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> in <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file and yyy is a number given by <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code>, where both <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> and <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> are defined in <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file. An example of the file format is as follows.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>-8.450000000179783144e-02  -5.022947287359245602e-03  8.464915829324838603e-02  -3.082219356298420809e+00
 9.193000000026863017e-01  2.424870552459427574e-03  9.193031980810983939e-01  2.637729716822964383e-03
 …
 </pre></div>
 </div>
-<section id="id3">
-<h3>File format<a class="headerlink" href="#id3" title="Permalink to this heading">¶</a></h3>
+<section id="id5">
+<h3>File format<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><span class="math notranslate nohighlight">\([\)</span> double01 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double02 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double03 <span class="math notranslate nohighlight">\(]\)</span>  <span class="math notranslate nohighlight">\([\)</span> double04 <span class="math notranslate nohighlight">\(]\)</span></p></li>
 </ul>
 </section>
-<section id="id4">
-<h3>Parameters<a class="headerlink" href="#id4" title="Permalink to this heading">¶</a></h3>
+<section id="id6">
+<h3>Parameters<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p><span class="math notranslate nohighlight">\([\)</span> double01 <span class="math notranslate nohighlight">\(]\)</span>, <span class="math notranslate nohighlight">\([\)</span> double02 <span class="math notranslate nohighlight">\(]\)</span>, <span class="math notranslate nohighlight">\([\)</span> double03 <span class="math notranslate nohighlight">\(]\)</span>, <span class="math notranslate nohighlight">\([\)</span> double04 <span class="math notranslate nohighlight">\(]\)</span></p>
 <p><strong>Type :</strong> double</p>
@@ -439,19 +564,198 @@ respectively.</p>
 </section>
 </section>
 <section id="xxx-ls-out-yyy-dat">
-<h2>xxx_ls_out_yyy.dat<a class="headerlink" href="#xxx-ls-out-yyy-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_ls_out_yyy.dat<a class="headerlink" href="#xxx-ls-out-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>This file is the outputted files for <span class="math notranslate nohighlight">\(\langle H \rangle\)</span>,
 <span class="math notranslate nohighlight">\((\langle H^2\rangle - \langle H \rangle^2)/\langle H \rangle^2\)</span>, and the optimized parameter <span class="math notranslate nohighlight">\(\alpha\)</span>
 obtained by Power Lanczos method. This file is outputted when
 <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span></code> = 1, <code class="docutils literal notranslate"><span class="pre">NLanczosmode</span></code> = 1 or 2 are set in <code class="docutils literal notranslate"><span class="pre">ModPara</span></code>
-file. Here, xxx is the header indicated by <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> in
+file and <code class="docutils literal notranslate"><span class="pre">NLanczosStep</span></code> = 1. Here, xxx is the header indicated by <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> in
 <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file and yyy is a number given by
 <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> <span class="math notranslate nohighlight">\(\cdots\)</span> <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> + <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code>,
 where both <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> and <code class="docutils literal notranslate"><span class="pre">NDataQtySmp</span></code> are defined in
 <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file.</p>
+<p>For the classic first-step estimator, mVMC checks whether the sampled
+basis is numerically singular, as can occur on an eigenstate. The relative
+tolerance for the overlap determinant is <span class="math notranslate nohighlight">\(\max(64,4N)\epsilon\)</span>,
+where <span class="math notranslate nohighlight">\(N\)</span> is the bin’s valid sample count across all chains and
+<span class="math notranslate nohighlight">\(\epsilon\)</span> is double-precision machine epsilon. If the check fails,
+mVMC exits with an error. Ordinary measurements and the support diagnostic
+are saved for that bin. Its Lanczos energy, moments, and corrected Green
+functions are omitted, and later bins are not computed.</p>
+</section>
+<section id="xxx-nzguide-yyy-dat">
+<h2>xxx_nzguide_yyy.dat<a class="headerlink" href="#xxx-nzguide-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>Written only when <code class="docutils literal notranslate"><span class="pre">DLanczosGuideEps</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>. One line has nine columns:
+<span class="math notranslate nohighlight">\(\varepsilon\)</span>, the total number of saved samples drawn from the guide
+distribution, the number of samples with
+<span class="math notranslate nohighlight">\(|P| &lt; \sqrt{\varepsilon} A\)</span>, the number of samples whose local
+quantities were not evaluated because <span class="math notranslate nohighlight">\(P=0\)</span>, the number stopped by a
+numerical guard, the sum of the weights
+<span class="math notranslate nohighlight">\(|\psi|^2/q_\varepsilon\)</span>, the sum of their squares, the minimum
+weight, and the maximum of <span class="math notranslate nohighlight">\(A/|P|\)</span> over finite nonzero <span class="math notranslate nohighlight">\(P\)</span>.
+Samples with <span class="math notranslate nohighlight">\(P=0, A&gt;0\)</span> are included in the first two counts and
+contribute zero to the weight sum. If the numerical-skip count is zero, the
+total saved-sample count divided by the weight sum estimates
+<span class="math notranslate nohighlight">\(Z_q/Z_\psi\)</span>. Do not use Lanczos moments from a bin with a nonzero
+exact-zero or numerical-skip count. Zero counts do not prove full support
+for states where <span class="math notranslate nohighlight">\(A=0\)</span> or <span class="math notranslate nohighlight">\(J=0\)</span> makes the guide weight itself
+zero.</p>
+</section>
+<section id="xxx-ls2-out-yyy-dat">
+<h2>xxx_ls2_out_yyy.dat<a class="headerlink" href="#xxx-ls2-out-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>This two-line file is written for <code class="docutils literal notranslate"><span class="pre">NVMCCalMode=1</span></code>,
+<code class="docutils literal notranslate"><span class="pre">NLanczosMode=1</span></code>, and <code class="docutils literal notranslate"><span class="pre">NLanczosStep=2</span></code>. The first line is a
+versioned header. The second line has the following 17 fields:
+<code class="docutils literal notranslate"><span class="pre">E</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma2_over_E2</span></code>, the real and imaginary parts of
+<code class="docutils literal notranslate"><span class="pre">c0</span></code>, <code class="docutils literal notranslate"><span class="pre">c1</span></code>, and <code class="docutils literal notranslate"><span class="pre">c2</span></code>, the real and imaginary parts of
+<code class="docutils literal notranslate"><span class="pre">alpha1=c1/c0</span></code> and <code class="docutils literal notranslate"><span class="pre">alpha2=c2/c0</span></code>, <code class="docutils literal notranslate"><span class="pre">solve_flag</span></code>, <code class="docutils literal notranslate"><span class="pre">epsilon</span></code>,
+<code class="docutils literal notranslate"><span class="pre">shift</span></code>, <code class="docutils literal notranslate"><span class="pre">antihermitian_residual</span></code>, and <code class="docutils literal notranslate"><span class="pre">hankel_residual</span></code>.
+The coefficients refer to the unshifted polynomial
+<span class="math notranslate nohighlight">\(c_0+c_1H+c_2H^2\)</span>. <code class="docutils literal notranslate"><span class="pre">shift</span></code> is the total energy shift used by the
+conditioned generalized eigenproblem; it is normally equal, up to roundoff,
+to the accumulation shift recorded in <code class="docutils literal notranslate"><span class="pre">xxx_ls2_moment_yyy.dat</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">solve_flag</span></code> is a bit mask. Bit 0 means that the single
+<span class="math notranslate nohighlight">\(10^{-12}\)</span> overlap regularization retry was used. Bit 1 means
+that <code class="docutils literal notranslate"><span class="pre">alpha1</span></code> and <code class="docutils literal notranslate"><span class="pre">alpha2</span></code> are undefined because <code class="docutils literal notranslate"><span class="pre">c0</span></code> is
+numerically zero; their fields contain NaN in this case.</p>
+<p><code class="docutils literal notranslate"><span class="pre">antihermitian_residual</span></code> measures departure from
+<span class="math notranslate nohighlight">\(M'_{ba}=M_{ab}^{\prime *}\)</span>. Because every table entry is formed
+from the same sample-local outer product, this value is structurally
+near roundoff and mainly detects corruption in accumulation or reduction;
+it is not an independent physics-accuracy measure.
+<code class="docutils literal notranslate"><span class="pre">hankel_residual</span></code> measures departures among entries with the same
+<span class="math notranslate nohighlight">\(a+b\)</span>, normalized separately on each anti-diagonal by the Cauchy
+scale <span class="math notranslate nohighlight">\(\max_{a+b=k}\sqrt{|M_{aa}M_{bb}|}\)</span> (and by the largest
+observed entry magnitude) before taking the maximum. A large high-order
+moment therefore cannot hide a lower-order mismatch, while an
+anti-diagonal with zero expectation still has a finite scale of the same
+order. For independent finite samples it is a statistical diagnostic
+that is expected to decrease approximately as
+<span class="math notranslate nohighlight">\(O(1/\sqrt{N_{\mathrm{VMCSample}}})\)</span>; it is not a solver tolerance.</p>
+</section>
+<section id="xxx-pl-out-yyy-dat">
+<h2>xxx_pl_out_yyy.dat<a class="headerlink" href="#xxx-pl-out-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>This three-line file is written by the stabilized Power-Lanczos estimator
+when <code class="docutils literal notranslate"><span class="pre">NLanczosEstimatorMode=1</span></code>. Its header records the version, order,
+number of independent chains, samples per chain, total coefficient-chain and
+final-chain sample counts, and block count. After the
+field-name line, the data line contains corrected energy and variance with
+standard errors, their imaginary diagnostics, the energy autocorrelation time
+and effective sample count, and the retained rank, condition estimate, and
+residual of the generalized eigenproblem. It contains no Green’s functions or
+per-sample trace. For multiple independent chains, <code class="docutils literal notranslate"><span class="pre">effective_samples</span></code> is
+the sum of the per-chain effective sample counts, and <code class="docutils literal notranslate"><span class="pre">tau_int</span></code> is the
+equivalent value <code class="docutils literal notranslate"><span class="pre">total_samples/(2*effective_samples)</span></code>.
+For each chain, the Geyer initial-positive estimator returns the statistical
+inefficiency <span class="math notranslate nohighlight">\(g=1+2\sum_{k\geq1}\rho(k)\)</span>, clamped to at least 1.
+The reported convention is <span class="math notranslate nohighlight">\(\tau_{\mathrm{int}}=g/2\)</span> and
+<span class="math notranslate nohighlight">\(N_{\mathrm{eff}}=M/g\)</span>, where <span class="math notranslate nohighlight">\(M\)</span> is the number of saved samples.
+Thus the minimum reported <code class="docutils literal notranslate"><span class="pre">tau_int</span></code> is 0.5. A constant series uses this
+minimum by convention; it does not establish that the chain has mixed.
+Earlier output used <code class="docutils literal notranslate"><span class="pre">M/(2*g)</span></code>: its effective sample count is half the
+corrected value, and its reported autocorrelation time is twice the corrected
+value. This correction applies to canonical, grand-canonical, and independent
+Hamiltonian runs without changing the sampled physical observables.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code> (first step only) the file has the same header
+with <code class="docutils literal notranslate"><span class="pre">order=1</span></code> and the same 11 fields. Energy and variance are those of the
+input <span class="math notranslate nohighlight">\(H\)</span>, including <span class="math notranslate nohighlight">\(-\mu N\)</span>, over all particle numbers; no
+particle-number fields are added to this file. Final-state number statistics
+are written separately to <code class="docutils literal notranslate"><span class="pre">xxx_gc_pl_number_yyy.dat</span></code>. When the run stops,
+for example on a numerically zero candidate in the final chain, no result
+row is written and the reason is given on standard error.</p>
+<p>When <code class="docutils literal notranslate"><span class="pre">LsTrans</span></code> or <code class="docutils literal notranslate"><span class="pre">LsInterAll</span></code> selects an independent <span class="math notranslate nohighlight">\(H'\)</span>, the
+first header instead contains <code class="docutils literal notranslate"><span class="pre">independent_power_lanczos</span></code> and
+<code class="docutils literal notranslate"><span class="pre">basis={Psi,HprimePsi}</span></code>; it records the same chain and sample-count
+metadata. The data row has 12 fields in this order:
+<code class="docutils literal notranslate"><span class="pre">energy</span></code>, <code class="docutils literal notranslate"><span class="pre">energy_se</span></code>, <code class="docutils literal notranslate"><span class="pre">variance</span></code>, <code class="docutils literal notranslate"><span class="pre">variance_se</span></code>, <code class="docutils literal notranslate"><span class="pre">energy_imag</span></code>,
+<code class="docutils literal notranslate"><span class="pre">variance_imag</span></code>, <code class="docutils literal notranslate"><span class="pre">tau_int</span></code>, <code class="docutils literal notranslate"><span class="pre">effective_samples</span></code>, <code class="docutils literal notranslate"><span class="pre">retained_rank</span></code>,
+<code class="docutils literal notranslate"><span class="pre">condition</span></code>, <code class="docutils literal notranslate"><span class="pre">gevp_residual</span></code>, and <code class="docutils literal notranslate"><span class="pre">streamed_row_terms</span></code>. The final field
+counts physical-H rows applied at the retained coefficient-chain measurement
+snapshots. A failed run writes no result row.</p>
+</section>
+<section id="xxx-gc-pl-number-yyy-dat">
+<h2>xxx_gc_pl_number_yyy.dat<a class="headerlink" href="#xxx-gc-pl-number-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>Every successful grand-canonical first-step stabilized Lanczos run writes
+this file alongside <code class="docutils literal notranslate"><span class="pre">xxx_pl_out_yyy.dat</span></code>, with the same <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code>
+and output index. It measures particle number in the final state
+<span class="math notranslate nohighlight">\((c_0+c_1 H)\Psi\)</span>, using the same saved configurations and blocks as
+energy. Warm-up and coefficient-chain samples are excluded.</p>
+<p>The first header identifies <code class="docutils literal notranslate"><span class="pre">source=final</span></code> and
+<code class="docutils literal notranslate"><span class="pre">error=conditional_fixed_coefficients</span></code>, and records sites, chains,
+samples per chain, total final samples and blocks. The second header gives
+the real and imaginary parts of the frozen coefficients <code class="docutils literal notranslate"><span class="pre">c0</span></code> and <code class="docutils literal notranslate"><span class="pre">c1</span></code>.
+Column-name comments precede these records:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">summary</span> <span class="n">N_mean</span> <span class="n">N_se</span> <span class="n">N2_mean</span> <span class="n">N2_se</span> <span class="n">N_var</span> <span class="n">total_samples</span>
+<span class="n">hist</span> <span class="n">N</span> <span class="n">count</span>
+<span class="n">block</span> <span class="n">global_block_id</span> <span class="n">count</span> <span class="n">sum_N</span> <span class="n">sum_N2</span>
+</pre></div>
+</div>
+<p>There is one summary, one histogram row for each N from 0 to twice the
+number of sites (including zero counts), and one row per block. <code class="docutils literal notranslate"><span class="pre">N_var</span></code>
+is <span class="math notranslate nohighlight">\(\langle N^2\rangle-\langle N\rangle^2\)</span>, a point estimate without
+an error bar. Tiny negative roundoff is clamped to zero within
+<code class="docutils literal notranslate"><span class="pre">64*DBL_EPSILON*max(1,N2_mean,N_mean*N_mean)</span></code>; a larger negative or
+nonfinite result stops the run.</p>
+<p><code class="docutils literal notranslate"><span class="pre">N_se</span></code> and <code class="docutils literal notranslate"><span class="pre">N2_se</span></code> are standard errors from equally sized blocks:
+<span class="math notranslate nohighlight">\(\mathrm{SE}^2=\sum_b(\overline{N}_b-\overline{N})^2/[K(K-1)]\)</span>,
+with the analogous formula for N squared. These errors are conditional on
+the frozen coefficients and do not include uncertainty in their estimation.
+They require adequate mixing and block length; a zero error alone does not
+prove convergence. No particle-number autocorrelation time or effective
+sample count is reported.</p>
+<p>Blocks partition the chain-major sequence
+<code class="docutils literal notranslate"><span class="pre">global_sample</span> <span class="pre">=</span> <span class="pre">chain_index*samples_per_chain</span> <span class="pre">+</span> <span class="pre">local_sample</span></code> into K
+equal pieces. A block may span a chain boundary. The histogram contains no
+time ordering, and independent chains must not be concatenated for an
+autocorrelation estimate. The file is always enabled in this mode, including
+builds with <code class="docutils literal notranslate"><span class="pre">Testing=OFF</span></code>. Ordinary <code class="docutils literal notranslate"><span class="pre">zvo_gc.dat</span></code> output is unchanged.
+No chemical potential is inferred from <code class="docutils literal notranslate"><span class="pre">Trans</span></code>, and no conversion of the
+reported Hamiltonian energy is performed. If a run fails, any partial file
+from that run must not be used as a successful measurement.
+If opening, writing or closing the number file fails, no result row is
+written to the corresponding <code class="docutils literal notranslate"><span class="pre">xxx_pl_out_yyy.dat</span></code> and the run exits with status 1.</p>
+</section>
+<section id="xxx-ls2-moment-yyy-dat">
+<h2>xxx_ls2_moment_yyy.dat<a class="headerlink" href="#xxx-ls2-moment-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>This two-line diagnostic file accompanies <code class="docutils literal notranslate"><span class="pre">xxx_ls2_out_yyy.dat</span></code>.
+The version-2 header contains <code class="docutils literal notranslate"><span class="pre">basis_shift=&lt;sigma&gt;</span></code>, where
+<span class="math notranslate nohighlight">\(\sigma=\langle H\rangle\)</span> is the globally weighted shift applied
+before moment accumulation. The data line stores all 16 centered moments</p>
+<div class="math notranslate nohighlight">
+\[M'_{ab}=\left\langle
+(\hat H-\sigma)^a\psi\mid(\hat H-\sigma)^b\psi
+\right\rangle\]</div>
+<p>in row-major order, from <span class="math notranslate nohighlight">\(M'_{00}\)</span> to <span class="math notranslate nohighlight">\(M'_{33}\)</span>. Each moment
+is represented by adjacent real and imaginary fields, for 32 numeric
+fields in total. The shift and centered moments reproduce the solver
+input while avoiding the precision loss of raw high-order moments at
+large <span class="math notranslate nohighlight">\(|E|\)</span>. They can be used for independent checks of
+Hermiticity and the Hankel identities.</p>
+</section>
+<section id="xxx-ls-support-yyy-dat">
+<h2>xxx_ls_support_yyy.dat<a class="headerlink" href="#xxx-ls-support-yyy-dat" title="Link to this heading">¶</a></h2>
+<p>This three-line, versioned diagnostic is written for both
+<code class="docutils literal notranslate"><span class="pre">NLanczosStep=1</span></code> and <code class="docutils literal notranslate"><span class="pre">NLanczosStep=2</span></code> whenever <code class="docutils literal notranslate"><span class="pre">NLanczosMode&gt;0</span></code>.
+The first line records <code class="docutils literal notranslate"><span class="pre">step</span></code>, <code class="docutils literal notranslate"><span class="pre">mode</span></code> (<code class="docutils literal notranslate"><span class="pre">strict</span></code> or
+<code class="docutils literal notranslate"><span class="pre">experimental</span></code>), <code class="docutils literal notranslate"><span class="pre">result</span></code> (<code class="docutils literal notranslate"><span class="pre">pass</span></code>, <code class="docutils literal notranslate"><span class="pre">mismatch</span></code>, <code class="docutils literal notranslate"><span class="pre">inconclusive</span></code>,
+or <code class="docutils literal notranslate"><span class="pre">invalid</span></code>), <code class="docutils literal notranslate"><span class="pre">quality</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">scope=necessary-not-sufficient</span></code>. A failed audit in experimental mode
+has <code class="docutils literal notranslate"><span class="pre">quality=biased-diagnostic-only</span></code>.</p>
+<p>The second line names the fields on the numeric third line: valid sample
+and block counts, total weight, effective sample count, the real and
+imaginary parts of <code class="docutils literal notranslate"><span class="pre">M02</span></code>, <code class="docutils literal notranslate"><span class="pre">M11</span></code>, and their difference, its relative
+difference, block standard error, and score, followed by the corresponding
+<code class="docutils literal notranslate"><span class="pre">M03</span></code>/<code class="docutils literal notranslate"><span class="pre">M12</span></code> fields. Third-order fields are NaN for the first step.
+The <code class="docutils literal notranslate"><span class="pre">M02</span></code>/<code class="docutils literal notranslate"><span class="pre">M11</span></code> and <code class="docutils literal notranslate"><span class="pre">M03</span></code>/<code class="docutils literal notranslate"><span class="pre">M12</span></code> pairs are accumulated independently
+of the solver moment table. <code class="docutils literal notranslate"><span class="pre">inconclusive</span></code> includes fewer than 32 valid
+samples and an unresolved relative difference of at least 0.5 whose score is
+below 4.5. Exactly zero reweighting weights are not valid samples. In strict
+mode a result other than <code class="docutils literal notranslate"><span class="pre">pass</span></code>
+terminates the run after this file is flushed and before a Lanczos result is
+reported.</p>
 </section>
 <section id="xxx-ls-cisajs-yyy-dat">
-<h2>xxx_ls_cisajs_yyy.dat<a class="headerlink" href="#xxx-ls-cisajs-yyy-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_ls_cisajs_yyy.dat<a class="headerlink" href="#xxx-ls-cisajs-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>This file is the outputted files for one-body Green’s function
 <span class="math notranslate nohighlight">\(\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}\rangle\)</span> obtained by
 Power Lanczos method. The file format is same as the
@@ -459,7 +763,7 @@ xxx_cisajs_yyy.dat file. This file is outputted when <code class="docutils liter
 1, <code class="docutils literal notranslate"><span class="pre">NLanczosmode</span></code> = 2 are set in <code class="docutils literal notranslate"><span class="pre">ModPara</span></code> file.</p>
 </section>
 <section id="xxx-ls-cisajscktalt-yyy-dat">
-<h2>xxx_ls_cisajscktalt_yyy.dat<a class="headerlink" href="#xxx-ls-cisajscktalt-yyy-dat" title="Permalink to this heading">¶</a></h2>
+<h2>xxx_ls_cisajscktalt_yyy.dat<a class="headerlink" href="#xxx-ls-cisajscktalt-yyy-dat" title="Link to this heading">¶</a></h2>
 <p>This file is the outputted files for the two-body Green’s function
 <span class="math notranslate nohighlight">\(\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}c_{k\sigma_3}^{\dagger}c_{l\sigma_4}\rangle\)</span>
 obtained by Power Lanczos method. The file format is same as the
@@ -473,17 +777,19 @@ xxx_cisajscktalt_yyy.dat file. This file is outputted when
           </div>
         </div>
       </div>
-      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
         <div class="sphinxsidebarwrapper">
             <p class="logo"><a href="index.html">
-              <img class="logo" src="_static/mVMC.png" alt="Logo"/>
+              <img class="logo" src="_static/mVMC.png" alt="Logo of mVMC"/>
             </a></p>
   <div>
     <h3><a href="index.html">Table of Contents</a></h3>
     <ul>
 <li><a class="reference internal" href="#">Output files</a><ul>
+<li><a class="reference internal" href="#grand-canonical-particle-number-output-zvo-gc-dat">Grand-canonical particle-number output (zvo_gc.dat)</a></li>
 <li><a class="reference internal" href="#output-file-for-variational-parameters-opt-dat">Output file for variational parameters (***_opt.dat)</a></li>
 <li><a class="reference internal" href="#output-files-for-variational-parameters-at-each-steps-xxx-var-yyy-dat">Output files for variational parameters at each steps (xxx_var_yyy.dat)</a></li>
+<li><a class="reference internal" href="#binary-parameter-output-xxx-varbin-yyy-dat">Binary parameter output (xxx_varbin_yyy.dat)</a></li>
 <li><a class="reference internal" href="#output-file-for-gutzwiller-factors-gutzwiller-opt-dat">Output file for gutzwiller factors (***_gutzwiller_opt.dat)</a></li>
 <li><a class="reference internal" href="#output-file-for-jastrow-factors-jastrow-opt-dat">Output file for jastrow factors (***_jastrow_opt.dat)</a></li>
 <li><a class="reference internal" href="#output-file-for-spin-jastrow-factors-spinjastrow-opt-dat">Output file for spin Jastrow factors (***_spinjastrow_opt.dat)</a></li>
@@ -505,12 +811,24 @@ xxx_cisajscktalt_yyy.dat file. This file is outputted when
 <li><a class="reference internal" href="#id2">Parameters</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#xxx-twist-yyy-dat">xxx_twist_yyy.dat</a><ul>
+<li><a class="reference internal" href="#xxx-nbodyg-yyy-dat">xxx_NBodyG_yyy.dat</a><ul>
 <li><a class="reference internal" href="#id3">File format</a></li>
 <li><a class="reference internal" href="#id4">Parameters</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#xxx-anomalousg-yyy-dat">xxx_anomalousg_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-twist-yyy-dat">xxx_twist_yyy.dat</a><ul>
+<li><a class="reference internal" href="#id5">File format</a></li>
+<li><a class="reference internal" href="#id6">Parameters</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#xxx-ls-out-yyy-dat">xxx_ls_out_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-nzguide-yyy-dat">xxx_nzguide_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-ls2-out-yyy-dat">xxx_ls2_out_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-pl-out-yyy-dat">xxx_pl_out_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-gc-pl-number-yyy-dat">xxx_gc_pl_number_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-ls2-moment-yyy-dat">xxx_ls2_moment_yyy.dat</a></li>
+<li><a class="reference internal" href="#xxx-ls-support-yyy-dat">xxx_ls_support_yyy.dat</a></li>
 <li><a class="reference internal" href="#xxx-ls-cisajs-yyy-dat">xxx_ls_cisajs_yyy.dat</a></li>
 <li><a class="reference internal" href="#xxx-ls-cisajscktalt-yyy-dat">xxx_ls_cisajscktalt_yyy.dat</a></li>
 </ul>
@@ -535,7 +853,7 @@ xxx_cisajscktalt_yyy.dat file. This file is outputted when
             rel="nofollow">Show Source</a></li>
     </ul>
    </div>
-<div id="searchbox" style="display: none" role="search">
+<search id="searchbox" style="display: none" role="search">
   <h3 id="searchlabel">Quick search</h3>
     <div class="searchformwrapper">
     <form class="search" action="search.html" method="get">
@@ -543,13 +861,13 @@ xxx_cisajscktalt_yyy.dat file. This file is outputted when
       <input type="submit" value="Go" />
     </form>
     </div>
-</div>
+</search>
 <script>document.getElementById('searchbox').style.display = "block"</script>
         </div>
       </div>
       <div class="clearer"></div>
     </div>
-    <div class="related" role="navigation" aria-label="related navigation">
+    <div class="related" role="navigation" aria-label="Related">
       <h3>Navigation</h3>
       <ul>
         <li class="right" style="margin-right: 10px">
@@ -561,13 +879,13 @@ xxx_cisajscktalt_yyy.dat file. This file is outputted when
         <li class="right" >
           <a href="expert.html" title="Input files for Expert mode"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.4.0 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 documentation</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Output files</a></li> 
       </ul>
     </div>
     <div class="footer" role="contentinfo">
     &#169; Copyright 2017, mVMC team.
-      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 7.1.2.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
     </div>
   </body>
 </html>

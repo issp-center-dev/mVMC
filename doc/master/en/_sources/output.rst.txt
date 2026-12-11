@@ -1,13 +1,13 @@
 .. include:: ../../bib/ref.txt
 
 .. _OutputFile:
-             
+
 Output files
 ============
 
 The list of output files are shown in Table [Table:Output], where \*\*\*
 and xxx are the header indicated by
-``CParaFileHead``,``CDataFileHead`` in ``ModPara`` file, respectively.
+``CParaFileHead``, ``CDataFileHead`` in ``ModPara`` file, respectively.
 yyy is a number given by
 ``NDataIdxStart`` :math:`\cdots` ``NDataIdxStart`` + ``NDataQtySmp``,
 where both ``NDataIdxStart`` and ``NDataQtySmp`` are defined in
@@ -39,6 +39,8 @@ where both ``NDataIdxStart`` and ``NDataQtySmp`` are defined in
 +------------------------------------------+------------------------------------------------------------------------------------------------------------------------+
 | xxx\_out\_yyy.dat                        | Energy and deviation.                                                                                                  |
 +------------------------------------------+------------------------------------------------------------------------------------------------------------------------+
+| zvo\_gc.dat                              | Particle-number moments in grand-canonical mode.                                                                       |
++------------------------------------------+------------------------------------------------------------------------------------------------------------------------+
 | xxx\_SRinfo.dat                          | Information related to SR optimization method.                                                                         |
 +------------------------------------------+------------------------------------------------------------------------------------------------------------------------+
 | xxx\_var\_yyy.dat                        | Progress information for optimizing variational parameters.                                                            |
@@ -51,8 +53,24 @@ where both ``NDataIdxStart`` and ``NDataQtySmp`` are defined in
 +------------------------------------------+------------------------------------------------------------------------------------------------------------------------+
 | xxx\_cisajscktalt\_yyy.dat               | Correlation functions.                                                                                                 |
 +------------------------------------------+------------------------------------------------------------------------------------------------------------------------+
+| xxx\_NBodyG\_yyy.dat                     | :math:`N`-body correlation functions.                                                                                  |
++------------------------------------------+------------------------------------------------------------------------------------------------------------------------+
+| xxx\_anomalousg\_yyy.dat                 | Grand-canonical pair-creation and pair-annihilation expectation values.                                                |
++------------------------------------------+------------------------------------------------------------------------------------------------------------------------+
 | xxx\_twist\_yyy.dat                      | Twist operators.                                                                                                       |
 +------------------------------------------+------------------------------------------------------------------------------------------------------------------------+
+
+Grand-canonical particle-number output (zvo\_gc.dat)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When ``NGrandCanonical=1``, this fixed-name file contains three columns:
+:math:`\langle N\rangle`, :math:`\langle N^2\rangle`, and
+:math:`\langle N^2\rangle-\langle N\rangle^2`. Parameter optimization writes
+one line per SR step; physical calculation writes one line per bin. The name
+does not use ``CDataFileHead`` or ``NDataIdxStart``. Starting another run in
+the same directory replaces the previous ``zvo_gc.dat``. The file is not
+written when ``NLanczosMode=1`` (first-step Lanczos with grand-canonical
+sampling).
 
 Output file for variational parameters (\*\*\*\_opt.dat)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -84,6 +102,33 @@ a number given by
 ``NDataIdxStart`` :math:`\cdots` ``NDataIdxStart`` + ``NDataQtySmp``,
 where both ``NDataIdxStart`` and ``NDataQtySmp`` are defined in
 ``ModPara`` file.
+
+Binary parameter output (xxx\_varbin\_yyy.dat)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``-b`` option (for example, ``vmc.out -b -e namelist.def initial.def``)
+replaces ``xxx_var_yyy.dat`` with binary parameter output. The file contains:
+
+* Two native C ``int`` values: ``NPara`` and the planned number of records.
+  Optimization writes ``NSROptItrStep`` records to the file indexed by
+  ``NDataIdxStart``; ordinary physical measurement writes one record per bin.
+* For each record, ``NPara`` native C ``double complex`` values in the same
+  parameter order as the text output: real and imaginary ``double`` components
+  for each parameter, including parameters treated as real variables.
+  Energy and deviation columns are not included.
+
+A complete file occupies ``2*sizeof(int) + records*NPara*sizeof(double complex)``
+bytes. This is a native binary format: byte order and type sizes depend on the
+producer, and the header has no format-version field. Interrupted calculations
+can leave fewer records than the header declares.
+
+.. warning::
+
+   Older executables with the parameter-size bug wrote only ``NPara`` doubles
+   per record, truncating half of each complex parameter array. Readers of
+   those files must be updated for the complete complex records described
+   here. Check the producer version and file size; missing values cannot be
+   recovered from the truncated file alone.
 
 Output file for gutzwiller factors (\*\*\*\_gutzwiller\_opt.dat)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -123,7 +168,7 @@ outputted. The file format is same as the ``InDH4`` file defined in Sec.
 Output files for general RBM factors(\*\*\*\_generalRBM\_physlayer\_opt.dat, \*\*\*\_generalRBM\_hiddenlayer\_opt.dat, \*\*\*\_generalRBM\_physhidden\_opt.dat)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The optimized general RBM correlation factors by SR method are outputted. 
+The optimized general RBM correlation factors by SR method are outputted.
 The file format is same as the ``InGeneralRBM_PhysLayer``, ``InGeneralRBM_HiddenLayer`` and ``InGeneralRBM_PhysHidden`` files defined in Sec.
 :ref:`InputParam`.
 
@@ -150,13 +195,18 @@ the others is a real number. Here, xxx is the header indicated by
 ``CDataFileHead`` in ``ModPara`` file and yyy is a number given by
 ``NDataIdxStart`` :math:`\cdots` ``NDataIdxStart`` + ``NDataQtySmp``,
 where both ``NDataIdxStart`` and ``NDataQtySmp`` are defined in
-``ModPara`` file. An example of outputted file is shown as follows.
+``ModPara`` file. In the anti-parallel grand-canonical mode
+(``NGrandCanonical=1`` with ``OrbitalAntiParallel`` or ``Orbital`` alone,
+``2Sz=0``), every sample has :math:`S^z=0`, so the last two columns are
+zero, and :math:`\langle H^2\rangle` has the limitation described for
+``NGrandCanonical`` in the expert-mode input. An example of outputted file is
+shown as follows.
 
 ::
 
     1.151983765704212992e+01  8.124622418360909482e-01  \
-    1.619082955438887268e+02  2.019905203939084959e-01 
-    1.288482613817423150e+01  5.006903733262847433e-01  
+    1.619082955438887268e+02  2.019905203939084959e-01
+    1.288482613817423150e+01  5.006903733262847433e-01
     1.972000325276957824e+02  1.824505193695792893e-01
     1.308897206011880421e+01  5.701244886956570168e-01  \
     2.072610167083121837e+02  2.029162857569105916e-01
@@ -211,7 +261,7 @@ when fallback or warn-and-continue is enabled.
 
 
 
-xxx\_CalcTimer.dat 
+xxx\_CalcTimer.dat
 ~~~~~~~~~~~~~~~~~~~
 
 After finishing calculation, the processing time is outputted in the
@@ -230,7 +280,7 @@ each processes. An example of outputted file is shown as follows.
       VMCMakeSample             [3]     12.85650
     ...
 
-xxx\_time\_zzz.dat 
+xxx\_time\_zzz.dat
 ~~~~~~~~~~~~~~~~~~~
 
 The calculation information at each bins are outputted in the order of
@@ -249,10 +299,10 @@ is shown as follows.
     00003  0.50000 0.00000 176      0        : Mon Jul 25 14:03:30 2016
     00004  0.49432 0.00000 176      0        : Mon Jul 25 14:03:30 2016
     00005  0.57386 0.00000 176      0        : Mon Jul 25 14:03:30 2016
-    00006  0.55114 0.00000 176      0        : Mon Jul 25 14:03:30 2016    
+    00006  0.55114 0.00000 176      0        : Mon Jul 25 14:03:30 2016
     …
 
-xxx\_cisajs\_yyy.dat 
+xxx\_cisajs\_yyy.dat
 ~~~~~~~~~~~~~~~~~~~~~
 
 This file is the outputted files for one-body Green’s function
@@ -315,7 +365,7 @@ Parameters
      :math:`\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}\rangle`,
      respectively.
 
-xxx\_cisajscktalt\_yyy.dat 
+xxx\_cisajscktalt\_yyy.dat
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 This file is the outputted files for the two-body Green’s function
@@ -387,6 +437,93 @@ Parameters
    :math:`\langle c_{i\sigma_1}^{\dagger}c_{j\sigma_2}c_{k\sigma_3}^{\dagger}c_{l\sigma_4}\rangle`,
    respectively.
 
+xxx\_NBodyG\_yyy.dat
+~~~~~~~~~~~~~~~~~~~~
+
+This file is the outputted files for the :math:`N`-body correlation
+function
+:math:`\langle \prod_{a=1}^{N} c_{i_a\sigma_a}^{\dagger} c_{j_a\tau_a} \rangle`.
+The target components are set in the input file with the keyword
+"NBodyG". Here, xxx is the header indicated by ``CDataFileHead`` in
+``ModPara`` file and yyy is a number given by
+``NDataIdxStart`` :math:`\cdots` ``NDataIdxStart`` + ``NDataQtySmp``,
+where both ``NDataIdxStart`` and ``NDataQtySmp`` are defined in
+``ModPara`` file. An example of the file format is as follows.
+
+::
+
+        1    0    0    0    0 0.4452776740 0.0000000000
+        2    0    0    0    0    1    1    1    1 0.1175764436 0.0000000000
+        3    0    0    0    0    1    0    1    0    2    1    2    1 0.0523019284 0.0000000000
+        ...
+
+File format
+^^^^^^^^^^^
+
+-  [N] [i_1] [sigma_1] [j_1] [tau_1] ... [i_N] [sigma_N] [j_N] [tau_N] [double01] [double02].
+
+Parameters
+^^^^^^^^^^
+
+-  [N]
+
+   **Type :** Int
+
+   **Description :** The order of the correlation function.
+
+-  [i_a], [j_a]
+
+   **Type :** Int
+
+   **Description :** The integer of the site number.
+
+-  [sigma_a], [tau_a]
+
+   **Type :** Int
+
+   **Description :** The integer of the spin index:
+
+   0: Up-spin
+
+   1: Down-spin.
+
+-  [double01], [double02]
+
+   **Type :** Double
+
+   **Description :** The value of
+   :math:`\langle \prod_{a=1}^{N} c_{i_a\sigma_a}^{\dagger} c_{j_a\tau_a} \rangle`.
+   [double01] and [double02] show the real and imaginary part,
+   respectively.
+
+xxx\_anomalousg\_yyy.dat
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When ``NGrandCanonical=1`` and ``NVMCCalMode=1``, this file contains the
+pair expectation values selected by ``AnomalousG``. The exact filename is
+``<CDataFileHead>_anomalousg_<index:03d>.dat``. ``index`` starts at
+``NDataIdxStart`` and one independent file is created for every physical
+calculation bin. For example:
+
+::
+
+    1 0 0 1 1  5.299557869812032000e-02 -6.578111353403385000e-02
+    0 1 1 0 0  5.299557869812032000e-02  6.578111353403385000e-02
+    1 1 1 0 0 -5.299557869812032000e-02  6.578111353403385000e-02
+    0 0 0 1 1 -5.299557869812032000e-02 -6.578111353403385000e-02
+
+Each row is ``type s1 spin1 s2 spin2 Re Im``. The first five columns retain
+the input order and operator convention from ``AnomalousG``; the last two
+columns are the real and imaginary parts after sample-weight averaging and
+MPI reduction. ``type=1`` denotes pair creation and ``type=0`` pair
+annihilation, with the second operator acting first.
+
+No file is created when ``NAnomalousG=0`` or in optimization mode. Supplying
+the ``AnomalousG`` keyword in ``NVMCCalMode=0`` is rejected before execution,
+even when its count is zero. The mVMC filename differs from HPhi's filename,
+but the input operator convention and the seven output columns can be
+cross-checked directly.
+
 xxx\_twist\_yyy.dat
 ~~~~~~~~~~~~~~~~~~~~
 
@@ -394,7 +531,7 @@ This file is the outputted files for the Twist operator  :math:`P^{(\alpha)} = \
 
 ::
 
-        -8.450000000179783144e-02  -5.022947287359245602e-03  8.464915829324838603e-02  -3.082219356298420809e+00 
+        -8.450000000179783144e-02  -5.022947287359245602e-03  8.464915829324838603e-02  -3.082219356298420809e+00
         9.193000000026863017e-01  2.424870552459427574e-03  9.193031980810983939e-01  2.637729716822964383e-03
         …
 
@@ -416,20 +553,217 @@ Parameters
    | :math:`[` double01 :math:`]` is the real part, :math:`[` double02 :math:`]` is the imaginary part, :math:`[` double03 :math:`]` is the absolute value, and :math:`[` double04 :math:`]` is the phase (:math:`\arg P^{(\alpha)}`).
 
 
-xxx\_ls\_out\_yyy.dat 
+xxx\_ls\_out\_yyy.dat
 ~~~~~~~~~~~~~~~~~~~~~~
 
 This file is the outputted files for :math:`\langle H \rangle`,
 :math:`(\langle H^2\rangle - \langle H \rangle^2)/\langle H \rangle^2`, and the optimized parameter :math:`\alpha`
 obtained by Power Lanczos method. This file is outputted when
 ``NVMCCalMode`` = 1, ``NLanczosmode`` = 1 or 2 are set in ``ModPara``
-file. Here, xxx is the header indicated by ``CDataFileHead`` in
+file and ``NLanczosStep`` = 1. Here, xxx is the header indicated by ``CDataFileHead`` in
 ``ModPara`` file and yyy is a number given by
 ``NDataIdxStart`` :math:`\cdots` ``NDataIdxStart`` + ``NDataQtySmp``,
 where both ``NDataIdxStart`` and ``NDataQtySmp`` are defined in
 ``ModPara`` file.
 
-xxx\_ls\_cisajs\_yyy.dat 
+For the classic first-step estimator, mVMC checks whether the sampled
+basis is numerically singular, as can occur on an eigenstate. The relative
+tolerance for the overlap determinant is :math:`\max(64,4N)\epsilon`,
+where :math:`N` is the bin's valid sample count across all chains and
+:math:`\epsilon` is double-precision machine epsilon. If the check fails,
+mVMC exits with an error. Ordinary measurements and the support diagnostic
+are saved for that bin. Its Lanczos energy, moments, and corrected Green
+functions are omitted, and later bins are not computed.
+
+xxx\_nzguide\_yyy.dat
+~~~~~~~~~~~~~~~~~~~~~~
+
+Written only when ``DLanczosGuideEps > 0``. One line has nine columns:
+:math:`\varepsilon`, the total number of saved samples drawn from the guide
+distribution, the number of samples with
+:math:`|P| < \sqrt{\varepsilon} A`, the number of samples whose local
+quantities were not evaluated because :math:`P=0`, the number stopped by a
+numerical guard, the sum of the weights
+:math:`|\psi|^2/q_\varepsilon`, the sum of their squares, the minimum
+weight, and the maximum of :math:`A/|P|` over finite nonzero :math:`P`.
+Samples with :math:`P=0, A>0` are included in the first two counts and
+contribute zero to the weight sum. If the numerical-skip count is zero, the
+total saved-sample count divided by the weight sum estimates
+:math:`Z_q/Z_\psi`. Do not use Lanczos moments from a bin with a nonzero
+exact-zero or numerical-skip count. Zero counts do not prove full support
+for states where :math:`A=0` or :math:`J=0` makes the guide weight itself
+zero.
+
+xxx\_ls2\_out\_yyy.dat
+~~~~~~~~~~~~~~~~~~~~~~~
+
+This two-line file is written for ``NVMCCalMode=1``,
+``NLanczosMode=1``, and ``NLanczosStep=2``. The first line is a
+versioned header. The second line has the following 17 fields:
+``E``, ``sigma2_over_E2``, the real and imaginary parts of
+``c0``, ``c1``, and ``c2``, the real and imaginary parts of
+``alpha1=c1/c0`` and ``alpha2=c2/c0``, ``solve_flag``, ``epsilon``,
+``shift``, ``antihermitian_residual``, and ``hankel_residual``.
+The coefficients refer to the unshifted polynomial
+:math:`c_0+c_1H+c_2H^2`. ``shift`` is the total energy shift used by the
+conditioned generalized eigenproblem; it is normally equal, up to roundoff,
+to the accumulation shift recorded in ``xxx_ls2_moment_yyy.dat``.
+
+``solve_flag`` is a bit mask. Bit 0 means that the single
+:math:`10^{-12}` overlap regularization retry was used. Bit 1 means
+that ``alpha1`` and ``alpha2`` are undefined because ``c0`` is
+numerically zero; their fields contain NaN in this case.
+
+``antihermitian_residual`` measures departure from
+:math:`M'_{ba}=M_{ab}^{\prime *}`. Because every table entry is formed
+from the same sample-local outer product, this value is structurally
+near roundoff and mainly detects corruption in accumulation or reduction;
+it is not an independent physics-accuracy measure.
+``hankel_residual`` measures departures among entries with the same
+:math:`a+b`, normalized separately on each anti-diagonal by the Cauchy
+scale :math:`\max_{a+b=k}\sqrt{|M_{aa}M_{bb}|}` (and by the largest
+observed entry magnitude) before taking the maximum. A large high-order
+moment therefore cannot hide a lower-order mismatch, while an
+anti-diagonal with zero expectation still has a finite scale of the same
+order. For independent finite samples it is a statistical diagnostic
+that is expected to decrease approximately as
+:math:`O(1/\sqrt{N_{\mathrm{VMCSample}}})`; it is not a solver tolerance.
+
+xxx\_pl\_out\_yyy.dat
+~~~~~~~~~~~~~~~~~~~~~~~
+
+This three-line file is written by the stabilized Power-Lanczos estimator
+when ``NLanczosEstimatorMode=1``. Its header records the version, order,
+number of independent chains, samples per chain, total coefficient-chain and
+final-chain sample counts, and block count. After the
+field-name line, the data line contains corrected energy and variance with
+standard errors, their imaginary diagnostics, the energy autocorrelation time
+and effective sample count, and the retained rank, condition estimate, and
+residual of the generalized eigenproblem. It contains no Green's functions or
+per-sample trace. For multiple independent chains, ``effective_samples`` is
+the sum of the per-chain effective sample counts, and ``tau_int`` is the
+equivalent value ``total_samples/(2*effective_samples)``.
+For each chain, the Geyer initial-positive estimator returns the statistical
+inefficiency :math:`g=1+2\sum_{k\geq1}\rho(k)`, clamped to at least 1.
+The reported convention is :math:`\tau_{\mathrm{int}}=g/2` and
+:math:`N_{\mathrm{eff}}=M/g`, where :math:`M` is the number of saved samples.
+Thus the minimum reported ``tau_int`` is 0.5. A constant series uses this
+minimum by convention; it does not establish that the chain has mixed.
+Earlier output used ``M/(2*g)``: its effective sample count is half the
+corrected value, and its reported autocorrelation time is twice the corrected
+value. This correction applies to canonical, grand-canonical, and independent
+Hamiltonian runs without changing the sampled physical observables.
+
+With ``NGrandCanonical=1`` (first step only) the file has the same header
+with ``order=1`` and the same 11 fields. Energy and variance are those of the
+input :math:`H`, including :math:`-\mu N`, over all particle numbers; no
+particle-number fields are added to this file. Final-state number statistics
+are written separately to ``xxx_gc_pl_number_yyy.dat``. When the run stops,
+for example on a numerically zero candidate in the final chain, no result
+row is written and the reason is given on standard error.
+
+When ``LsTrans`` or ``LsInterAll`` selects an independent :math:`H'`, the
+first header instead contains ``independent_power_lanczos`` and
+``basis={Psi,HprimePsi}``; it records the same chain and sample-count
+metadata. The data row has 12 fields in this order:
+``energy``, ``energy_se``, ``variance``, ``variance_se``, ``energy_imag``,
+``variance_imag``, ``tau_int``, ``effective_samples``, ``retained_rank``,
+``condition``, ``gevp_residual``, and ``streamed_row_terms``. The final field
+counts physical-H rows applied at the retained coefficient-chain measurement
+snapshots. A failed run writes no result row.
+
+xxx\_gc\_pl\_number\_yyy.dat
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Every successful grand-canonical first-step stabilized Lanczos run writes
+this file alongside ``xxx_pl_out_yyy.dat``, with the same ``CDataFileHead``
+and output index. It measures particle number in the final state
+:math:`(c_0+c_1 H)\Psi`, using the same saved configurations and blocks as
+energy. Warm-up and coefficient-chain samples are excluded.
+
+The first header identifies ``source=final`` and
+``error=conditional_fixed_coefficients``, and records sites, chains,
+samples per chain, total final samples and blocks. The second header gives
+the real and imaginary parts of the frozen coefficients ``c0`` and ``c1``.
+Column-name comments precede these records::
+
+    summary N_mean N_se N2_mean N2_se N_var total_samples
+    hist N count
+    block global_block_id count sum_N sum_N2
+
+There is one summary, one histogram row for each N from 0 to twice the
+number of sites (including zero counts), and one row per block. ``N_var``
+is :math:`\langle N^2\rangle-\langle N\rangle^2`, a point estimate without
+an error bar. Tiny negative roundoff is clamped to zero within
+``64*DBL_EPSILON*max(1,N2_mean,N_mean*N_mean)``; a larger negative or
+nonfinite result stops the run.
+
+``N_se`` and ``N2_se`` are standard errors from equally sized blocks:
+:math:`\mathrm{SE}^2=\sum_b(\overline{N}_b-\overline{N})^2/[K(K-1)]`,
+with the analogous formula for N squared. These errors are conditional on
+the frozen coefficients and do not include uncertainty in their estimation.
+They require adequate mixing and block length; a zero error alone does not
+prove convergence. No particle-number autocorrelation time or effective
+sample count is reported.
+
+Blocks partition the chain-major sequence
+``global_sample = chain_index*samples_per_chain + local_sample`` into K
+equal pieces. A block may span a chain boundary. The histogram contains no
+time ordering, and independent chains must not be concatenated for an
+autocorrelation estimate. The file is always enabled in this mode, including
+builds with ``Testing=OFF``. Ordinary ``zvo_gc.dat`` output is unchanged.
+No chemical potential is inferred from ``Trans``, and no conversion of the
+reported Hamiltonian energy is performed. If a run fails, any partial file
+from that run must not be used as a successful measurement.
+If opening, writing or closing the number file fails, no result row is
+written to the corresponding ``xxx_pl_out_yyy.dat`` and the run exits with status 1.
+
+xxx\_ls2\_moment\_yyy.dat
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This two-line diagnostic file accompanies ``xxx_ls2_out_yyy.dat``.
+The version-2 header contains ``basis_shift=<sigma>``, where
+:math:`\sigma=\langle H\rangle` is the globally weighted shift applied
+before moment accumulation. The data line stores all 16 centered moments
+
+.. math::
+
+   M'_{ab}=\left\langle
+   (\hat H-\sigma)^a\psi\mid(\hat H-\sigma)^b\psi
+   \right\rangle
+
+in row-major order, from :math:`M'_{00}` to :math:`M'_{33}`. Each moment
+is represented by adjacent real and imaginary fields, for 32 numeric
+fields in total. The shift and centered moments reproduce the solver
+input while avoiding the precision loss of raw high-order moments at
+large :math:`|E|`. They can be used for independent checks of
+Hermiticity and the Hankel identities.
+
+xxx\_ls\_support\_yyy.dat
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This three-line, versioned diagnostic is written for both
+``NLanczosStep=1`` and ``NLanczosStep=2`` whenever ``NLanczosMode>0``.
+The first line records ``step``, ``mode`` (``strict`` or
+``experimental``), ``result`` (``pass``, ``mismatch``, ``inconclusive``,
+or ``invalid``), ``quality``, and
+``scope=necessary-not-sufficient``. A failed audit in experimental mode
+has ``quality=biased-diagnostic-only``.
+
+The second line names the fields on the numeric third line: valid sample
+and block counts, total weight, effective sample count, the real and
+imaginary parts of ``M02``, ``M11``, and their difference, its relative
+difference, block standard error, and score, followed by the corresponding
+``M03``/``M12`` fields. Third-order fields are NaN for the first step.
+The ``M02``/``M11`` and ``M03``/``M12`` pairs are accumulated independently
+of the solver moment table. ``inconclusive`` includes fewer than 32 valid
+samples and an unresolved relative difference of at least 0.5 whose score is
+below 4.5. Exactly zero reweighting weights are not valid samples. In strict
+mode a result other than ``pass``
+terminates the run after this file is flushed and before a Lanczos result is
+reported.
+
+xxx\_ls\_cisajs\_yyy.dat
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 This file is the outputted files for one-body Green’s function
@@ -438,7 +772,7 @@ Power Lanczos method. The file format is same as the
 xxx\_cisajs\_yyy.dat file. This file is outputted when ``NVMCCalMode`` =
 1, ``NLanczosmode`` = 2 are set in ``ModPara`` file.
 
-xxx\_ls\_cisajscktalt\_yyy.dat 
+xxx\_ls\_cisajscktalt\_yyy.dat
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 This file is the outputted files for the two-body Green’s function

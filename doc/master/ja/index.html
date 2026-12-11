@@ -1,24 +1,24 @@
 <!DOCTYPE html>
 
-<html lang="ja">
+<html lang="ja" data-content_root="./">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>汎用多変数変分モンテカルロ法パッケージ mVMC マニュアル &#8212; mVMC 1.4.0 ドキュメント</title>
+    <title>汎用多変数変分モンテカルロ法パッケージ mVMC マニュアル &#8212; mVMC 1.5.0 ドキュメント</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
-    <link rel="stylesheet" type="text/css" href="_static/classic.css?v=89b800e6" />
+    <link rel="stylesheet" type="text/css" href="_static/classic.css?v=2bf1fcf8" />
     
-    <script data-url_root="./" id="documentation_options" src="_static/documentation_options.js?v=2a1275fb"></script>
-    <script src="_static/doctools.js?v=888ff710"></script>
-    <script src="_static/sphinx_highlight.js?v=4825356b"></script>
-    <script src="_static/translations.js?v=4dbe4bdc"></script>
+    <script src="_static/documentation_options.js?v=79bde9ea"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/translations.js?v=4755f45a"></script>
     
     <link rel="index" title="索引" href="genindex.html" />
     <link rel="search" title="検索" href="search.html" />
     <link rel="next" title="What is mVMC?" href="intro.html" /> 
   </head><body>
-    <div class="related" role="navigation" aria-label="related navigation">
+    <div class="related" role="navigation" aria-label="Related">
       <h3>ナビゲーション</h3>
       <ul>
         <li class="right" style="margin-right: 10px">
@@ -27,7 +27,7 @@
         <li class="right" >
           <a href="intro.html" title="What is mVMC?"
              accesskey="N">次へ</a> |</li>
-        <li class="nav-item nav-item-0"><a href="#">mVMC 1.4.0 ドキュメント</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="#">mVMC 1.5.0 ドキュメント</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">汎用多変数変分モンテカルロ法パッケージ mVMC マニュアル</a></li> 
       </ul>
     </div>  
@@ -38,7 +38,7 @@
           <div class="body" role="main">
             
   <section id="mvmc">
-<h1>汎用多変数変分モンテカルロ法パッケージ mVMC マニュアル<a class="headerlink" href="#mvmc" title="この見出しへのパーマリンク">¶</a></h1>
+<h1>汎用多変数変分モンテカルロ法パッケージ mVMC マニュアル<a class="headerlink" href="#mvmc" title="Link to this heading">¶</a></h1>
 <div class="toctree-wrapper compound">
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="intro.html">What is mVMC?</a><ul>
@@ -71,9 +71,12 @@
 <li class="toctree-l1"><a class="reference internal" href="expert.html">エキスパートモード入力ファイル書式</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#namelist-def">入力ファイル指定用ファイル(namelist.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#modpara-modpara-def">ModParaファイル (modpara.def)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expert.html#updateweight-updateweight-def">UpdateWeight指定ファイル(updateweight.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#locspin-locspn-def">LocSpin指定ファイル(locspn.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#trans-trans-def">Trans指定ファイル(trans.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#interall">InterAll指定ファイル</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expert.html#lanczos-lstrans-def-lsinterall-def">独立Lanczos演算子指定ファイル(lstrans.def, lsinterall.def)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expert.html#nbodyinterall-nbodyinterall-def">NBodyInterAll指定ファイル(nbodyinterall.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#coulombintra-coulombintra-def">CoulombIntra指定ファイル(coulombintra.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#coulombinter-coulombiter-def">CoulombInter指定ファイル(coulombiter.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#hund-hund-def">Hund指定ファイル(hund.def)</a></li>
@@ -82,6 +85,7 @@
 <li class="toctree-l2"><a class="reference internal" href="expert.html#gutzwiller-gutzwiller-def">Gutzwiller指定ファイル(gutzwiller.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#jastrow-jastrow-def">Jastrow指定ファイル(jastrow.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#spin-jastrow-spinjastrow-def">Spin Jastrow指定ファイル(spinjastrow.def)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expert.html#backflow-rangebf-def-bf-def">BackFlow 指定ファイル (rangebf.def, bf.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#dh2">DH2指定ファイル</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#dh4">DH4指定ファイル</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#generalrbm-physlayer">GeneralRBM_PhysLayer指定ファイル</a></li>
@@ -94,13 +98,17 @@
 <li class="toctree-l2"><a class="reference internal" href="expert.html#inputparam">変分パラメータ初期値指定ファイル</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#onebodyg-greenone-def">OneBodyG指定ファイル(greenone.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#twobodyg-greentwo-def">TwoBodyG指定ファイル(greentwo.def)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expert.html#nbodyg-nbodyg-def">NBodyG指定ファイル(nbodyg.def)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expert.html#anomaloustermanomalousg">AnomalousTerm・AnomalousG指定ファイル</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#twist-twist-def">Twist指定ファイル(twist.def)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expert.html#lattice-lattice-def">Lattice指定ファイル(lattice.def)</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="output.html">出力ファイル</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="output.html#grand-canonical-zvo-gc-dat">Grand-canonical粒子数出力 (zvo_gc.dat)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#opt-dat">変分パラメータ出力ファイル(***_opt.dat)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#xxx-var-yyy-dat">ステップ別変分パラメータ出力ファイル(xxx_var_yyy.dat)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="output.html#xxx-varbin-yyy-dat">バイナリ変分パラメータ出力ファイル(xxx_varbin_yyy.dat)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#gutzwiller-gutzwiller-opt-dat">Gutzwiller因子出力ファイル(***_gutzwiller_opt.dat)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#jastrow-jastrow-opt-dat">Jastrow因子出力ファイル(***_jastrow_opt.dat)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#spin-jastrow-spinjastrow-opt-dat">Spin Jastrow因子出力ファイル(***_spinjastrow_opt.dat)</a></li>
@@ -114,8 +122,16 @@
 <li class="toctree-l2"><a class="reference internal" href="output.html#xxx-time-zzz-dat">xxx_time_zzz.dat</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#xxx-cisajs-yyy-dat">xxx_cisajs_yyy.dat</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#xxx-cisajscktalt-yyy-dat">xxx_cisajscktalt_yyy.dat</a></li>
+<li class="toctree-l2"><a class="reference internal" href="output.html#xxx-nbodyg-yyy-dat">xxx_NBodyG_yyy.dat</a></li>
+<li class="toctree-l2"><a class="reference internal" href="output.html#xxx-anomalousg-yyy-dat">xxx_anomalousg_yyy.dat</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#xxx-twist-yyy-dat">xxx_twist_yyy.dat</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#xxx-ls-out-yyy-dat">xxx_ls_out_yyy.dat</a></li>
+<li class="toctree-l2"><a class="reference internal" href="output.html#xxx-nzguide-yyy-dat">xxx_nzguide_yyy.dat</a></li>
+<li class="toctree-l2"><a class="reference internal" href="output.html#xxx-ls2-out-yyy-dat">xxx_ls2_out_yyy.dat</a></li>
+<li class="toctree-l2"><a class="reference internal" href="output.html#xxx-pl-out-yyy-dat">xxx_pl_out_yyy.dat</a></li>
+<li class="toctree-l2"><a class="reference internal" href="output.html#xxx-gc-pl-number-yyy-dat">xxx_gc_pl_number_yyy.dat</a></li>
+<li class="toctree-l2"><a class="reference internal" href="output.html#xxx-ls2-moment-yyy-dat">xxx_ls2_moment_yyy.dat</a></li>
+<li class="toctree-l2"><a class="reference internal" href="output.html#xxx-ls-support-yyy-dat">xxx_ls_support_yyy.dat</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#xxx-ls-cisajs-yyy-dat">xxx_ls_cisajs_yyy.dat</a></li>
 <li class="toctree-l2"><a class="reference internal" href="output.html#xxx-ls-cisajscktalt-yyy-dat">xxx_ls_cisajscktalt_yyy.dat</a></li>
 </ul>
@@ -158,10 +174,10 @@
           </div>
         </div>
       </div>
-      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
         <div class="sphinxsidebarwrapper">
             <p class="logo"><a href="#">
-              <img class="logo" src="_static/mVMC.png" alt="Logo"/>
+              <img class="logo" src="_static/mVMC.png" alt="Logo of mVMC"/>
             </a></p>
   <div>
     <h4>次のトピックへ</h4>
@@ -175,7 +191,7 @@
             rel="nofollow">ソースコードを表示</a></li>
     </ul>
    </div>
-<div id="searchbox" style="display: none" role="search">
+<search id="searchbox" style="display: none" role="search">
   <h3 id="searchlabel">クイック検索</h3>
     <div class="searchformwrapper">
     <form class="search" action="search.html" method="get">
@@ -183,13 +199,13 @@
       <input type="submit" value="検索" />
     </form>
     </div>
-</div>
+</search>
 <script>document.getElementById('searchbox').style.display = "block"</script>
         </div>
       </div>
       <div class="clearer"></div>
     </div>
-    <div class="related" role="navigation" aria-label="related navigation">
+    <div class="related" role="navigation" aria-label="Related">
       <h3>ナビゲーション</h3>
       <ul>
         <li class="right" style="margin-right: 10px">
@@ -198,13 +214,13 @@
         <li class="right" >
           <a href="intro.html" title="What is mVMC?"
              >次へ</a> |</li>
-        <li class="nav-item nav-item-0"><a href="#">mVMC 1.4.0 ドキュメント</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="#">mVMC 1.5.0 ドキュメント</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">汎用多変数変分モンテカルロ法パッケージ mVMC マニュアル</a></li> 
       </ul>
     </div>
     <div class="footer" role="contentinfo">
     &#169; 著作権 2017, mVMC team.
-      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 7.1.2.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
     </div>
   </body>
 </html>

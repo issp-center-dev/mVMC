@@ -12,6 +12,7 @@
     W = 2
     L = 4
     model = "spin"
+    2Sz = 0
 
     lattice = "triangular lattice"
     //mu = 1.0
@@ -523,6 +524,8 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    (単位:度)。
    :math:`\vec{a}_0` 方向、 :math:`\vec{a}_1` 方向それぞれ別の位相因子を用いることが出来ます。
    １次元系では ``phase0`` のみ使用できます。
+   境界位相によってホッピング係数の虚部が非ゼロになる場合、通常の VMC 計算では
+   ``ComplexType = 1`` を指定してください。
    例えば、 :math:`i` サイトから :math:`j` サイトへのホッピングで、
    正の方向に境界をまたいだ場合には次のようになります。
 
@@ -568,7 +571,7 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
 -  ``NSPGaussLeg``
 
    **形式 :** int型
-   (1以上、デフォルト値は:math:`S_z` 保存系で ``2Sz=0`` の時は ``8``)
+   (1以上、デフォルト値は :math:`S_z` 保存系で ``2Sz=0`` の時は ``8``)
 
    **説明 :**
    スピン量子数射影の :math:`\beta` 積分( :math:`S^y` 回転)のGauss-Legendre求積法の分点数。
@@ -680,7 +683,27 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
 
    **形式 :** int型 (1以上、デフォルト値=1)
 
-   **説明 :** MPI内部並列を行う場合の並列数。
+   **説明 :** 1つの内部MPI並列グループに含まれるMPIプロセス数。
+   並列化の対象は計算段階で異なります。
+
+   サンプル生成段階 (``VMCMakeSample*``) では、パラメータ最適化計算と
+   物理量計算のどちらでも、量子数射影の添字を ``NQPFull`` 個の分点に
+   わたってこのグループ内のプロセスで分割します。ここで
+   ``NQPFull = NSPGaussLeg * NMPTrans * NQPOptTrans`` であり、
+   ``NQPOptTrans`` は ``OptTrans`` mode を使わない通常時は1です。
+
+   サンプル生成後の主評価段階 (``VMCMainCal*``) では、射影分点ではなく
+   モンテカルロサンプル (``NVMCSample``) を同じグループ内のプロセスで
+   分割します。各プロセスは担当サンプルについて全ての射影分点を評価
+   します。この段階は、パラメータ最適化計算ではSR量の集計、物理量計算
+   では物理量の集計に使われます。
+
+   ``NSplitSize`` は1以上である必要があります。全MPIプロセス数が
+   ``NSplitSize`` で割り切れない場合、最後のグループが小さくなり
+   load imbalance が起こり得ます。直接SRでは ``NStore=0`` と
+   ``NStore=1`` のどちらも ``NSplitSize > 1`` に対応しています。
+   SR-CG の stored :math:`O` 行列ベクトル積は内部MPI分割に対応していないため、
+   ``NSplitSize > 1`` の場合は ``NSRCG=0`` を指定してください。
 
 -  ``NStore``
 
@@ -688,6 +711,7 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
 
    **説明 :**
    期待値 :math:`\langle O_k O_l \rangle` を計算するとき行列-行列積にして高速化するオプション(1で機能On、モンテカルロサンプリング数に応じてメモリの消費が増大します [1]_)。
+   直接SR (``NSRCG=0``) では ``NSplitSize > 1`` と併用できます。
 
 -  ``NSRCG``
 
@@ -696,7 +720,9 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    **説明 :** SR法で連立一次方程式 :math:`Sx=g`
    を解くときに、 :math:`S`
    を陽に構築せずに解くことでメモリを削減する [2]_ オプション[NeuscammanUmrigarChan_ ](1で機能On,
-   ``NStore`` は1に固定されます)。
+   ``NStore`` は1に固定されます)。 ``NSRCG`` は ``NSplitSize > 1`` と併用できません。
+   この制限は内部MPI分割に固有のものです。 ``NSplitSize=1`` の場合、SR-CG は従来通り
+   stored :math:`O` 経路を内部で使用します。
 
 -  ``ComplexType``
 
@@ -704,12 +730,16 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    (``0`` もしくは ``1`` 、デフォルト値は :math:`S_z` 保存系では ``0`` 、非保存系では ``1``)
 
    **説明 :**
-   ``0`` のとき変分パラメータの実部のみを、 ``1`` のとき実部/虚部両方を最適化します。
+   ``0`` のとき実部のみを、``1`` のとき複素数に対応する変分パラメータの実部・虚部を最適化します。
+   生成する Gutzwiller・Jastrow パラメータはいずれの設定でも実数です。
+   例えば、実数ホッピングの Hubbard 鎖の通常の VMC 計算で ``phase0 = 90`` を使う場合は
+   ``ComplexType = 1`` が必要です。``phase0 = 0`` または ``phase0 = 180`` では
+   ホッピング係数は実数のままです。
 
 -  ``OutputMode``
 
    **形式 :** ``"none"``, ``"correlation"``, ``"full"`` のいずれか
-   (デフォルトは``correlation``)
+   (デフォルトは ``correlation``)
 
    **説明 :** 計算を行う相関関数を指定します。
    ``"none"`` の場合は相関関数を計算しません。

@@ -12,6 +12,7 @@ An example of input file for the standard mode is shown below:
     W = 2
     L = 4
     model = "spin"
+    2Sz = 0
 
     lattice = "triangular lattice"
     //mu = 1.0
@@ -403,8 +404,8 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    **Type :** Complex
 
    **Description :** (Hubbard and Kondo lattice model) The nearest
-   neighbor hoppings for each direction (see :num:`fig_chap04_1_lattice` -
-   :num:`fig_kagome` )
+   neighbor hoppings for each direction (see :num:`latticepng` -
+   :num:`kagomepng` )
    are specified with these parameters. If there is no bond dependence
    of the hoppings, the simplified parameter ``t`` is available to
    specify ``t0``, ``t1``, and ``t2`` as ``t0 = t1 = t2 = t``. If both
@@ -416,7 +417,7 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    **Type :** Complex
 
    **Description :** (Hubbard and Kondo lattice model) The second nearest
-   neighbor hoppings for each direction (see :num:`fig_chap04_1_lattice` - :num:`fig_kagome` )
+   neighbor hoppings for each direction (see :num:`latticepng` - :num:`kagomepng` )
    are specified with these parameter.
    If there is no bond dependence
    of the hoppings, the simplified parameter ``t'`` is available to
@@ -429,7 +430,7 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    **Type :** Complex
 
    **Description :** (Hubbard and Kondo lattice model) The third nearest
-   neighbor hoppings for each direction (see :num:`fig_chap04_1_lattice` - :num:`fig_kagome` )
+   neighbor hoppings for each direction (see :num:`latticepng` - :num:`kagomepng` )
    are specified with these parameter.
    If there is no bond dependence
    of the hoppings, the simplified parameter ``t''`` is available to
@@ -443,7 +444,7 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
 
    **Description :** (Hubbard and Kondo lattice model) The nearest
    neighbor offsite Coulomb integrals :math:`V` for each direction
-   (see :num:`fig_chap04_1_lattice` - :num:`fig_kagome` )
+   (see :num:`latticepng` - :num:`kagomepng` )
    are specified with these parameters. If there is no bond dependence
    of the offsite Coulomb integrals, the simplified parameter ``V`` is
    available to specify ``V0``, ``V1``, and ``V2`` as
@@ -456,7 +457,7 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    **Type :** Real
 
    **Description :** (Hubbard and Kondo lattice model) The second nearest
-   neighbor-offsite Coulomb integrals :math:`V'` for each direction (see :num:`fig_chap04_1_lattice` - :num:`fig_kagome` )
+   neighbor-offsite Coulomb integrals :math:`V'` for each direction (see :num:`latticepng` - :num:`kagomepng` )
    are specified with this parameter.
    If there is no bond dependence
    of the offsite Coulomb integrals, the simplified parameter ``V'`` is
@@ -470,7 +471,7 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    **Type :** Real
 
    **Description :** (Hubbard and Kondo lattice model) The third nearest
-   neighbor-offsite Coulomb integrals :math:`V'` for each direction (see :num:`fig_chap04_1_lattice` - :num:`fig_kagome` )
+   neighbor-offsite Coulomb integrals :math:`V'` for each direction (see :num:`latticepng` - :num:`kagomepng` )
    are specified with this parameter.
    If there is no bond dependence
    of the offsite Coulomb integrals, the simplified parameter ``V''`` is
@@ -582,7 +583,9 @@ Figs. :num:`latticepng` , :num:`honeycombpng` , :num:`kagomepng`
    the cell boundary with these parameter (unit: degree). These factors
    for the :math:`\vec{a}_0` direction and the :math:`\vec{a}_1`
    direction can be specified independently. For the one-dimensional
-   system, only ``phase0`` can be used. For example, a fopping from
+   system, only ``phase0`` can be used. If the phase gives a hopping
+   coefficient a nonzero imaginary part, set ``ComplexType = 1`` for
+   ordinary VMC. For example, a hopping from
    :math:`i`-th site to :math:`j`-th site through the cell boundary with
    the positive direction becomes as
 
@@ -749,7 +752,30 @@ Parameters for the numerical condition
 
    **Type :** int-type (Positive integer, default value: 1)
 
-   **Description :** The number of processes of MPI parallelization.
+   **Description :** The number of MPI processes in one inner MPI
+   parallel group. The parallelization target depends on the calculation
+   stage.
+
+   During sample generation (``VMCMakeSample*``), both parameter
+   optimization and physical-quantity calculations split the
+   quantum-number projection index over the ``NQPFull`` points in this
+   group. Here
+   ``NQPFull = NSPGaussLeg * NMPTrans * NQPOptTrans``, and
+   ``NQPOptTrans`` is 1 unless ``OptTrans`` mode is used.
+
+   After samples are generated, the main evaluation stage
+   (``VMCMainCal*``) splits Monte Carlo samples (``NVMCSample``), not
+   projection points. Each process evaluates all projection points for
+   its assigned samples. This stage accumulates SR quantities in
+   parameter optimization and observables in physical-quantity
+   calculations.
+
+   ``NSplitSize`` must be greater than or equal to 1. If the total number
+   of MPI processes is not divisible by ``NSplitSize``, the last group is
+   smaller and load imbalance can occur. Direct SR with ``NStore=0`` or
+   ``NStore=1`` supports ``NSplitSize > 1``. Set ``NSRCG=0`` for
+   ``NSplitSize > 1`` because the SR-CG stored :math:`O` matvec path does
+   not support the inner MPI split.
 
 -  ``NStore``
 
@@ -761,7 +787,8 @@ Parameters for the numerical condition
    usage from :math:`O(N_\text{p}^2)` to
    :math:`O(N_\text{p}^2) + O(N_\text{p}N_\text{MCS})`, where
    :math:`N_\text{p}` is the number of the variational parameters and
-   :math:`N_\text{MCS}` is the number of Monte Carlo sampling.
+   :math:`N_\text{MCS}` is the number of Monte Carlo sampling. For direct
+   SR (``NSRCG=0``), this option can be used with ``NSplitSize > 1``.
 
 -  ``NSRCG``
 
@@ -773,7 +800,10 @@ Parameters for the numerical condition
    This reduces the amount of memory usage from
    :math:`O(N_\text{p}^2) + O(N_\text{p}N_\text{MCS})` to
    :math:`O(N_\text{p}) + O(N_\text{p}N_\text{MCS})` when
-   :math:`N_\text{p} > N_\text{MCS}`.
+   :math:`N_\text{p} > N_\text{MCS}`. ``NSRCG`` cannot be combined with
+   ``NSplitSize > 1``. This restriction is specific to the inner MPI
+   split; when ``NSplitSize=1``, SR-CG still uses the stored
+   :math:`O` path internally.
 
 -  ``ComplexType``
 
@@ -781,9 +811,12 @@ Parameters for the numerical condition
    :math:`S_z`-conserved system and ``1`` for the
    :math:`S_z`-unconserved system.)
 
-   **Description :** If it is ``0``, only the real part of the
-   variational parameters are optimized. And the real and the imaginary
-   part of them are optimized if this parameter is ``1``.
+   **Description :** Use ``0`` to optimize real parts only, or ``1`` to optimize both parts
+   of parameters that support complex values. The generated Gutzwiller and
+   Jastrow parameters are real for both settings.
+   For example, an ordinary Hubbard chain with real hopping and
+   ``phase0 = 90`` requires ``ComplexType = 1``. With ``phase0 = 0`` or
+   ``phase0 = 180``, the hopping stays real.
 
 -  ``OutputMode``
 
