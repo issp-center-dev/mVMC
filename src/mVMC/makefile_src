@@ -15,32 +15,67 @@ ifneq ($(BLIS_ROOT),)
 endif
 
 OBJS = \
+	absolute_pfaffian.o \
+	gc_exact_sum.o \
+	classic_pfaffian_matrix.o \
+	classic_pfaffian_state.o \
+	classic_pfaffian_collective.o \
 	physcal_lanczos.o \
 	splitloop.o \
+	version.o \
 	vmcmain.o \
-	$(PFAPACK) $(SFMT) $(STDFACE) \
+	pfapack_c.o $(PFAPACK) $(SFMT) $(STDFACE) \
 	$(PFUPDATES) $(LTL2INV)
 
 SOURCES = \
+absolute_pfaffian.c \
+classic_pfaffian_matrix.c \
+classic_pfaffian_state.c \
+classic_pfaffian_collective.c \
+backflow.c \
+backflow_measure.c \
+backflow_nbody.c \
+backflow_nbody_scratch.c \
+backflow_nbody_oracle.c \
+backflow_pf.c \
+backflow_stable.c \
+backflow_slater.c \
+backflow_vmc.c \
 average.c \
 avevar.c \
 calgrn.c \
 calgrn_fsz.c \
+calgrn_gc.c \
 calham.c \
 calham_real.c \
 calham_fsz.c \
+calham_gc.c \
+gc_antiparallel.c \
+gc_antiparallel_input.c \
+gc_config.c \
+gc_component.c \
+gc_size.c \
+gc_exact_sum.c \
 gauleg.c \
 initfile.c \
+initial_sample.c \
 legendrepoly.c \
 locgrn.c \
 locgrn_real.c \
 locgrn_fsz.c \
+locgrn_gc.c \
 lslocgrn.c \
+lslocgrn_bf.c \
+lslocgrn_bf_fsz.c \
+lslocgrn_fsz.c \
 lslocgrn_real.c \
 matrix.c \
+matrix_gc.c \
+nbody_operator.c \
 parameter.c \
 pfupdate.c \
 pfupdate_fsz.c \
+pfupdate_gc.c \
 pfupdate_real.c \
 pfupdate_two_fcmp.c \
 pfupdate_two_fsz.c \
@@ -54,37 +89,62 @@ safempi_fcmp.c \
 setmemory.c \
 slater.c \
 slater_fsz.c \
+slater_gc.c \
 splitloop.c \
 stcopt_dposv.c \
 stcopt_pdposv.c \
 stcopt_cg.c \
 vmccal.c \
 vmccal_fsz.c \
+vmccal_gc.c \
 vmcdry.c \
 vmcmain.c \
 vmcclock.c \
 vmcmake.c \
 vmcmake_fsz.c \
 vmcmake_real.c \
+vmcmake_gc.c \
 workspace.c
 
 HEADERS = \
+./include/absolute_pfaffian.h \
+./include/classic_pfaffian_matrix.h \
+./include/classic_pfaffian_state.h \
+./include/classic_pfaffian_collective.h \
+./include/backflow.h \
+./include/backflow_nbody.h \
 ./include/average.h \
 ./include/avevar.h \
 ./include/calgrn.h \
 ./include/calham.h \
 ./include/calham_real.h \
+./include/gc_antiparallel.h \
+./include/gc_antiparallel_input.h \
+./include/gc_config.h \
+./include/gc_component.h \
+./include/gc_size.h \
+./include/gc_exact_sum.h \
 ./include/gauleg.h \
 ./include/global.h \
 ./include/initfile.h \
+./include/initial_sample.h \
 ./include/legendrepoly.h \
 ./include/locgrn.h \
+./include/locgrn_fsz.h \
+./include/locgrn_gc.h \
 ./include/locgrn_real.h \
 ./include/lslocgrn.h \
+./include/lslocgrn_bf.h \
+./include/lslocgrn_bf_fsz.h \
+./include/lslocgrn_fsz.h \
+./include/lslocgrn_status.h \
 ./include/lslocgrn_real.h \
 ./include/matrix.h \
+./include/matrix_gc.h \
+./include/nbody_operator.h \
 ./include/parameter.h \
 ./include/pfupdate.h \
+./include/pfupdate_gc.h \
 ./include/pfupdate_real.h \
 ./include/pfupdate_two_fcmp.h \
 ./include/pfupdate_two_real.h \
@@ -93,6 +153,7 @@ HEADERS = \
 ./include/qp.h \
 ./include/qp_real.h \
 ./include/readdef.h \
+./include/sector_projection.h \
 ./include/setmemory.h \
 ./include/slater.h \
 ./include/splitloop.h \
@@ -102,6 +163,7 @@ HEADERS = \
 ./include/vmccal.h \
 ./include/vmcmain.h \
 ./include/vmcmake.h \
+./include/vmcmake_gc.h \
 ./include/vmcmake_real.h \
 ./include/workspace.h
 
@@ -115,10 +177,13 @@ all :
 	$(MAKE)                   -f makefile_src vmcdry.out
 	$(MAKE) -C ../ComplexUHF  -f makefile_uhf
 
+pfapack_c.o: ../common/pfapack_c.f90
+	$(F90) $(FFLAGS) -c $< -o $@
+
 vmc.out : $(OBJS)
 	$(CXX) -o $@ $(OBJS) $(OPTION) $(CFLAGS) $(LIBS)
 
-vmcdry.out : vmcdry.o $(STDFACE)
+vmcdry.out : vmcdry.o version.o $(STDFACE)
 	$(CXX) -o $@ $^ $(OPTION) $(CFLAGS) $(LIBS)
 
 SUFFIXES: .o .c
@@ -137,5 +202,7 @@ clean :
 
 physcal_lanczos.o:$(SOURCES) $(HEADERS)
 splitloop.o:$(SOURCES) $(HEADERS)
+gc_exact_sum.o:./include/gc_exact_sum.h
+version.o:./include/version.h
 vmcdry.o:$(SOURCES) $(HEADERS)
 vmcmain.o:$(SOURCES) $(HEADERS)

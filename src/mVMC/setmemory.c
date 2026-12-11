@@ -14,10 +14,10 @@ the Free Software Foundation, either version 3 of the License, or
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details. 
+GNU General Public License for more details.
 
-You should have received a copy of the GNU General Public License 
-along with this program. If not, see http://www.gnu.org/licenses/. 
+You should have received a copy of the GNU General Public License
+along with this program. If not, see http://www.gnu.org/licenses/.
 */
 /*-------------------------------------------------------------
  * Variational Monte Carlo
@@ -28,19 +28,69 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 
 
 #include <complex.h>
+#include <limits.h>
+#include <stdint.h>
+#include "backflow.h"
+#include "gc_size.h"
 #include "global.h"
+#include "physcal_lanczos2.h"
 #include "setmemory.h"
 
 #ifndef _SRC_SETMEMORY
 #define _SRC_SETMEMORY
 
-void SetMemoryDef() {  
+static void *CheckedLanczos2Calloc(size_t count, size_t elementSize) {
+  void *result;
+  int rank = 0;
+  if (elementSize != 0 && count > SIZE_MAX / elementSize) {
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    if (rank == 0) {
+      fprintf(stderr, "Error: Lanczos2 allocation size overflow.\n");
+    }
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
+  result = calloc(count, elementSize);
+  if (result == NULL && count != 0) {
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    if (rank == 0) {
+      fprintf(stderr, "Error: failed to allocate Lanczos2 buffers.\n");
+    }
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
+  return result;
+}
+
+static void *CheckedDefMalloc(size_t count, size_t elementSize,
+                              const char *name) {
+  void *result;
+  int rank = 0;
+  if (elementSize != 0 && count > SIZE_MAX / elementSize) {
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    if (rank == 0) {
+      fprintf(stderr, "Error: allocation size overflow for %s.\n", name);
+    }
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
+  if (count == 0) return NULL;
+  result = malloc(count * elementSize);
+  if (result == NULL) {
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    if (rank == 0) {
+      fprintf(stderr, "Error: failed to allocate %s.\n", name);
+    }
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
+  return result;
+}
+
+void SetMemoryDef() {
   int i, j;
   int *pInt;
   double *pDouble;
 
   /* Int */
-  LocSpn = (int*)malloc(sizeof(int)*NTotalDefInt);
+  LocSpn = (int*)CheckedDefMalloc((size_t)NTotalDefInt, sizeof(int),
+                                  "definition integer tables");
   pInt = LocSpn + Nsite;
 
   Transfer = (int**)malloc(sizeof(int*)*NTransfer);
@@ -111,14 +161,14 @@ void SetMemoryDef() {
     pInt += Nsite;
     GeneralRBM_PhysLayerIdx = pInt;
     pInt += Nsite2;
-  
+
     ChargeRBM_HiddenLayerIdx = pInt;
     pInt += NneuronCharge;
     SpinRBM_HiddenLayerIdx = pInt;
     pInt += NneuronSpin;
     GeneralRBM_HiddenLayerIdx = pInt;
     pInt += NneuronGeneral;
-  
+
     ChargeRBM_PhysHiddenIdx = (int**)malloc(sizeof(int*)*Nsite);
     for(i=0;i<Nsite;i++) {
       ChargeRBM_PhysHiddenIdx[i] = pInt;
@@ -137,25 +187,7 @@ void SetMemoryDef() {
   }
 //RBM
 
- /*[s] For BackFlow */
-  if(NBackFlowIdx>0) {
-    PosBF = (int**)malloc(sizeof(int*)*Nsite);
-    for(i=0;i<Nsite;i++) {
-      PosBF[i] = pInt;
-      pInt += Nrange;
-    }
-    RangeIdx = (int**)malloc(sizeof(int*)*Nsite);
-    for(i=0;i<Nsite;i++) {
-      RangeIdx[i] = pInt;
-      pInt += Nsite;
-    }
-    BackFlowIdx = (int**)malloc(sizeof(int*)*Nsite*Nsite);
-    for(i=0;i<Nsite*Nsite;i++) {
-      BackFlowIdx[i] = pInt;
-      pInt += Nsite*Nsite;
-    }
-  }
-  /*[e] For BackFlow */
+  BFBindDefTables(&pInt);
 
   int NOrbit;
   iFlgOrbitalGeneral==0 ? (NOrbit=Nsite): (NOrbit=2*Nsite);
@@ -176,19 +208,22 @@ void SetMemoryDef() {
     }
   }
 
-  QPTrans = (int**)malloc(sizeof(int*)*NQPTrans);
+  QPTrans = (int**)CheckedDefMalloc((size_t)NQPTrans, sizeof(int*),
+                                    "QPTrans row pointers");
   for(i=0;i<NQPTrans;i++) {
     QPTrans[i] = pInt;
     pInt += Nsite;
   }
 
-  QPTransInv = (int**)malloc(sizeof(int*)*NQPTrans);
+  QPTransInv = (int**)CheckedDefMalloc((size_t)NQPTrans, sizeof(int*),
+                                       "QPTransInv row pointers");
   for(i=0;i<NQPTrans;i++) {
     QPTransInv[i] = pInt;
     pInt += Nsite;
   }
 
-  QPTransSgn = (int**)malloc(sizeof(int*)*NQPTrans);
+  QPTransSgn = (int**)CheckedDefMalloc((size_t)NQPTrans, sizeof(int*),
+                                       "QPTransSgn row pointers");
   for(i=0;i<NQPTrans;i++) {
     QPTransSgn[i] = pInt;
     pInt += Nsite;
@@ -212,6 +247,22 @@ void SetMemoryDef() {
     pInt += 8;
   }
 
+  NBodyGN = pInt;
+  pInt += NNBodyG;
+
+  NBodyGOffset = pInt;
+  pInt += NNBodyG;
+
+  if (NBodyGTotalFactors > 0) {
+    NBodyGIdx = (int**)malloc(sizeof(int*)*NBodyGTotalFactors);
+    for(i=0;i<NBodyGTotalFactors;i++) {
+      NBodyGIdx[i] = pInt;
+      pInt += 4;
+    }
+  } else {
+    NBodyGIdx = NULL;
+  }
+
   LatticeIdx = (int**)malloc(sizeof(int*)*Nsite);
   for(i=0;i<Nsite;i++) {
     LatticeIdx[i] = pInt;
@@ -223,20 +274,66 @@ void SetMemoryDef() {
     TwistIdx[i] = pInt;
     pInt += 2*Nsite*2;
   }
-  
+
   InterAll = (int**)malloc(sizeof(int*)*NInterAll);
   for(i=0;i<NInterAll;i++) {
     InterAll[i] = pInt;
     pInt += 8;
   }
 
-  QPOptTrans = (int**)malloc(sizeof(int*)*NQPOptTrans);
+  LsTransfer = (int**)CheckedDefMalloc((size_t)NLsTransfer, sizeof(int*),
+                                       "LsTransfer row pointers");
+  for(i=0;i<NLsTransfer;i++) {
+    LsTransfer[i] = pInt;
+    pInt += 4;
+  }
+
+  LsInterAll = (int**)CheckedDefMalloc((size_t)NLsInterAll, sizeof(int*),
+                                       "LsInterAll row pointers");
+  for(i=0;i<NLsInterAll;i++) {
+    LsInterAll[i] = pInt;
+    pInt += 8;
+  }
+
+  NBodyInterAllN = pInt;
+  pInt += NNBodyInterAll;
+
+  NBodyInterAllOffset = pInt;
+  pInt += NNBodyInterAll;
+
+  if (NBodyInterAllTotalFactors > 0) {
+    NBodyInterAllIdx = (int**)malloc(sizeof(int*)*NBodyInterAllTotalFactors);
+    for(i=0;i<NBodyInterAllTotalFactors;i++) {
+      NBodyInterAllIdx[i] = pInt;
+      pInt += 4;
+    }
+  } else {
+    NBodyInterAllIdx = NULL;
+  }
+
+  AnomalousTerm = (int**)CheckedDefMalloc(
+      (size_t)NAnomalousTerm, sizeof(int*), "AnomalousTerm row pointers");
+  for(i=0;i<NAnomalousTerm;i++) {
+    AnomalousTerm[i] = pInt;
+    pInt += 5;
+  }
+
+  AnomalousG = (int**)CheckedDefMalloc(
+      (size_t)NAnomalousG, sizeof(int*), "AnomalousG row pointers");
+  for(i=0;i<NAnomalousG;i++) {
+    AnomalousG[i] = pInt;
+    pInt += 5;
+  }
+
+  QPOptTrans = (int**)CheckedDefMalloc((size_t)NQPOptTrans, sizeof(int*),
+                                       "QPOptTrans row pointers");
   for(i=0;i<NQPOptTrans;i++) {
     QPOptTrans[i] = pInt;
     pInt += Nsite;
   }
 
-  QPOptTransSgn = (int**)malloc(sizeof(int*)*NQPOptTrans);
+  QPOptTransSgn = (int**)CheckedDefMalloc((size_t)NQPOptTrans, sizeof(int*),
+                                          "QPOptTransSgn row pointers");
   for(i=0;i<NQPOptTrans;i++) {
     QPOptTransSgn[i] = pInt;
     pInt += Nsite;
@@ -244,11 +341,29 @@ void SetMemoryDef() {
 
   OptFlag = pInt;
 
-  ParaTransfer = (double complex*)malloc(sizeof(double complex)*(NTransfer+NInterAll));  
+  ParaTransfer = (double complex*)malloc(sizeof(double complex)*(NTransfer+NInterAll));
   ParaInterAll = ParaTransfer+NTransfer;
+  ParaLsTransfer = (double complex*)CheckedDefMalloc(
+      (size_t)NLsTransfer + (size_t)NLsInterAll, sizeof(double complex),
+      "independent Lanczos parameters");
+  ParaLsInterAll = ParaLsTransfer == NULL ? NULL : ParaLsTransfer+NLsTransfer;
+  if (NNBodyInterAll > 0) {
+    ParaNBodyInterAll = (double complex*)malloc(sizeof(double complex)*NNBodyInterAll);
+  } else {
+    ParaNBodyInterAll = NULL;
+  }
+  if (NAnomalousTerm > 0) {
+    ParaAnomalousTerm = (double complex*)GCCheckedMalloc(
+        GCCheckedMulSize(sizeof(double complex),
+                         GCNonnegativeSize(NAnomalousTerm,
+                                           "NAnomalousTerm")),
+        "ParaAnomalousTerm");
+  } else {
+    ParaAnomalousTerm = NULL;
+  }
 
   ParaCoulombIntra = (double*)malloc(sizeof(double)*(NTotalDefDouble));
-  pDouble = ParaCoulombIntra +NCoulombIntra; 
+  pDouble = ParaCoulombIntra +NCoulombIntra;
 
   ParaCoulombInter = pDouble;
   pDouble += NCoulombInter;
@@ -261,7 +376,7 @@ void SetMemoryDef() {
 
   ParaExchangeCoupling = pDouble;
   pDouble +=  NExchangeCoupling;
-  
+
 //  ParaQPTrans = pDouble;
 //  pDouble +=  NQPTrans;
 
@@ -272,7 +387,8 @@ void SetMemoryDef() {
   }
 
   ParaQPOptTrans = pDouble;
-  ParaQPTrans = (double complex*)malloc(sizeof(double complex)*(NQPTrans));
+  ParaQPTrans = (double complex*)CheckedDefMalloc(
+      (size_t)NQPTrans, sizeof(double complex), "ParaQPTrans");
 
   return;
 }
@@ -280,15 +396,24 @@ void SetMemoryDef() {
 void FreeMemoryDef() {
   int i, rank;
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-  if (rank==0 && NCisAjsCktAlt>0) {
+  if (rank == 0 && iOneBodyGIdx != NULL) {
     for(i=0;i<2*Nsite;i++)
       free(iOneBodyGIdx[i]);
     free(iOneBodyGIdx);
-  } 
+    iOneBodyGIdx = NULL;
+  }
 
   free(QPOptTransSgn);
   free(QPOptTrans);
+  free(ParaNBodyInterAll);
+  free(NBodyInterAllIdx);
+  free(ParaAnomalousTerm);
+  free(AnomalousG);
+  free(AnomalousTerm);
   free(InterAll);
+  free(LsInterAll);
+  free(LsTransfer);
+  free(NBodyGIdx);
   free(CisAjsCktAltDCIdx);
   free(CisAjsCktAltIdx);
   free(CisAjsIdx);
@@ -302,6 +427,7 @@ void FreeMemoryDef() {
   free(SpinJastrowIdx);
   free(JastrowIdx);
   free(ParaTransfer);
+  free(ParaLsTransfer);
   free(ParaCoulombIntra);
   free(ParaQPTrans);
   free(ExchangeCoupling);
@@ -310,9 +436,7 @@ void FreeMemoryDef() {
   free(CoulombInter);
   free(Transfer);
   free(LocSpn);
-  free(PosBF);
-  free(RangeIdx);
-  free(BackFlowIdx);
+  BFFreeDefTables();
   /* outer pointer arrays for lattice / twist; row storage is pool-allocated */
   free(LatticeIdx);
   free(TwistIdx);
@@ -320,12 +444,47 @@ void FreeMemoryDef() {
   return;
 }
 
-void SetMemory() {
+void SetMemory(MPI_Comm comm) {
   int i;
+  int bfWorkIntCount;
+  size_t nbfwork;
+  size_t npara;
+  size_t nproj;
+  size_t nqp;
+  size_t nfix;
+  size_t ngauss;
+  size_t qpCount;
+  size_t nsite2;
+  size_t nsizeMax;
+  size_t nsample;
+  size_t sampleActiveCount;
+  size_t sampleSiteCount;
+  size_t sampleProjCount;
+  size_t packCount;
+  size_t slaterBlock;
+  size_t slaterCount;
+  size_t invBlock;
+  size_t invMatrixCount;
+  size_t invCount;
+
+  npara = GCNonnegativeSize(NPara, "NPara");
+  nproj = GCNonnegativeSize(NProj, "NProj");
+  nqp = GCNonnegativeSize(NQPFull, "NQPFull");
+  nfix = GCNonnegativeSize(NQPFix, "NQPFix");
+  ngauss = GCNonnegativeSize(NSPGaussLeg, "NSPGaussLeg");
+  qpCount = GCCheckedAddSize(GCCheckedAddSize(nqp, nfix),
+                             GCCheckedMulSize(5, ngauss));
+  nsite2 = GCNonnegativeSize(Nsite2, "Nsite2");
+  nsizeMax = GCNonnegativeSize(NsizeMax, "NsizeMax");
+  nsample = GCNonnegativeSize(NVMCSample, "NVMCSample");
+  sampleActiveCount = GCCheckedMulSize(nsample, nsizeMax);
+  sampleSiteCount = GCCheckedMulSize(nsample, nsite2);
+  sampleProjCount = GCCheckedMulSize(nsample, nproj);
 
   /***** Variational Parameters *****/
   //printf("DEBUG:opt=%d %d %d %d %d Ne=%d\n", AllComplexFlag,NPara,NProj,NSlater,NOrbitalIdx,Ne);
-  Para     = (double complex*)malloc(sizeof(double complex)*(NPara));
+  Para = (double complex *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(double complex), npara), "Para");
 
   Proj     = Para;
   RBM      = Para + NProj;
@@ -334,49 +493,51 @@ void SetMemory() {
   OptTrans = Para + NProj + FlagRBM*NRBM + NProjBF + NSlater;
 
   /***** Electron Configuration ******/
-  EleIdx            = (int*)malloc(sizeof(int)*( NVMCSample*2*Ne ));
-  EleCfg            = (int*)malloc(sizeof(int)*( NVMCSample*2*Nsite ));
-  EleNum            = (int*)malloc(sizeof(int)*( NVMCSample*2*Nsite ));
-  EleProjCnt        = (int*)malloc(sizeof(int)*( NVMCSample*NProj ));
-//[s] MERGE BY TM
-  EleSpn            = (int*)malloc(sizeof(int)*( NVMCSample*2*Ne ));//fsz
-//[e] MERGE BY TM
-    logSqPfFullSlater = (double*)malloc(sizeof(double)*(NVMCSample));
-  //EleProjBFCnt = (int*)malloc(sizeof(int)*( NVMCSample*4*4*Nsite*Nrange));
-  if (NBackFlowIdx > 0) {
-    EleProjBFCnt = (int*)malloc(sizeof(int)*( NVMCSample*4*4*Nsite*Nrange));
-    SmpSltElmBF_real = (double *)malloc(sizeof(double)*(NVMCSample*NQPFull*(2*Nsite)*(2*Nsite)));
-    SmpEta = (double*)malloc(sizeof(double*)*NVMCSample*NQPFull*Nsite*Nsite);
-    SmpEtaFlag = (int*)malloc(sizeof(int*)*NVMCSample*NQPFull*Nsite*Nsite);
-        SlaterElmBF_real = (double*)malloc( sizeof(double)*(NQPFull*(2*Nsite)*(2*Nsite)) );
-    eta = (double complex**)malloc(sizeof(double complex*)*Nsite);
-      for(i=0;i<Nsite;i++) {
-          eta[i] = (double complex*)malloc(sizeof(double complex)*Nsite);
-      }
-      etaFlag = (int**)malloc(sizeof(int*)*Nsite);
-      for(i=0;i<Nsite;i++) {
-          etaFlag[i] = (int*)malloc(sizeof(int)*Nsite);
-      }
-      BFSubIdx = (int**)malloc(sizeof(int*)*NrangeIdx);
-      for(i=0;i<NrangeIdx;i++) {
-          BFSubIdx[i] = (int*)malloc(sizeof(int)*NrangeIdx);
-      }
+  EleIdx = (int *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(int), sampleActiveCount), "EleIdx");
+  EleCfg = (int *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(int), sampleSiteCount), "EleCfg");
+  EleNum = (int *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(int), sampleSiteCount), "EleNum");
+  EleProjCnt = (int *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(int), sampleProjCount), "EleProjCnt");
+  if (FlagGrandCanonical != 0) {
+    EleNumSample = (int *)GCCheckedMalloc(
+        GCCheckedMulSize(sizeof(int), nsample), "EleNumSample");
+  } else {
+    EleNumSample = NULL;
   }
-
-  TmpEleIdx         = (int*)malloc(sizeof(int)*(2*Ne+2*Nsite+2*Nsite+NProj+2*Ne));//fsz
-  TmpEleCfg         = TmpEleIdx + 2*Ne;
-  TmpEleNum         = TmpEleCfg + 2*Nsite;
-  TmpEleProjCnt     = TmpEleNum + 2*Nsite;
 //[s] MERGE BY TM
-  TmpEleSpn         = TmpEleProjCnt + NProj; //fsz
-  TmpEleProjBFCnt = TmpEleProjCnt + NProj;
+  EleSpn = (int *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(int), sampleActiveCount), "EleSpn");
+//[e] MERGE BY TM
+  logSqPfFullSlater = (double *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(double), nsample), "logSqPfFullSlater");
+  BFAllocRuntime(comm);
+  bfWorkIntCount = BFWorkIntCount();
+  nbfwork = GCNonnegativeSize(bfWorkIntCount, "BF workspace count");
+  packCount = GCCheckedAddSize(nsizeMax, nsite2);
+  packCount = GCCheckedAddSize(packCount, nsite2);
+  packCount = GCCheckedAddSize(packCount, nproj);
+  packCount = GCCheckedAddSize(packCount, nbfwork);
+  packCount = GCCheckedAddSize(packCount, nsizeMax);
+
+  TmpEleIdx = (int *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(int), packCount), "temporary electron pack");
+  TmpEleCfg = TmpEleIdx + nsizeMax;
+  TmpEleNum = TmpEleCfg + nsite2;
+  TmpEleProjCnt = TmpEleNum + nsite2;
+//[s] MERGE BY TM
+  TmpEleProjBFCnt = (nbfwork > 0) ? TmpEleProjCnt + nproj : NULL;
+  TmpEleSpn = TmpEleProjCnt + nproj + nbfwork;
 //[e] MERGE BY TM
 
-  BurnEleIdx        = (int*)malloc(sizeof(int)*(2*Ne+2*Nsite+2*Nsite+NProj+2*Ne)); //fsz
-  BurnEleCfg        = BurnEleIdx + 2*Ne;
-  BurnEleNum        = BurnEleCfg + 2*Nsite;
-  BurnEleProjCnt    = BurnEleNum + 2*Nsite;
-  BurnEleSpn        = BurnEleProjCnt + NProj; //fsz
+  BurnEleIdx = (int *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(int), packCount), "burn-in electron pack");
+  BurnEleCfg = BurnEleIdx + nsizeMax;
+  BurnEleNum = BurnEleCfg + nsite2;
+  BurnEleProjCnt = BurnEleNum + nsite2;
+  BurnEleSpn = BurnEleProjCnt + nproj + nbfwork;
 
 //RBM
   if (FlagRBM) {
@@ -387,40 +548,34 @@ void SetMemory() {
 //RBM
 
   /***** Slater Elements ******/
-  SlaterElm = (double complex*)malloc( sizeof(double complex)*(NQPFull*(2*Nsite)*(2*Nsite)) );
-  InvM = (double complex*)malloc( sizeof(double complex)*(NQPFull*(Nsize*Nsize+1)) );
-  PfM = InvM + NQPFull*Nsize*Nsize;
+  slaterBlock = GCCheckedMulSize(nsite2, nsite2);
+  slaterCount = GCCheckedMulSize(nqp, slaterBlock);
+  invBlock = GCCheckedMulSize(nsizeMax, nsizeMax);
+  invMatrixCount = GCCheckedMulSize(nqp, invBlock);
+  invCount = GCCheckedAddSize(invMatrixCount, nqp);
+  SlaterElm = (double complex *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(double complex), slaterCount), "SlaterElm");
+  InvM = (double complex *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(double complex), invCount), "InvM/PfM");
+  PfM = InvM + invMatrixCount;
 // for real TBC
   if (AllComplexFlag == 0){
-    SlaterElm_real = (double*)malloc(sizeof(double)*(NQPFull*(2*Nsite)*(2*Nsite)) );
-    InvM_real      = (double*)malloc(sizeof(double)*(NQPFull*(Nsize*Nsize+1)) );
-    PfM_real       = InvM_real + NQPFull*Nsize*Nsize;
-  }
-
-  if (FlagRBM) {
-    SlaterElmBF_real = (double*)malloc( sizeof(double)*(NQPFull*(2*Nsite)*(2*Nsite)) );
-    eta = (double complex**)malloc(sizeof(double complex*)*Nsite);
-    for(i=0;i<Nsite;i++) {
-      eta[i] = (double complex*)malloc(sizeof(double complex)*Nsite);
-    }
-    etaFlag = (int**)malloc(sizeof(int*)*Nsite);
-    for(i=0;i<Nsite;i++) {
-      etaFlag[i] = (int*)malloc(sizeof(int)*Nsite);
-    }
-    BFSubIdx = (int**)malloc(sizeof(int*)*NrangeIdx);
-    for(i=0;i<NrangeIdx;i++) {
-      BFSubIdx[i] = (int*)malloc(sizeof(int)*NrangeIdx);
-    }
+    SlaterElm_real = (double *)GCCheckedMalloc(
+        GCCheckedMulSize(sizeof(double), slaterCount), "SlaterElm_real");
+    InvM_real = (double *)GCCheckedMalloc(
+        GCCheckedMulSize(sizeof(double), invCount), "InvM/PfM_real");
+    PfM_real = InvM_real + invMatrixCount;
   }
 
   /***** Quantum Projection *****/
-  QPFullWeight = (double complex*)malloc(sizeof(double complex)*(NQPFull+NQPFix+5*NSPGaussLeg));
-  QPFixWeight= QPFullWeight + NQPFull;
-  SPGLCos    = QPFullWeight + NQPFull + NQPFix;
-  SPGLSin    = SPGLCos + NSPGaussLeg;
-  SPGLCosSin = SPGLCos + 2*NSPGaussLeg;
-  SPGLCosCos = SPGLCos + 3*NSPGaussLeg;
-  SPGLSinSin = SPGLCos + 4*NSPGaussLeg;
+  QPFullWeight = (double complex *)GCCheckedMalloc(
+      GCCheckedMulSize(sizeof(double complex), qpCount), "QP weights/spin nodes");
+  QPFixWeight= QPFullWeight + nqp;
+  SPGLCos    = QPFixWeight + nfix;
+  SPGLSin    = SPGLCos + ngauss;
+  SPGLCosSin = SPGLSin + ngauss;
+  SPGLCosCos = SPGLCosSin + ngauss;
+  SPGLSinSin = SPGLCosCos + ngauss;
 
   /***** Stocastic Reconfiguration *****/
   if(NVMCCalMode==0){
@@ -449,7 +604,9 @@ void SetMemory() {
       }
     }
 
-    if(NSRCG==1 || NStoreO!=0){
+    /* The stored-O path is taken whenever NSRCG!=0 or NStoreO!=0
+     * (vmccal.c / vmccal_fsz.c), so allocate under the same condition. */
+    if(NSRCG!=0 || NStoreO!=0){
       //if(AllComplexFlag==0 && iFlgOrbitalGeneral==0){ //real & sz=0
       if(AllComplexFlag==0){ //real & sz=0
         SROptO_Store_real = (double *)malloc(sizeof(double)*(SROptSize*NVMCSample) );
@@ -470,8 +627,20 @@ void SetMemory() {
     LocalCisAjs = PhysTwist + NTwist;
     //LocalCisAjs = PhysCisAjsCktAltDC + NCisAjsCktAltDC;
     LocalCisAjsCktAltDC = LocalCisAjs + NCisAjs;
+    if (NNBodyG > 0) {
+      PhysNBodyG = (double complex*)malloc(sizeof(double complex)*NNBodyG);
+    } else {
+      PhysNBodyG = NULL;
+    }
+    if (NAnomalousG > 0) {
+      PhysAnomalousG = (double complex*)GCCheckedMalloc(
+          GCCheckedMulSize(sizeof(double complex), (size_t)NAnomalousG),
+          "PhysAnomalousG");
+    } else {
+      PhysAnomalousG = NULL;
+    }
 
-    if(NLanczosMode>0){
+    if(NLanczosMode>0 && NLanczosStep==1){
       QQQQ = (double complex*)malloc(sizeof(double complex)
         *(NLSHam*NLSHam*NLSHam*NLSHam + NLSHam*NLSHam) );
       LSLQ = QQQQ + NLSHam*NLSHam*NLSHam*NLSHam;
@@ -495,6 +664,60 @@ void SetMemory() {
 
       }
     }
+    if(NLanczosMode>0){
+      size_t sampleCount;
+      if(NVMCSample <= 0 ||
+         (size_t)NVMCSample >
+             SIZE_MAX / POWER_LANCZOS_SUPPORT_SAMPLE_WIDTH ||
+         NVMCSample >
+             INT_MAX / POWER_LANCZOS_SUPPORT_SAMPLE_WIDTH) {
+        int rank = 0;
+        MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+        if(rank == 0) {
+          fprintf(stderr,
+                  "Error: power-Lanczos support audit requires a positive "
+                  "representable sample count.\n");
+        }
+        MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+      }
+      PowerLanczosSupportSampleCapacity = NVMCSample;
+      sampleCount = (size_t)PowerLanczosSupportSampleCapacity;
+      PowerLanczosSupportSampleData = (double*)CheckedLanczos2Calloc(
+          sampleCount * POWER_LANCZOS_SUPPORT_SAMPLE_WIDTH,
+          sizeof(double));
+    }
+    if(NLanczosMode>0 && NLanczosStep==2){
+      const size_t sampleCount = (size_t)NVMCSample;
+      if(NVMCSample <= 0) {
+        int rank = 0;
+        MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+        if(rank == 0) {
+          fprintf(stderr,
+                  "Error: Lanczos2 requires a positive NVMCSample.\n");
+        }
+        MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+      }
+      if(AllComplexFlag==0){
+        LS2Moment_real = (double*)CheckedLanczos2Calloc(
+            LANCZOS2_MOMENT_COUNT + LANCZOS2_POWER_COUNT,
+            sizeof(double));
+        LS2LocalPower_real = LS2Moment_real + LANCZOS2_MOMENT_COUNT;
+        LS2SamplePower_real = (double*)CheckedLanczos2Calloc(
+            sampleCount * LANCZOS2_POWER_COUNT, sizeof(double));
+      }else{
+        LS2Moment = (double complex*)CheckedLanczos2Calloc(
+            LANCZOS2_MOMENT_COUNT + LANCZOS2_POWER_COUNT,
+            sizeof(double complex));
+        LS2LocalPower = LS2Moment + LANCZOS2_MOMENT_COUNT;
+        LS2SamplePower = (double complex*)CheckedLanczos2Calloc(
+            sampleCount * LANCZOS2_POWER_COUNT,
+            sizeof(double complex));
+      }
+      LS2SampleWeight = (double*)CheckedLanczos2Calloc(
+          sampleCount, sizeof(double));
+      LS2SampleValid = (unsigned char*)CheckedLanczos2Calloc(
+          sampleCount, sizeof(unsigned char));
+    }
   }
 
   initializeWorkSpaceAll();
@@ -506,13 +729,26 @@ void FreeMemory() {
 
   if(NVMCCalMode==1){
     free(PhysCisAjs);
-    if(NLanczosMode>0){
+    free(PhysNBodyG);
+    free(PhysAnomalousG);
+    if(NLanczosMode>0 && NLanczosStep==1){
       free(QQQQ);
       free(QQQQ_real);
       if(NLanczosMode>1){
         free(QCisAjsQ);
         free(QCisAjsQ_real);
       }
+    }
+    if(NLanczosMode>0 && NLanczosStep==2){
+      free(LS2Moment);
+      free(LS2Moment_real);
+      free(LS2SamplePower);
+      free(LS2SamplePower_real);
+      free(LS2SampleWeight);
+      free(LS2SampleValid);
+    }
+    if(NLanczosMode>0){
+      free(PowerLanczosSupportSampleData);
     }
   }
 
@@ -523,7 +759,7 @@ void FreeMemory() {
     if (AllComplexFlag == 0){
         free(SROptOO_real);
     }
-    if(NSRCG==1 || NStoreO!=0){
+    if(NSRCG!=0 || NStoreO!=0){
       if(AllComplexFlag==0){ //real & sz=0
         free(SROptO_Store_real);
       }else{
@@ -541,6 +777,7 @@ void FreeMemory() {
     free(InvM_real);
     free(SlaterElm_real);
   }
+  BFFreeRuntime();
 
   free(BurnEleIdx);
   free(TmpEleIdx);
@@ -548,6 +785,7 @@ void FreeMemory() {
   free(EleProjCnt);
   free(EleIdx);
   free(EleNum);
+  free(EleNumSample);
   free(EleSpn);
   free(EleCfg);
 

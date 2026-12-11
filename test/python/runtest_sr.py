@@ -110,7 +110,7 @@ if array_calc_sr.shape != array_calc_cg.shape:
 abs_diff = np.abs(array_calc_sr - array_calc_cg)
 mean_abs_diff = np.mean(abs_diff)
 max_abs_diff = np.max(abs_diff)
-if mean_abs_diff >= 1e-8:
+if not np.isfinite(mean_abs_diff) or mean_abs_diff >= 1e-8:
     print("SR-CG mismatch: mean_abs_diff={:.3e}, max_abs_diff={:.3e}".format(mean_abs_diff, max_abs_diff))
     result = -1
 

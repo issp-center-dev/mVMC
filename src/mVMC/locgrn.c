@@ -14,10 +14,10 @@ the Free Software Foundation, either version 3 of the License, or
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details. 
+GNU General Public License for more details.
 
-You should have received a copy of the GNU General Public License 
-along with this program. If not, see http://www.gnu.org/licenses/. 
+You should have received a copy of the GNU General Public License
+along with this program. If not, see http://www.gnu.org/licenses/.
 */
 /*-------------------------------------------------------------
  * Variational Monte Carlo
@@ -32,9 +32,10 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #include "pfupdate.h"
 #include "pfupdate_two_fcmp.h"
 #include "qp.h"
+#include "sector_projection.h"
 
 double complex calculateNewPfMN_child(const int qpidx, const int n, const int *msa, const int *rsa,
-                              const int *eleIdx, double complex *buffer);
+                              const int *eleIdx, double complex *buffer, double *rwork);
 
 /* Calculate 1-body Green function <CisAjs> */
 /* buffer size = NQPFull */
@@ -47,12 +48,7 @@ double complex GreenFunc1(const int ri, const int rj, const int s, const double 
 
   if(ri==rj) return eleNum[ri+s*Nsite];
   if(eleNum[ri+s*Nsite]==1 || eleNum[rj+s*Nsite]==0) return 0.0;
-  if(NExUpdatePath==4 || NExUpdatePath==5){ //For t-J
-    if(eleNum[ri+(1-s)*Nsite]==1) return 0.0;
-  }
-  if(NExUpdatePath==6) { /* doublon-only: hopping would break doublon at source site */
-    if(eleNum[rj+(1-s)*Nsite]==1) return 0.0;
-  }
+  if(!IsSectorPreserved_1hopPre(ri,rj,s,eleNum)) return 0.0;
 
   mj = eleCfg[rj+s*Nsite];
   msj = mj + s*Ne;
@@ -164,18 +160,7 @@ double complex GreenFunc2(const int ri, const int rj, const int rk, const int rl
     UpdateRBMCnt(rj, ri, s, rbmCntNew, rbmCntNew, eleNum);
   }
 
-  int invalidUpdate = 0;
-  if(NExUpdatePath==4 || NExUpdatePath==5){ //For t-J
-    int doublon_i = eleNum[ri + s*Nsite] * eleNum[ri + (1-s)*Nsite];
-    int doublon_k = eleNum[rk + t*Nsite] * eleNum[rk + (1-t)*Nsite];
-    invalidUpdate = (doublon_i==1 || doublon_k==1);
-  }else if(NExUpdatePath==6){ /* For doublon-only: final state must remain empty/doublon-only */
-    invalidUpdate = (eleNum[ri] != eleNum[ri+Nsite] ||
-                     eleNum[rj] != eleNum[rj+Nsite] ||
-                     eleNum[rk] != eleNum[rk+Nsite] ||
-                     eleNum[rl] != eleNum[rl+Nsite]);
-  }
-  if(invalidUpdate) {
+  if(!IsSectorStateAllowed(eleNum)) {
     /* revert hopping */
     eleIdx[mtl] = rl;
     eleNum[rtl] = 1;
@@ -207,8 +192,6 @@ double complex GreenFunc2(const int ri, const int rj, const int rk, const int rl
 }
 
 
-// ignore GreenFuncN: to be added
-
 /* Calculate n-body Green function */
 /* <phi| c1 a1 c2 a2 ... cn an |x> */
 /* c_k = c_rsi[k], a_k = a_rsj[k] */
@@ -219,7 +202,8 @@ double complex GreenFunc2(const int ri, const int rj, const int rk, const int rl
 
 double complex GreenFuncN(const int n, int *rsi, int *rsj, const double complex ip,
                   int *eleIdx, const int *eleCfg, int *eleNum, const int *eleProjCnt,
-                  const double complex *rbmCnt, double complex *rbmCntNew, double complex *buffer, int *bufferInt){
+                  const double complex *rbmCnt, double complex *rbmCntNew,
+                  double complex *buffer, int *bufferInt, double *rwork){
   int ri,rj,rk,rl,si,sj,sk,mj;
   int k,l,m,rsk;
   double complex z,x;
@@ -265,7 +249,7 @@ double complex GreenFuncN(const int n, int *rsi, int *rsj, const double complex 
           rsi[m] = rsi[m+1];
           rsj[m] = rsj[m+1];
         }
-        return GreenFuncN(n-1,rsi,rsj,ip,eleIdx,eleCfg,eleNum,eleProjCnt,rbmCnt,rbmCntNew,buffer,bufferInt);
+        return GreenFuncN(n-1,rsi,rsj,ip,eleIdx,eleCfg,eleNum,eleProjCnt,rbmCnt,rbmCntNew,buffer,bufferInt,rwork);
       }
       /* rsj[k] == rsj[l] */
       if(rsk==rsj[l]) return 0;
@@ -281,7 +265,7 @@ double complex GreenFuncN(const int n, int *rsi, int *rsj, const double complex 
         rsi[m] = rsi[m+1];
         rsj[m] = rsj[m+1];
       }
-      return GreenFuncN(n-1,rsi,rsj,ip,eleIdx,eleCfg,eleNum,eleProjCnt,rbmCnt,rbmCntNew,buffer,bufferInt);
+      return GreenFuncN(n-1,rsi,rsj,ip,eleIdx,eleCfg,eleNum,eleProjCnt,rbmCnt,rbmCntNew,buffer,bufferInt,rwork);
     }
     for(l=k+1;l<n;l++) {
       /* rsi[k] == rsi[l] */
@@ -293,7 +277,7 @@ double complex GreenFuncN(const int n, int *rsi, int *rsj, const double complex 
           rsi[m] = rsi[m+1];
           rsj[m] = rsj[m+1];
         }
-        return (-1.0)*GreenFuncN(n-1,rsi,rsj,ip,eleIdx,eleCfg,eleNum,eleProjCnt,rbmCnt,rbmCntNew,buffer,bufferInt);
+        return (-1.0)*GreenFuncN(n-1,rsi,rsj,ip,eleIdx,eleCfg,eleNum,eleProjCnt,rbmCnt,rbmCntNew,buffer,bufferInt,rwork);
       }
     }
     /* check electron number */
@@ -314,6 +298,18 @@ double complex GreenFuncN(const int n, int *rsi, int *rsj, const double complex 
     eleNum[rsi[k]] = 1;
   }
 
+  /* sector check for doublon-only / t-J: bra-side P in P H P H P */
+  if(!IsSectorStateAllowed(eleNum)) {
+    #pragma loop noalias
+    for(k=0;k<n;k++) {
+      rj = rsj[k]%Nsite;
+      eleIdx[msj[k]] = rj;
+      eleNum[rsj[k]] = 1;
+      eleNum[rsi[k]] = 0;
+    }
+    return 0.0;
+  }
+
   MakeProjCnt(projCntNew,eleNum);
   x = ProjRatio(projCntNew,eleProjCnt);
   if (FlagRBM) {
@@ -323,7 +319,7 @@ double complex GreenFuncN(const int n, int *rsi, int *rsj, const double complex 
 
   /* calculateNewPfM */
   for(qpidx=0;qpidx<NQPFull;qpidx++) {
-    pfMNew[qpidx] = calculateNewPfMN_child(qpidx,n,msj,rsj,eleIdx,bufV);
+    pfMNew[qpidx] = calculateNewPfMN_child(qpidx,n,msj,rsj,eleIdx,bufV,rwork);
   }
   z = CalculateIP_fcmp(pfMNew, 0, NQPFull, MPI_COMM_SELF);
 
@@ -343,7 +339,7 @@ double complex GreenFuncN(const int n, int *rsi, int *rsj, const double complex 
 ///* msa[k]-th electron hops from rsa[k] to eleIdx[msa[k]] */
 ///* buffer size = n*Nsize */
 double complex calculateNewPfMN_child(const int qpidx, const int n, const int *msa, const int *rsa,
-                              const int *eleIdx, double complex *buffer) {
+                              const int *eleIdx, double complex *buffer, double *rwork) {
   const int nsize = Nsize;
   const int n2 = 2*n;
   const double complex *sltE;
@@ -363,14 +359,13 @@ double complex calculateNewPfMN_child(const int qpidx, const int n, const int *m
   /* for DSKPFA */
   char uplo='U', mthd='P';
   int lda,info=0;
+  int nn;
   double complex pfaff;
   int iwork[n2];
   double complex work[n2*n2]; /* [n2][n2] */
   int lwork = n2*n2;
-  double *rwork = GetWorkSpaceThreadDouble(LapackLWork); //TBC for rwork
 
-  //int nn;
-  //nn=lda=n2;
+  nn=lda=n2;
 
   sltE = SlaterElm + qpidx*Nsite2*Nsite2;
   invM = InvM + qpidx*Nsize*Nsize;
@@ -441,64 +436,8 @@ double complex calculateNewPfMN_child(const int qpidx, const int n, const int *m
   }
 
   /* calculate Pf M */
-  //M_DSKPFA(&uplo, &mthd, &nn, mat, &lda, &pfaff, iwork, work, &lwork, &info);
-  //M_ZSKPFA(&uplo, &mthd, &n, mat, &lda, &pfaff, iwork, work, &lwork, rwork, &info); //TBC
-  M_ZSKPFA(&uplo, &mthd, &n, mat, &lda, &pfaff, iwork, work, &lwork, rwork, &info);
+  M_ZSKPFA(&uplo, &mthd, &nn, mat, &lda, &pfaff, iwork, work, &lwork, rwork, &info);
   sgn = ( (n*(n-1)/2)%2==0 ) ? 1.0 : -1.0;
 
   return sgn * pfaff * PfM[qpidx];
-}
-
-/* Calculate 1-body Green function <CisAjs> */
-/* buffer size = NQPFull */
-double complex GreenFunc1BF(const int ri, const int rj, const int s, const double complex ip, double complex *bufM,
-                    int *eleIdx, int *eleCfg, int *eleNum, const int *eleProjCnt,
-                    int *projCntNew, const int *eleProjBFCnt,int *projBFCntNew, double complex *buffer) {
-  double complex z;
-  int mj,msj,rsi,rsj;
-  //double complex bufM[NQPFull*Nsize*Nsize];
-  double complex* pfMNew = buffer; /* NQPFull */
-  int msaTmp[NQPFull*Nsite],icount[NQPFull];
-
-  if(ri==rj) return eleNum[ri+s*Nsite];
-  if(eleNum[ri+s*Nsite]==1 || eleNum[rj+s*Nsite]==0) return 0.0;
-
-  /* store SlaterElmBF before hopping */
-  mj = eleCfg[rj+s*Nsite];
-  msj = mj + s*Ne;
-  rsi = ri + s*Nsite;
-  rsj = rj + s*Nsite;
-
-  /* hopping */
-  eleCfg[rsj] = -1;
-  eleCfg[rsi] = mj;
-  eleIdx[msj] = ri;
-  eleNum[rsj] = 0;
-  eleNum[rsi] = 1;
-  UpdateProjCnt(rj, ri, s, projCntNew, eleProjCnt, eleNum);
-  z = ProjRatio(projCntNew,eleProjCnt);
-
-  /* calculate Pfaffian */
-  //printf("1");
-  StartTimer(81);
-  MakeProjBFCnt(projBFCntNew, eleNum);
-  StopTimer(81);
-  StartTimer(82);
-  UpdateSlaterElmBFGrn(mj, rj, ri, s, eleCfg, eleNum, projBFCntNew, msaTmp, icount, bufM);
-  StopTimer(82);
-  StartTimer(83);
-  CalculateNewPfMBF(icount, msaTmp, pfMNew, eleIdx, 0, NQPFull, bufM);
-  StopTimer(83);
-  z *= CalculateIP_fcmp(pfMNew, 0, NQPFull, MPI_COMM_SELF);
-
-  /* revert hopping */
-  eleCfg[rsj] = mj;
-  eleCfg[rsi] = -1;
-  eleIdx[msj] = rj;
-  eleNum[rsj] = 1;
-  eleNum[rsi] = 0;
-
-  StoreSlaterElmBF_fcmp(bufM);
-
-  return z/ip;
 }

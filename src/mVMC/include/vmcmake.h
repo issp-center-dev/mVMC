@@ -1,9 +1,10 @@
 #ifndef _VMCMAKE
 #define _VMCMAKE
 #include <complex.h>
-#include <mpi.h>
+#include "mvmc_mpi.h"
 
 void VMCMakeSample(MPI_Comm comm);
+void initSampleWithLocalSpin(int *eleIdx, int *eleCfg, int *eleSpn);
 int makeInitialSample(int *eleIdx, int *eleCfg, int *eleNum, int *eleProjCnt,
                       const int qpStart, const int qpEnd, MPI_Comm comm);
 void copyFromBurnSample(int *eleIdx, int *eleCfg, int *eleNum, int *eleProjCnt);
@@ -12,6 +13,7 @@ void saveEleConfig(const int sample, const double complex logIp,
                    const int *eleIdx, const int *eleCfg, const int *eleNum, const int *eleProjCnt);
 void sortEleConfig(int *eleIdx, int *eleCfg, const int *eleNum);
 void ReduceCounter(MPI_Comm comm);
+void ReduceBFProfileCounter(MPI_Comm comm);
 void makeCandidate_hopping(int *mi_, int *ri_, int *rj_, int *s_, int *rejectFlag_,
                            const int *eleIdx, const int *eleCfg);
 void makeCandidate_spin_hopping(int *mi_, int *ri_, int *rj_, int *s_, int *rejectFlag_,
@@ -36,8 +38,7 @@ void saveEleConfigBF(const int sample, const double logIp,
                      const int *eleIdx, const int *eleCfg, const int *eleNum, const int *eleProjCnt, const int *eleProjBFCnt);
 /*[e] BackFlow */
 
-typedef enum {HOPPING,HOPPING_FSZ,EXCHANGE,LOCALSPINFLIP,SPINHOPPING,PAIRHOPPING,NONE} UpdateType;
+typedef enum {HOPPING,HOPPING_FSZ,EXCHANGE,LOCALSPINFLIP,PAIRSPINFLIP,SPINHOPPING,PAIRHOPPING,NONE} UpdateType;
 UpdateType getUpdateType(int path);
 
 #endif
-

@@ -42,15 +42,19 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #define M_DGETRF dgetrf_
 #define M_DGETRI dgetri_
 #define M_DPOSV  dposv_
+#define M_DSYEV  dsyev_
+#define M_DSYGV  dsygv_
 #define M_ZGETRF zgetrf_
 #define M_ZGETRI zgetri_
 #define M_ZPOSV  zposv_
+#define M_ZHEEV  zheev_
+#define M_ZHEGV  zhegv_
 
 // Pfapack
-#define M_DSKPFA dskpfa_
-#define M_ZSKPFA zskpfa_
-#define M_DSKTRF dsktrf_
-#define M_ZSKTRF zsktrf_
+#define M_DSKPFA mvmc_dskpfa
+#define M_ZSKPFA mvmc_zskpfa
+#define M_DSKTRF mvmc_dsktrf
+#define M_ZSKTRF mvmc_zsktrf
 
 // pBLAS
 #define M_PDGEMV  pdgemv_
@@ -92,6 +96,13 @@ extern void M_ZAXPY(const int *n, const double complex *alpha, const double comp
 // LAPACK
 extern void M_DPOSV(const char* uplo, const int* n, const int* nrhs, double* a,
                     const int* lda, double* b, const int* ldb, int* info );
+extern void M_DSYEV(const char* jobz, const char* uplo, const int* n,
+                    double* a, const int* lda, double* w, double* work,
+                    const int* lwork, int* info);
+extern void M_DSYGV(const int* itype, const char* jobz, const char* uplo,
+                    const int* n, double* a, const int* lda, double* b,
+                    const int* ldb, double* w, double* work,
+                    const int* lwork, int* info);
 extern void M_DGETRF(const int* m, const int* n, double* a, const int* lda,
                      int* ipiv, int* info );
 extern void M_DGETRI(const int* n, double* a, const int* lda,
@@ -100,6 +111,15 @@ extern void M_DGETRI(const int* n, double* a, const int* lda,
 extern void M_ZPOSV(const char* uplo, const int* n, const int* nrhs,
                     double complex* a, const int* lda, double complex* b,
                     const int* ldb, int* info );
+extern void M_ZHEEV(const char* jobz, const char* uplo, const int* n,
+                    double complex* a, const int* lda, double* w,
+                    double complex* work, const int* lwork, double* rwork,
+                    int* info);
+extern void M_ZHEGV(const int* itype, const char* jobz, const char* uplo,
+                    const int* n, double complex* a, const int* lda,
+                    double complex* b, const int* ldb, double* w,
+                    double complex* work, const int* lwork, double* rwork,
+                    int* info);
 extern void M_ZGETRF(const int* m, const int* n, double complex* a,
                      const int* lda, int* ipiv, int* info );
 extern void M_ZGETRI(const int* n, double complex* a, const int* lda,
@@ -107,16 +127,16 @@ extern void M_ZGETRI(const int* n, double complex* a, const int* lda,
                      int* info );
 
 // pfapack
-extern int M_DSKPFA(const char *uplo, const char *mthd, const int *n,
+extern void M_DSKPFA(const char *uplo, const char *mthd, const int *n,
                     double *a, const int *lda, double *pfaff, int *iwork,
                     double *work, const int *lwork, int *info);
-extern int M_ZSKPFA(const char *uplo, const char *mthd, const int *n,
+extern void M_ZSKPFA(const char *uplo, const char *mthd, const int *n,
                     double complex *a, const int *lda, double complex *pfaff, int *iwork,
                     double complex *work, const int *lwork, double *rwork, int *info);
-extern int M_DSKTRF(const char *uplo, const char *mode, const int *n,
+extern void M_DSKTRF(const char *uplo, const char *mode, const int *n,
                     double *a, const int *lda, int *ipiv,
                     double *work, const int *lwork, int *info);
-extern int M_ZSKTRF(const char *uplo, const char *mode, const int *n,
+extern void M_ZSKTRF(const char *uplo, const char *mode, const int *n,
                     double complex *a, const int *lda, int *ipiv,
                     double complex *work, const int *lwork, int *info);
 extern void ltl2pfa_d(int n, double *A_, int ldA, int *iPiv, double *Pfa);
@@ -145,7 +165,9 @@ extern void	M_PDPOSV(const char* uplo, const int* n, const int* nrhs,
 
 
 // blacs
+#ifdef _mpi_use
 extern int Csys2blacs_handle(MPI_Comm comm);
+#endif
 extern int Cblacs_gridinit(int *ictxt, char *order, int nprow, int npcol);
 extern int Cblacs_gridexit(int ictxt);
 extern int Cblacs_gridinfo(int ictxt, int *nprow, int *npcol, int *myprow, int *mypcol);

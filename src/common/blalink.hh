@@ -8,6 +8,7 @@
  */
 #pragma once
 #include <complex>
+#include <climits>
 #include <cassert>
 typedef std::complex<float>  ccscmplx;
 typedef std::complex<double> ccdcmplx;
@@ -450,6 +451,15 @@ BLALINK_MAC( ccscmplx, scomplex, c )
 BLALINK_MAC( ccdcmplx, dcomplex, z )
 #undef BLALINK_MAC
 
+// BLIS dimensions may be wider than the bundled PFAPACK integers.
+inline int pfapack_dimension_error(dim_t n, inc_t lda, dim_t lwork, int lwork_arg)
+{
+    if (n > INT_MAX || n < INT_MIN) return -3;
+    if (lda > INT_MAX || lda < INT_MIN) return -5;
+    if (lwork > INT_MAX || lwork < INT_MIN) return -lwork_arg;
+    return 0;
+}
+
 // [PFAPACK] sktrf
 template <typename T>
 inline int sktrf(uplo_t uploa,
@@ -457,7 +467,7 @@ inline int sktrf(uplo_t uploa,
                  T *a, inc_t lda,
                  int *ipiv,
                  T *work, dim_t lwork);
-#define BLALINK_MAC(cctype, ctype, cchar) \
+#define BLALINK_MAC(cctype, routine) \
     template <> inline int sktrf(uplo_t uploa, \
                                  dim_t n, \
                                  cctype *a, inc_t lda, \
@@ -466,14 +476,16 @@ inline int sktrf(uplo_t uploa,
     { \
         char ul = uplo2char(uploa); \
         char mode = 'N'; \
-        int info; \
-        cchar##sktrf_(&ul, &mode, &n, a, &lda, ipiv, work, &lwork, &info); \
+        int info = pfapack_dimension_error(n, lda, lwork, 8); \
+        if (info) return info; \
+        int fn = n, flda = lda, flwork = lwork; \
+        routine(&ul, &mode, &fn, a, &flda, ipiv, work, &flwork, &info); \
         return info; \
     }
-BLALINK_MAC( float,    float,    s )
-BLALINK_MAC( double,   double,   d )
-BLALINK_MAC( ccscmplx, scomplex, c )
-BLALINK_MAC( ccdcmplx, dcomplex, z )
+BLALINK_MAC(float, ssktrf_)
+BLALINK_MAC(double, mvmc_dsktrf)
+BLALINK_MAC(ccscmplx, csktrf_)
+BLALINK_MAC(ccdcmplx, mvmc_zsktrf)
 #undef BLALINK_MAC
 
 // [PFAPACK] skpfa
@@ -483,7 +495,7 @@ inline int skpfa(uplo_t uploa,
                  T *a, inc_t lda,
                  T *pfa, int *ipiv,
                  T *work, dim_t lwork);
-#define BLALINK_MAC(cctype, ctype, cchar) \
+#define BLALINK_MAC(cctype, routine) \
     template <> inline int skpfa(uplo_t uploa, \
                                  dim_t n, \
                                  cctype *a, inc_t lda, \
@@ -492,14 +504,16 @@ inline int skpfa(uplo_t uploa,
     { \
         char ul = uplo2char(uploa); \
         char mthd = 'P'; \
-        int info; \
-        cchar##skpfa_(&ul, &mthd, &n, a, &lda, pfa, ipiv, work, &lwork, &info); \
+        int info = pfapack_dimension_error(n, lda, lwork, 9); \
+        if (info) return info; \
+        int fn = n, flda = lda, flwork = lwork; \
+        routine(&ul, &mthd, &fn, a, &flda, pfa, ipiv, work, &flwork, &info); \
         return info; \
     }
-BLALINK_MAC( float,    float,    s )
-BLALINK_MAC( double,   double,   d )
+BLALINK_MAC(float, sskpfa_)
+BLALINK_MAC(double, mvmc_dskpfa)
 #undef BLALINK_MAC
-#define BLALINK_MAC(cctype, ctype, cchar) \
+#define BLALINK_MAC(cctype, routine) \
     template <> inline int skpfa(uplo_t uploa, \
                                  dim_t n, \
                                  cctype *a, inc_t lda, \
@@ -508,11 +522,14 @@ BLALINK_MAC( double,   double,   d )
     { \
         char ul = uplo2char(uploa); \
         char mthd = 'P'; \
-        int info; \
-        cchar##skpfa_(&ul, &mthd, &n, a, &lda, pfa, ipiv, work, &lwork, 0, &info); \
+        int info = pfapack_dimension_error(n, lda, lwork, 9); \
+        if (info) return info; \
+        int fn = n, flda = lda, flwork = lwork; \
+        cctype::value_type rwork; \
+        routine(&ul, &mthd, &fn, a, &flda, pfa, ipiv, work, &flwork, &rwork, &info); \
         return info; \
     }
-BLALINK_MAC( ccscmplx, scomplex, c )
-BLALINK_MAC( ccdcmplx, dcomplex, z )
+BLALINK_MAC(ccscmplx, cskpfa_)
+BLALINK_MAC(ccdcmplx, mvmc_zskpfa)
 #undef BLALINK_MAC
 

@@ -14,16 +14,16 @@ the Free Software Foundation, either version 3 of the License, or
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details. 
+GNU General Public License for more details.
 
-You should have received a copy of the GNU General Public License 
-along with this program. If not, see http://www.gnu.org/licenses/. 
+You should have received a copy of the GNU General Public License
+along with this program. If not, see http://www.gnu.org/licenses/.
 */
 /*-------------------------------------------------------------
  * Variational Monte Carlo
  * initialization of files
  *-------------------------------------------------------------
- * by Satoshi Morita 
+ * by Satoshi Morita
  *-------------------------------------------------------------*/
 #include "initfile.h"
 
@@ -34,6 +34,16 @@ void InitFile(char *xNameListFile, int rank) {
   char fileName[D_FileNameMax];
 
   if(rank!=0) return;
+
+  FileGC = NULL;
+  /* GC Lanczos writes its final-state number file in RunPowerLanczosGC. */
+  if(FlagGrandCanonical != 0 && NLanczosMode == 0) {
+    FileGC = fopen("zvo_gc.dat", "w");
+    if(FileGC == NULL) {
+      fprintf(stderr, "Error: failed to open grand-canonical output 'zvo_gc.dat'.\n");
+      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+    }
+  }
 
   //sprintf(fileName, "%s_cfg_%03d.dat", CDataFileHead, NDataIdxStart);
   //writeConfig(xNameListFile, fileName);
@@ -81,9 +91,21 @@ void InitFilePhysCal(int i, int rank) {
 
   if(rank!=0) return;
 
+  if(NLanczosMode>0 && NLanczosEstimatorMode==1){
+    sprintf(fileName, "%s_pl_out_%03d.dat", CDataFileHead, idx);
+    FileLS = fopen(fileName, "w");
+    if(FileLS == NULL){
+      fprintf(stderr,
+              "Error: failed to open stabilized power-Lanczos output "
+              "'%s'.\n", fileName);
+      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+    }
+    return;
+  }
+
   sprintf(fileName, "%s_out_%03d.dat", CDataFileHead, idx);
   FileOut = fopen(fileName, "w");
- 
+
   if(FlagBinary==0) {
     sprintf(fileName, "%s_var_%03d.dat", CDataFileHead, idx);
     FileVar = fopen(fileName, "w");
@@ -109,19 +131,34 @@ void InitFilePhysCal(int i, int rank) {
     sprintf(fileName, "%s_cisajscktalt_%03d.dat", CDataFileHead, idx);
     FileCisAjsCktAltDC = fopen(fileName, "w");
   }
- 
+
   if(NTwist>0){
     sprintf(fileName, "%s_twist_%03d.dat", CDataFileHead, idx);
     FileTwist = fopen(fileName, "w");
   }
- 
-  if(NLanczosMode>0){
+
+  if(NNBodyG>0){
+    sprintf(fileName, "%s_NBodyG_%03d.dat", CDataFileHead, idx);
+    FileNBodyG = fopen(fileName, "w");
+  }
+
+  if(NAnomalousG>0){
+    sprintf(fileName, "%s_anomalousg_%03d.dat", CDataFileHead, idx);
+    FileAnomalousG = fopen(fileName, "w");
+  }
+
+  if(NLanczosMode>0 && NLanczosStep==1){
     sprintf(fileName, "%s_ls_out_%03d.dat", CDataFileHead, idx);
     FileLS = fopen(fileName, "w");
 
     sprintf(fileName, "%s_ls_qqqq_%03d.dat", CDataFileHead, idx);
     FileLSQQQQ = fopen(fileName, "w");
-    
+
+    if(FlagLanczosGuide){
+      sprintf(fileName, "%s_nzguide_%03d.dat", CDataFileHead, idx);
+      FileNZGuide = fopen(fileName, "w");
+    }
+
     if(NLanczosMode>1){
 #ifdef _DEBUG
       sprintf(fileName, "%s_ls_qcisajsq_%03d.dat",
@@ -147,6 +184,33 @@ void InitFilePhysCal(int i, int rank) {
       FileLSCisAjsCktAltDC = fopen(fileName, "w");
     }
   }
+  if(NLanczosMode>0 && NLanczosStep==2){
+    sprintf(fileName, "%s_ls2_out_%03d.dat", CDataFileHead, idx);
+    FileLS2 = fopen(fileName, "w");
+    if(FileLS2 == NULL){
+      fprintf(stderr, "Error: failed to open Lanczos2 output file '%s'.\n",
+              fileName);
+      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+    }
+
+    sprintf(fileName, "%s_ls2_moment_%03d.dat", CDataFileHead, idx);
+    FileLS2Moment = fopen(fileName, "w");
+    if(FileLS2Moment == NULL){
+      fprintf(stderr, "Error: failed to open Lanczos2 moment file '%s'.\n",
+              fileName);
+      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+    }
+  }
+  if(NLanczosMode>0){
+    sprintf(fileName, "%s_ls_support_%03d.dat", CDataFileHead, idx);
+    FileLSSupport = fopen(fileName, "w");
+    if(FileLSSupport == NULL){
+      fprintf(stderr,
+              "Error: failed to open power-Lanczos support file '%s'.\n",
+              fileName);
+      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+    }
+  }
 
   return;
 }
@@ -162,15 +226,25 @@ void CloseFile(int rank) {
     fclose(FileVar);
   }
 
+  if(FileGC != NULL) {
+    fclose(FileGC);
+    FileGC = NULL;
+  }
+
   return;
 }
 
 void CloseFilePhysCal(int rank) {
   if(rank!=0) return;
 
+  if(NLanczosMode>0 && NLanczosEstimatorMode==1){
+    fclose(FileLS);
+    return;
+  }
+
   fclose(FileOut);
   fclose(FileVar);
-  
+
   if(NCisAjs>0){
     fclose(FileCisAjs);
   }
@@ -183,11 +257,18 @@ void CloseFilePhysCal(int rank) {
   if(NTwist>0){
     fclose(FileTwist);
   }
+  if(NNBodyG>0){
+    fclose(FileNBodyG);
+  }
+  if(NAnomalousG>0){
+    fclose(FileAnomalousG);
+  }
 
-  if(NLanczosMode>0){
+  if(NLanczosMode>0 && NLanczosStep==1){
     fclose(FileLS);
+    if(FlagLanczosGuide) fclose(FileNZGuide);
     fclose(FileLSQQQQ);
-    
+
     if(NLanczosMode>1){
 #ifdef _DEBUG
       fclose(FileLSQCisAjsQ);
@@ -197,6 +278,13 @@ void CloseFilePhysCal(int rank) {
       fclose(FileLSCisAjsCktAlt);
       fclose(FileLSCisAjsCktAltDC);
     }
+  }
+  if(NLanczosMode>0 && NLanczosStep==2){
+    fclose(FileLS2);
+    fclose(FileLS2Moment);
+  }
+  if(NLanczosMode>0){
+    fclose(FileLSSupport);
   }
 
   return;

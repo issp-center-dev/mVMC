@@ -166,15 +166,15 @@ void ztrtri_(char *uplo, char *diag, dim_t *n, void *a, inc_t *lda, int *info);
 
 // PFAPACK77 {
 
-void ssktrf_(char *uplo, char *mode, dim_t *n, float *a, dim_t *lda, int *ipiv, float *work, dim_t *lwork, int *info);
-void dsktrf_(char *uplo, char *mode, dim_t *n, double *a, dim_t *lda, int *ipiv, double *work, dim_t *lwork, int *info);
-void csktrf_(char *uplo, char *mode, dim_t *n, void *a, dim_t *lda, int *ipiv, void *work, dim_t *lwork, int *info);
-void zsktrf_(char *uplo, char *mode, dim_t *n, void *a, dim_t *lda, int *ipiv, void *work, dim_t *lwork, int *info);
+void ssktrf_(char *uplo, char *mode, int *n, float *a, int *lda, int *ipiv, float *work, int *lwork, int *info);
+void mvmc_dsktrf(char *uplo, char *mode, int *n, double *a, int *lda, int *ipiv, double *work, int *lwork, int *info);
+void csktrf_(char *uplo, char *mode, int *n, void *a, int *lda, int *ipiv, void *work, int *lwork, int *info);
+void mvmc_zsktrf(char *uplo, char *mode, int *n, void *a, int *lda, int *ipiv, void *work, int *lwork, int *info);
 
-void sskpfa_(char *uplo, char *mthd, dim_t *n, float *a, dim_t *lda, float *pfa, int *ipiv, float *work, dim_t *lwork, int *info);
-void dskpfa_(char *uplo, char *mthd, dim_t *n, double *a, dim_t *lda, double *pfa, int *ipiv, double *work, dim_t *lwork, int *info);
-void cskpfa_(char *uplo, char *mthd, dim_t *n, void *a, dim_t *lda, void *pfa, int *ipiv, void *work, dim_t *lwork, void *rwork, int *info);
-void zskpfa_(char *uplo, char *mthd, dim_t *n, void *a, dim_t *lda, void *pfa, int *ipiv, void *work, dim_t *lwork, void *rwork, int *info);
+void sskpfa_(char *uplo, char *mthd, int *n, float *a, int *lda, float *pfa, int *ipiv, float *work, int *lwork, int *info);
+void mvmc_dskpfa(char *uplo, char *mthd, int *n, double *a, int *lda, double *pfa, int *ipiv, double *work, int *lwork, int *info);
+void cskpfa_(char *uplo, char *mthd, int *n, void *a, int *lda, void *pfa, int *ipiv, void *work, int *lwork, void *rwork, int *info);
+void mvmc_zskpfa(char *uplo, char *mthd, int *n, void *a, int *lda, void *pfa, int *ipiv, void *work, int *lwork, void *rwork, int *info);
 
 // }
 

@@ -29,6 +29,9 @@ jobs:
 
     env:
       OMP_NUM_THREADS: ${{ matrix.ompsize }}
+      # Cover both CTest MPI commands and Python tests that launch MPI.
+      OMPI_MCA_rmaps_base_oversubscribe: "1"
+      PRTE_MCA_rmaps_default_mapping_policy: ":OVERSUBSCRIBE"
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -37,12 +40,12 @@ jobs:
         if: ${{ runner.os == 'Linux' }}
         run: |
           sudo apt update
-          sudo apt install liblapack-dev openmpi-bin libopenmpi-dev libscalapack-openmpi-dev
+          sudo apt install liblapack-dev openmpi-bin libopenmpi-dev libscalapack-openmpi-dev libgmp-dev libmpfr-dev
 
       - name: brew
         if: ${{ runner.os == 'macOS' }}
         run: |
-          brew install openmpi scalapack libomp blis
+          brew install openmpi scalapack libomp blis gmp mpfr
 
       - name: Setup Python
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
@@ -54,40 +57,240 @@ jobs:
           python3 -m pip install numpy
 
       - name: make workspace
-        run: cmake -E make_directory ${{runner.workspace}}/build
+        run: cmake -E make_directory ${{ github.workspace }}/../build
 
       - name: cmake
-        working-directory: ${{runner.workspace}}/build
+        working-directory: ${{ github.workspace }}/../build
         shell: bash
         run: |
           cmake --version
           if [ ${{ runner.os }} = "macOS" ] ; then
             # CONFIG=apple requires gfortran but macOS runner has not, but gfortran-11, 12, ...
-            cmake -DCONFIG=apple -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_Fortran_COMPILER=gfortran-14 $GITHUB_WORKSPACE
+            cmake -DMVMC_GC_REFINEMENT=ON -DCONFIG=apple -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_Fortran_COMPILER=gfortran-14 "$GITHUB_WORKSPACE"
           else
-            cmake -DCMAKE_VERBOSE_MAKEFILE=ON $GITHUB_WORKSPACE
+            cmake -DMVMC_GC_REFINEMENT=ON -DCMAKE_VERBOSE_MAKEFILE=ON "$GITHUB_WORKSPACE"
           fi
 
       - name: build
-        working-directory: ${{runner.workspace}}/build
+        working-directory: ${{ github.workspace }}/../build
         shell: bash
         run: cmake --build ./ -j4
 
+      - name: Require refinement regression tests
+        working-directory: ${{ github.workspace }}/../build
+        shell: bash
+        run: |
+          ctest --show-only=json-v1 > refinement-inventory.json
+          python3 "$GITHUB_WORKSPACE/test/python/check_gc_refinement_inventory.py" \
+            refinement-inventory.json --mpi on
+
       - name: ctest without MPI
         if: ${{ matrix.mpi == false }}
-        working-directory: ${{runner.workspace}}/build
+        working-directory: ${{ github.workspace }}/../build
         shell: bash
         run: |
           if [ ${{ matrix.ompsize }} == 1 ]; then
-            ctest --parallel 4 --output-on-failure -E '_mpi$'
+            ctest --parallel 4 --output-on-failure -E '_mpi$' -LE gc_finite_spin_statistics
           else
-            ctest --output-on-failure -E '_mpi$'
+            ctest --output-on-failure -E '_mpi$' -LE gc_finite_spin_statistics
           fi
+
+      - name: Finite-spin statistics (fixed design, no concurrent tests)
+        # These tests force OMP=1; run once per OS, not again in the OMP=4 job.
+        if: ${{ matrix.mpi == false && matrix.ompsize == 1 }}
+        working-directory: ${{ github.workspace }}/../build
+        shell: bash
+        run: |
+          ctest --parallel 1 --output-on-failure --no-tests=error \
+            -L gc_finite_spin_statistics \
+            --output-junit "$GITHUB_WORKSPACE/finite-spin-statistics.xml"
+
+      - name: Save finite-spin statistics timings
+        if: ${{ always() && matrix.mpi == false && matrix.ompsize == 1 }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: finite-spin-statistics-${{ matrix.os }}-omp${{ matrix.ompsize }}
+          path: ${{ github.workspace }}/finite-spin-statistics.xml
+          if-no-files-found: warn
 
       - name: ctest with MPI
         if: ${{ matrix.mpi == true }}
-        working-directory: ${{runner.workspace}}/build
+        working-directory: ${{ github.workspace }}/../build
         shell: bash
-        env:
-          OMPI_MCA_rmaps_base_oversubscribe: "1"
         run: ctest --output-on-failure -R '_mpi$'
+
+  nompi:
+    name: "Linux, MPI=OFF, full CTest"
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt update
+          sudo apt install --yes gfortran liblapack-dev openmpi-bin libopenmpi-dev libgmp-dev libmpfr-dev
+
+      - name: Setup Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: python3 -m pip install numpy
+
+      - name: Configure without MPI
+        working-directory: ${{ github.workspace }}/..
+        run: |
+          mkdir -p build-nompi/ci-evidence
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD > build-nompi/ci-evidence/source-sha.txt
+          cmake -S "$GITHUB_WORKSPACE" -B build-nompi \
+            -DCONFIG=gcc -DCMAKE_BUILD_TYPE=Release -DTesting=ON -DUSE_GEMMT=OFF \
+            -DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON -DUSE_SCALAPACK=OFF \
+            -DMVMC_GC_REFINEMENT=ON \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            2>&1 | tee build-nompi/ci-evidence/configure.log
+          cp build-nompi/CMakeCache.txt build-nompi/ci-evidence/
+
+      - name: Build all targets
+        working-directory: ${{ github.workspace }}/../build-nompi
+        run: cmake --build . --parallel 4 2>&1 | tee ci-evidence/build.log
+
+      - name: Check MPI isolation and disabled tests
+        working-directory: ${{ github.workspace }}/../build-nompi
+        run: |
+          ldd src/mVMC/vmc.out > ci-evidence/ldd.txt
+          nm -u src/mVMC/vmc.out > ci-evidence/undefined-symbols.txt
+          if grep -Ei 'libmpi|libmpich|(^|[[:space:]])P?MPI_|not found' \
+              ci-evidence/ldd.txt ci-evidence/undefined-symbols.txt; then
+            exit 1
+          fi
+          ctest --show-only=json-v1 > ci-evidence/inventory.json
+          python3 "$GITHUB_WORKSPACE/test/python/check_gc_refinement_inventory.py" \
+            ci-evidence/inventory.json --mpi off
+          python3 - <<'PYCODE'
+          import json
+          import pathlib
+          import re
+          cache = pathlib.Path('CMakeCache.txt').read_text()
+          assert 'CMAKE_DISABLE_FIND_PACKAGE_MPI:UNINITIALIZED=ON' in cache or \
+                 'CMAKE_DISABLE_FIND_PACKAGE_MPI:BOOL=ON' in cache
+          commands = json.loads(pathlib.Path('compile_commands.json').read_text())
+          assert commands and all('-D_mpi_use' not in c['command'] for c in commands)
+          tests = json.loads(pathlib.Path('ci-evidence/inventory.json').read_text())['tests']
+          assert tests, 'No registered tests'
+          expected, disabled = set(), set()
+          for test in tests:
+              props = {p['name']: p['value'] for p in test.get('properties', [])}
+              env = ';'.join(props.get('ENVIRONMENT', []))
+              if ('requires_mpi' in props.get('LABELS', []) or
+                      re.search(r'(^|;)MVMC_MPI_PROCS=([2-9]|[1-9][0-9]+)(;|$)', env)):
+                  expected.add(test['name'])
+              if props.get('DISABLED', False):
+                  disabled.add(test['name'])
+          assert disabled == expected, (sorted(disabled - expected), sorted(expected - disabled))
+          assert len(tests) > len(disabled), 'All tests are disabled'
+          print('Registered: {}, MPI-only disabled: {}'.format(len(tests), len(disabled)))
+          pathlib.Path('ci-evidence/disabled.json').write_text(json.dumps(sorted(disabled)))
+          PYCODE
+
+      - name: Full CTest
+        working-directory: ${{ github.workspace }}/../build-nompi
+        run: |
+          ctest --parallel 2 --output-on-failure --no-tests=error \
+            --output-junit ci-evidence/ctest.xml 2>&1 | tee ci-evidence/ctest.log
+          python3 - <<'PYCODE'
+          import json
+          import pathlib
+          import xml.etree.ElementTree as ET
+          disabled = set(json.loads(pathlib.Path('ci-evidence/disabled.json').read_text()))
+          results = ET.parse('ci-evidence/ctest.xml').getroot().findall('testcase')
+          assert results, 'No test results'
+          actual_disabled = {t.attrib['name'] for t in results if t.attrib.get('status') == 'disabled'}
+          assert actual_disabled == disabled, 'Disabled results differ from the inventory'
+          skipped = {t.attrib['name'] for t in results if t.find('skipped') is not None}
+          unexpected = skipped - disabled - {'GC_HPhi_CrossCheck'}
+          assert not unexpected, 'Unexpected skipped tests: {}'.format(sorted(unexpected))
+          print('Disabled:', len(actual_disabled), 'Optional skips:', sorted(skipped - disabled))
+          PYCODE
+
+      - name: Check optimized callers with runtime-checked PFAPACK
+        working-directory: ${{ github.workspace }}/..
+        run: |
+          cmake -S "$GITHUB_WORKSPACE" -B build-pfapack-check \
+            -DGIT_SUBMODULE_UPDATE=OFF -DCONFIG=gcc -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_Fortran_FLAGS_RELEASE="-O0 -g -fcheck=all" \
+            -DTesting=ON -DUSE_GEMMT=OFF -DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON
+          cmake --build build-pfapack-check --parallel 4 --target pfapack_interface_unit full_skew_recovery_unit
+          ctest --test-dir build-pfapack-check --output-on-failure --no-tests=error \
+            -R '^(Pfapack_Interface_Unit|FullSkewRecovery_Unit)$'
+
+      - name: Stage noMPI evidence
+        if: always()
+        run: |
+          if [ -d ../build-nompi/ci-evidence ]; then
+            mkdir -p "$GITHUB_WORKSPACE/ci-evidence"
+            cp -R ../build-nompi/ci-evidence/. "$GITHUB_WORKSPACE/ci-evidence/"
+          fi
+
+      - name: Save noMPI evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nompi-ctest-evidence
+          path: ${{ github.workspace }}/ci-evidence
+          if-no-files-found: warn
+
+  refinement-fallback:
+    name: "GC refinement without development dependencies"
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    env:
+      OMP_NUM_THREADS: "1"
+    steps:
+      - name: Install dependencies except GMP/MPFR headers
+        run: |
+          apt-get update
+          apt-get install --yes git cmake g++ gfortran liblapack-dev python3 python3-numpy
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          submodules: recursive
+      - name: Check AUTO and OFF fallback, and required ON failure
+        shell: bash
+        run: |
+          # checkout trusts this path only in its temporary Git configuration.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          for mode in AUTO OFF; do
+            cmake -S . -B "../build-$mode" -DCONFIG=gcc -DTesting=ON \
+              -DUSE_GEMMT=OFF -DMVMC_GC_REFINEMENT="$mode" \
+              -DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON -DUSE_SCALAPACK=OFF
+            cmake --build "../build-$mode" --target vmc.out --parallel 2
+            ctest --test-dir "../build-$mode" --show-only=json-v1 > "../inventory-$mode.json"
+            python3 -c 'import json,sys; assert not any(t["name"].startswith("GCLanczos_Refinement_") for t in json.load(open(sys.argv[1]))["tests"])' "../inventory-$mode.json"
+            nm "../build-$mode/src/mVMC/vmc.out" > "../symbols-$mode.txt"
+            if grep -E 'mvmc_krylov_refine_final|mpfr_|__gmp' "../symbols-$mode.txt"; then exit 1; fi
+          done
+          if cmake -S . -B ../build-required -DCONFIG=gcc \
+              -DMVMC_GC_REFINEMENT=ON > ../required.log 2>&1; then
+            cat ../required.log
+            exit 1
+          fi
+          grep 'GC refinement requires MPFR and GMP development packages' ../required.log
+      - name: Run production Hubbard calculation without refinement
+        shell: bash
+        run: |
+          cmake -S . -B ../build-production -DCONFIG=gcc -DTesting=OFF \
+            -DUSE_GEMMT=OFF -DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON -DUSE_SCALAPACK=OFF
+          cmake --build ../build-production --target vmc.out --parallel 2
+          cd ../build-production
+          src/mVMC/vmc.out -s "$GITHUB_WORKSPACE/test/python/data/HubbardChain/StdFace.def"
+          test -s output/zqp_opt.dat

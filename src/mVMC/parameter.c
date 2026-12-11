@@ -25,7 +25,9 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  *-------------------------------------------------------------
  * by Satoshi Morita
  *-------------------------------------------------------------*/
+#include <ctype.h>
 #include "parameter.h"
+#include "backflow.h"
 #ifndef _SRC_PARAMETER
 #define _SRC_PARAMETER
 
@@ -59,9 +61,11 @@ void InitParameter() {
     }
   }
 
+  BFInitParameters();
+
   if(AllComplexFlag==0){
     for(i=0;i<NSlater;i++){
-      if(OptFlag[2*i+2*NProj + 2*FlagRBM*NRBM] > 0){ //TBC
+      if(OptFlag[2*i+2*NProj + 2*FlagRBM*NRBM + 2*NProjBF] > 0){ //TBC
         Slater[i] =  2*(genrand_real2()-0.5); /* uniform distribution [-1,1) */
         //Slater[i] =  1*genrand_real2(); /* uniform distribution [0,1) */
         //Slater[i] += 1*I*genrand_real2(); /* uniform distribution [0,1) */
@@ -73,7 +77,7 @@ void InitParameter() {
   }
   else{
     for(i=0;i<NSlater;i++){
-      if(OptFlag[2*i+2*NProj + 2*FlagRBM*NRBM] > 0){ //TBC
+      if(OptFlag[2*i+2*NProj + 2*FlagRBM*NRBM + 2*NProjBF] > 0){ //TBC
         Slater[i] =  2*(genrand_real2()-0.5); /* uniform distribution [-1,1) */
         Slater[i] += 2*I*(genrand_real2()-0.5); /* uniform distribution [-1,1) */
         Slater[i] /=sqrt(2.0);
@@ -91,43 +95,103 @@ void InitParameter() {
   return;
 }
 
-/* read initial vaules of variational parameters from initFile */
-int ReadInitParameter(char *initFile) {
-  FILE *fp;
-  int i, xi;
-  double xtmp;
-  double tmp_real,tmp_comp;
-
-
-  fp = fopen(initFile, "r");
-  if(fp!=NULL){
-    while(fscanf(fp, "%lf ", &xtmp)!=EOF){
-      //for(i=1;i<4;i++) fscanf(fp, "%lf ", &xtmp);
-      for (i = 1; i < 6; i++) fscanf(fp, "%lf ", &xtmp);
-      for(xi=0;xi<NProj;xi++) {
-        fscanf(fp, "%lf %lf %lf ", &tmp_real, &tmp_comp, &xtmp);
-        Proj[xi] = tmp_real+tmp_comp*I; 
-      }
-      if (FlagRBM) {
-        for(xi=0;xi<NRBM;xi++) {
-          fscanf(fp, "%lf %lf %lf ", &tmp_real, &tmp_comp, &xtmp);
-//        printf("RBM[%d] = %.3e %.3e\n",xi,tmp_real, tmp_comp);
-          RBM[xi] = tmp_real+tmp_comp*I; 
-        }
-      }
-      for(xi=0;xi<NSlater;xi++) {
-        fscanf(fp, "%lf %lf %lf ", &tmp_real,&tmp_comp, &xtmp);
-        Slater[xi] = tmp_real+tmp_comp*I; 
-      }
-      for(xi=0;xi<NOptTrans;xi++) {
-        fscanf(fp, "%lf %lf %lf ", &tmp_real,&tmp_comp, &xtmp);
-        OptTrans[xi] = tmp_real+tmp_comp*I; 
-      }
+/* Para stores the same ordered sequence of parameters as the output writer. */
+static int setRestartParameter(int i, double re, double im, const char *file, size_t line) {
+  if (!isfinite(re) || !isfinite(im)) {
+    fprintf(stderr, "Error in %s, line %zu: nonfinite value for parameter %d.\n", file, line, i);
+    return 1;
+  }
+  if (im != 0.0 && i < NGutzwillerIdx + NJastrowIdx + NSpinJastrowIdx) {
+    const char *factor = "Gutzwiller";
+    int idx = i;
+    if (i >= NGutzwillerIdx + NJastrowIdx) {
+      factor = "SpinJastrow";
+      idx -= NGutzwillerIdx + NJastrowIdx;
+    } else if (i >= NGutzwillerIdx) {
+      factor = "Jastrow";
+      idx -= NGutzwillerIdx;
     }
-    fclose(fp);
-  } else { fprintf(stderr, "Error: %s does not exist.\n",initFile); }
-  
+    fprintf(stderr, "Error in %s, line %zu: %s[%d] requires a zero imaginary part.\n",
+            file, line, factor, idx);
+    return 1;
+  }
+  Para[i] = re + im*I;
   return 0;
+}
+
+int ReadInitParameter(char *initFile) {
+  FILE *fp = fopen(initFile, "r");
+  const size_t expected = 6 + 3 * (size_t)NPara;
+  char *line = NULL;
+  size_t size = 0, row = 0, field = 0;
+  ssize_t length;
+  double re = 0.0, im = 0.0;
+  int info = 0, haveRecord = 0;
+  if (fp == NULL) {
+    perror(initFile);
+    return 1;
+  }
+  while ((length = getline(&line, &size, fp)) >= 0) {
+    char *cursor = line;
+    row++;
+    if (memchr(line, '\0', (size_t)length) != NULL) {
+      fprintf(stderr, "Error in %s, line %zu: expected a text restart record.\n", initFile, row);
+      info = 1;
+      break;
+    }
+    while (*cursor != '\0') {
+      char *end;
+      double value;
+      while (isspace((unsigned char)*cursor)) cursor++;
+      if (*cursor == '\0') break;
+      if (field == expected) {
+        fprintf(stderr, "Error in %s, line %zu: extra fields after a complete restart record.\n",
+                initFile, row);
+        info = 1;
+        break;
+      }
+      value = strtod(cursor, &end);
+      if (end == cursor || (*end != '\0' && !isspace((unsigned char)*end))) {
+        fprintf(stderr, "Error in %s, line %zu: invalid number at restart field %zu.\n",
+                initFile, row, field + 1);
+        info = 1;
+        break;
+      }
+      /* The first two triplets hold energy moments. Each following triplet
+       * contains the real part, imaginary part and uncertainty. */
+      if (field >= 6) {
+        switch (field % 3) {
+          case 0: re = value; break;
+          case 1: im = value; break;
+          case 2: info = setRestartParameter((int)((field - 6) / 3), re, im, initFile, row); break;
+        }
+        if (info) break;
+      }
+      field++;
+      cursor = end;
+    }
+    if (info) break;
+    /* Writers put each record on one line. Hand-written initial states also
+     * wrap long records, e.g. putting the last OptTrans triplet on a new line. */
+    if (field == expected) {
+      haveRecord = 1;
+      field = 0;
+    }
+  }
+  if (!info && (ferror(fp) || !feof(fp))) {
+    fprintf(stderr, "Error reading restart file %s.\n", initFile);
+    info = 1;
+  } else if (!info && field != 0) {
+    fprintf(stderr, "Error in %s: incomplete restart record (%zu of %zu fields).\n",
+            initFile, field, expected);
+    info = 1;
+  } else if (!info && !haveRecord) {
+    fprintf(stderr, "Error in %s: no restart records.\n", initFile);
+    info = 1;
+  }
+  free(line);
+  fclose(fp);
+  return info;
 }
 
 /* sync and modify variational parameters */
@@ -143,20 +207,29 @@ void SyncModifiedParameter(MPI_Comm comm) {
 #endif /* _mpi_use */
 
   /***** shift correlation factors *****/
-  /* shift the DH correlation factors */
-  if(FlagShiftDH2==1) gShift += shiftDH2();
-  if(FlagShiftDH4==1) gShift += shiftDH4();
-  /* shift the Gutzwiller factors */
-  for(i=0;i<NGutzwillerIdx;i++) Proj[i] += gShift;
-  /* shift the Gutzwiller-Jastrow factors */
-  if(FlagShiftGJ==1) shiftGJ();
+  /* These shifts are gauge transformations only at fixed particle number.
+   * In GC mode they change the relative weights of particle-number sectors,
+   * just as an overall Slater rescale does, so preserve the raw parameters. */
+  if(FlagGrandCanonical == 0) {
+    /* shift the DH correlation factors */
+    if(FlagShiftDH2==1) gShift += shiftDH2();
+    if(FlagShiftDH4==1) gShift += shiftDH4();
+    /* shift the Gutzwiller factors */
+    for(i=0;i<NGutzwillerIdx;i++) Proj[i] += gShift;
+    /* shift the Gutzwiller-Jastrow factors */
+    if(FlagShiftGJ==1) shiftGJ();
+  }
 
   /***** rescale Slater *****/
   xmax = cabs(Slater[0]);
   for(i=1;i<NSlater;i++){
     if(xmax < cabs(Slater[i])) xmax = cabs(Slater[i]);
   }
-  ratio = D_AmpMax/xmax;
+  /* The overall pairing scale is a physical fugacity in the GC wave function:
+   * multiplying f changes the relative weights of the N=0,2,... sectors.
+   * Preserve that degree of freedom (and the exactly-zero vacuum) while
+   * retaining the canonical normalization byte-for-byte. */
+  ratio = FlagGrandCanonical != 0 ? 1.0 : D_AmpMax/xmax;
   #pragma omp parallel for default(shared) private(i)
   for(i=0;i<NSlater;i++) Slater[i] *= ratio;
 
@@ -173,6 +246,8 @@ void SyncModifiedParameter(MPI_Comm comm) {
       OptTrans[i] *= ratio;
     }
   }
+
+  BFRefreshRealLookupTables();
 
   return;
 }

@@ -27,6 +27,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  *-------------------------------------------------------------*/
 #include "global.h"
 #include "vmcmake.h"
+#include "initial_sample.h"
 #include "slater.h"
 #ifndef _SRC_VMCMAKE
 #define _SRC_VMCMAKE
@@ -51,8 +52,9 @@ void VMCMakeSample(MPI_Comm comm) {
   int sample;
 
   double complex logIpOld,logIpNew; /* logarithm of inner product <phi|L|x> */ // is this ok ? TBC
-  int projCntNew[NProj];
-  double complex rbmCntNew[NRBM_PhysLayerIdx + Nneuron];
+  int projCntNew[NProj > 0 ? NProj : 1];
+  double complex rbmCntNew[
+      NRBM_PhysLayerIdx + Nneuron > 0 ? NRBM_PhysLayerIdx + Nneuron : 1];
   double complex pfMNew[NQPFull];
   double w;
   double complex x;
@@ -81,9 +83,10 @@ void VMCMakeSample(MPI_Comm comm) {
   }
 
 #ifdef _pf_block_update
-  // TODO: Compute from qpStart to qpEnd to support loop splitting.
-  void *pfOrbital[NQPFull];
-  void *pfUpdator[NQPFull];
+  /* PfM and InvM use local QP indices; SlaterElm uses global indices. */
+  const int qpNum = qpEnd - qpStart;
+  void *pfOrbital[qpNum > 0 ? qpNum : 1];
+  void *pfUpdator[qpNum > 0 ? qpNum : 1];
   // Read block size from input.
   const char *optBlockSize = getenv("VMC_BLOCK_UPDATE_SIZE");
   if (optBlockSize)
@@ -99,13 +102,13 @@ void VMCMakeSample(MPI_Comm comm) {
   for (mi=0; mi<Ne;  mi++) EleSpn[mi] = 0;
   for (mi=Ne;mi<Ne*2;mi++) EleSpn[mi] = 1;
   // Initialize.
-  updated_tdi_v_init_z(NQPFull, Nsite, Nsite2, Nsize,
-                       SlaterElm, Nsite2*Nsite2,
+  updated_tdi_v_init_z(qpNum, Nsite, Nsite2, Nsize,
+                       SlaterElm + (size_t)qpStart*Nsite2*Nsite2, Nsite2*Nsite2,
                        InvM, Nsize*Nsize,
                        TmpEleIdx, EleSpn,
                        NBlockUpdateSize,
                        pfUpdator, pfOrbital);
-  updated_tdi_v_get_pfa_z(NQPFull, PfM, pfUpdator);
+  updated_tdi_v_get_pfa_z(qpNum, PfM, pfUpdator);
 #else  
   CalculateMAll_fcmp(TmpEleIdx,qpStart,qpEnd);
 #endif
@@ -118,14 +121,14 @@ void VMCMakeSample(MPI_Comm comm) {
                       qpStart,qpEnd,comm);
 #ifdef _pf_block_update
     // Clear and reinitialize.
-    updated_tdi_v_free_z(NQPFull, pfUpdator, pfOrbital);
-    updated_tdi_v_init_z(NQPFull, Nsite, Nsite2, Nsize,
-                         SlaterElm, Nsite2*Nsite2,
+    updated_tdi_v_free_z(qpNum, pfUpdator, pfOrbital);
+    updated_tdi_v_init_z(qpNum, Nsite, Nsite2, Nsize,
+                         SlaterElm + (size_t)qpStart*Nsite2*Nsite2, Nsite2*Nsite2,
                          InvM, Nsize*Nsize,
                          TmpEleIdx, EleSpn,
                          NBlockUpdateSize,
                          pfUpdator, pfOrbital);
-    updated_tdi_v_get_pfa_z(NQPFull, PfM, pfUpdator);
+    updated_tdi_v_get_pfa_z(qpNum, PfM, pfUpdator);
 #else
     CalculateMAll_fcmp(TmpEleIdx,qpStart,qpEnd);
 #endif
@@ -180,8 +183,8 @@ void VMCMakeSample(MPI_Comm comm) {
 
         StartTimer(61);
 #ifdef _pf_block_update
-        updated_tdi_v_push_z(NQPFull, rj+s*Nsite, mi+s*Ne, 1, pfUpdator);
-        updated_tdi_v_get_pfa_z(NQPFull, pfMNew, pfUpdator);
+        updated_tdi_v_push_z(qpNum, rj+s*Nsite, mi+s*Ne, 1, pfUpdator);
+        updated_tdi_v_get_pfa_z(qpNum, pfMNew, pfUpdator);
 #else
         //CalculateNewPfM2(mi,s,pfMNew,TmpEleIdx,qpStart,qpEnd);
         CalculateNewPfM2(mi,s,pfMNew,TmpEleIdx,qpStart,qpEnd);
@@ -207,7 +210,7 @@ void VMCMakeSample(MPI_Comm comm) {
           StartTimer(63);
 #ifdef _pf_block_update
           // Inv already updated. Only need to get PfM again.
-          updated_tdi_v_get_pfa_z(NQPFull, PfM, pfUpdator);
+          updated_tdi_v_get_pfa_z(qpNum, PfM, pfUpdator);
 #else
           // UpdateMAll will change SlaterElm, InvM (including PfM)
           UpdateMAll(mi,s,TmpEleIdx,qpStart,qpEnd);
@@ -223,7 +226,7 @@ void VMCMakeSample(MPI_Comm comm) {
           Counter[1]++;
         } else { /* reject */
 #ifdef _pf_block_update
-          updated_tdi_v_pop_z(NQPFull, 0, pfUpdator);
+          updated_tdi_v_pop_z(qpNum, 0, pfUpdator);
 #endif
           revertEleConfig(mi,ri,rj,s,TmpEleIdx,TmpEleCfg,TmpEleNum);
         }
@@ -263,11 +266,11 @@ void VMCMakeSample(MPI_Comm comm) {
         StartTimer(66);
 
 #ifdef _pf_block_update
-        updated_tdi_v_push_pair_z(NQPFull,
+        updated_tdi_v_push_pair_z(qpNum,
                                   rj+s*Nsite, mi+s*Ne,
                                   ri+t*Nsite, mj+t*Ne,
                                   1, pfUpdator);
-        updated_tdi_v_get_pfa_z(NQPFull, pfMNew, pfUpdator);
+        updated_tdi_v_get_pfa_z(qpNum, pfMNew, pfUpdator);
 #else
         CalculateNewPfMTwo2_fcmp(mi, s, mj, t, pfMNew, TmpEleIdx, qpStart, qpEnd);
 #endif
@@ -291,7 +294,7 @@ void VMCMakeSample(MPI_Comm comm) {
           StartTimer(68);
 #ifdef _pf_block_update
           // Inv already updated. Only need to get PfM again.
-          updated_tdi_v_get_pfa_z(NQPFull, PfM, pfUpdator);
+          updated_tdi_v_get_pfa_z(qpNum, PfM, pfUpdator);
 #else
           UpdateMAllTwo_fcmp(mi, s, mj, t, ri, rj, TmpEleIdx,qpStart,qpEnd);
 #endif
@@ -306,8 +309,8 @@ void VMCMakeSample(MPI_Comm comm) {
           Counter[3]++;
         } else { /* reject */
 #ifdef _pf_block_update
-          updated_tdi_v_pop_z(NQPFull, 0, pfUpdator);
-          updated_tdi_v_pop_z(NQPFull, 0, pfUpdator);
+          updated_tdi_v_pop_z(qpNum, 0, pfUpdator);
+          updated_tdi_v_pop_z(qpNum, 0, pfUpdator);
 #endif
           revertEleConfig(mj,rj,ri,t,TmpEleIdx,TmpEleCfg,TmpEleNum);
           revertEleConfig(mi,ri,rj,s,TmpEleIdx,TmpEleCfg,TmpEleNum);
@@ -340,11 +343,11 @@ void VMCMakeSample(MPI_Comm comm) {
         StartTimer(66);
 
 #ifdef _pf_block_update
-        updated_tdi_v_push_pair_z(NQPFull,
+        updated_tdi_v_push_pair_z(qpNum,
                                   rj+0*Nsite, mi+0*Ne,
                                   rj+1*Nsite, mj+1*Ne,
                                   1, pfUpdator);
-        updated_tdi_v_get_pfa_z(NQPFull, pfMNew, pfUpdator);
+        updated_tdi_v_get_pfa_z(qpNum, pfMNew, pfUpdator);
 #else
         CalculateNewPfMTwo2_fcmp(mi, 0, mj, 1, pfMNew, TmpEleIdx, qpStart, qpEnd);
 #endif
@@ -364,7 +367,7 @@ void VMCMakeSample(MPI_Comm comm) {
         if(w > genrand_real2()) { /* accept */
           StartTimer(68);
 #ifdef _pf_block_update
-          updated_tdi_v_get_pfa_z(NQPFull, PfM, pfUpdator);
+          updated_tdi_v_get_pfa_z(qpNum, PfM, pfUpdator);
 #else
           UpdateMAllTwo_fcmp(mi, 0, mj, 1, ri, ri, TmpEleIdx, qpStart, qpEnd);
 #endif
@@ -377,8 +380,8 @@ void VMCMakeSample(MPI_Comm comm) {
           Counter[3]++;
         } else { /* reject */
 #ifdef _pf_block_update
-          updated_tdi_v_pop_z(NQPFull, 0, pfUpdator);
-          updated_tdi_v_pop_z(NQPFull, 0, pfUpdator);
+          updated_tdi_v_pop_z(qpNum, 0, pfUpdator);
+          updated_tdi_v_pop_z(qpNum, 0, pfUpdator);
 #endif
           revertEleConfig(mj, ri, rj, 1, TmpEleIdx, TmpEleCfg, TmpEleNum);
           revertEleConfig(mi, ri, rj, 0, TmpEleIdx, TmpEleCfg, TmpEleNum);
@@ -391,14 +394,14 @@ void VMCMakeSample(MPI_Comm comm) {
         StartTimer(34);
 #ifdef _pf_block_update
         // Clear and reinitialize.
-        updated_tdi_v_free_z(NQPFull, pfUpdator, pfOrbital);
-        updated_tdi_v_init_z(NQPFull, Nsite, Nsite2, Nsize,
-                             SlaterElm, Nsite2*Nsite2,
+        updated_tdi_v_free_z(qpNum, pfUpdator, pfOrbital);
+        updated_tdi_v_init_z(qpNum, Nsite, Nsite2, Nsize,
+                             SlaterElm + (size_t)qpStart*Nsite2*Nsite2, Nsite2*Nsite2,
                              InvM, Nsize*Nsize,
                              TmpEleIdx, EleSpn,
                              NBlockUpdateSize,
                              pfUpdator, pfOrbital);
-        updated_tdi_v_get_pfa_z(NQPFull, PfM, pfUpdator);
+        updated_tdi_v_get_pfa_z(qpNum, PfM, pfUpdator);
 #else
         CalculateMAll_fcmp(TmpEleIdx,qpStart,qpEnd);
 #endif
@@ -430,41 +433,35 @@ void VMCMakeSample(MPI_Comm comm) {
 
 #ifdef _pf_block_update
   // Free-up updator space.
-  updated_tdi_v_free_z(NQPFull, pfUpdator, pfOrbital);
+  updated_tdi_v_free_z(qpNum, pfUpdator, pfOrbital);
 #endif
 
   return;
 }
 
+/* Initialize eleIdx, eleCfg (and eleSpn for FSZ) and place the local spins.
+   See InitialSamplePlaceLocalSpin() in initial_sample.c. */
+void initSampleWithLocalSpin(int *eleIdx, int *eleCfg, int *eleSpn) {
+  if(InitialSamplePlaceLocalSpin(eleIdx,eleCfg,eleSpn)!=0) {
+    fprintf(stderr, "error: makeInitialSample: the electrons do not fit into the sites. Check Ncond (or Nelectron), 2Sz and LocSpin.\n");
+    MPI_Abort(MPI_COMM_WORLD,EXIT_FAILURE);
+  }
+  return;
+}
+
 int makeInitialSample(int *eleIdx, int *eleCfg, int *eleNum, int *eleProjCnt,
                       const int qpStart, const int qpEnd, MPI_Comm comm) {
-  const int nsize = Nsize;
   const int nsite2 = Nsite2;
   int flag=1,flagRdc,loop=0;
-  int ri,mi,si,msi,rsi;
+  int ri,mi,si,rsi;
   int rank,size;
   MPI_Comm_size(comm,&size);
   MPI_Comm_rank(comm,&rank);
   
   do {
-    /* initialize */
-    #pragma omp parallel for default(shared) private(msi)
-    for(msi=0;msi<nsize;msi++) eleIdx[msi] = -1;
-    #pragma omp parallel for default(shared) private(rsi)
-    for(rsi=0;rsi<nsite2;rsi++) eleCfg[rsi] = -1;
-    
-    /* local spin */
-    for(ri=0;ri<Nsite;ri++) {
-      if(LocSpn[ri]==1) {
-        do {
-          mi = gen_rand32()%Ne;
-          si = (genrand_real2()<0.5) ? 0 : 1;
-        } while(eleIdx[mi+si*Ne]!=-1);
-        eleCfg[ri+si*Nsite] = mi;
-        eleIdx[mi+si*Ne] = ri;
-      }
-    }
-    
+    /* initialize and local spin */
+    initSampleWithLocalSpin(eleIdx,eleCfg,NULL);
+
     /* itinerant electron */
     if(NExUpdatePath==6) {
       /* doublon-only: place up and down electron at same site */
@@ -612,6 +609,120 @@ void ReduceCounter(MPI_Comm comm) {
     for(i=0;i<n;i++) Counter[i] = recv[i];
   }
   #endif
+  return;
+}
+
+void ReduceBFProfileCounter(MPI_Comm comm) {
+#ifdef _mpi_use
+  int n=NBFProfileCounter;
+  long long recv[NBFProfileCounter];
+  long long recvSource[NBFFSZProfileSource];
+  long long recvHist[NBFFSZProfileSource][NBFFSZProfileHist];
+  long long recvRatioHist[NBFFSZProfileSource][NBFFSZProfileRatioHist];
+  long long recvPfPath[NBFFSZProfileSource][NBFFSZPfPath];
+  long long recvInvPath[NBFFSZPfPath];
+  long long recvGreenMaterialize[NBFFSZGreenMaterialize];
+  long long recvSampleMaterialize[NBFFSZSampleMaterialize];
+  long long recvSampleCommit[NBFFSZPfPath];
+  long long recvInvGemmCheckCount;
+  double recvInvCheckSeconds,recvInvAntisymmetry,recvInvResidual;
+  double recvInvGemmDifference;
+  double recvInvDetailSeconds[NBFFSZInvDetail];
+  int i,j;
+  int rank,size;
+  if(!BFProfileEnabled && !BFFSZInvGemmCheckEnabled
+      && !BFFSZInvDetailProfileEnabled) return;
+  MPI_Comm_size(comm,&size);
+  MPI_Comm_rank(comm,&rank);
+
+  MPI_Allreduce(BFProfileCounter,recv,n,MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) {
+    for(i=0;i<n;i++) BFProfileCounter[i] = recv[i];
+  }
+  MPI_Allreduce(BFFSZProfileCall,recvSource,NBFFSZProfileSource,MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(i=0;i<NBFFSZProfileSource;i++) BFFSZProfileCall[i] = recvSource[i];
+  MPI_Allreduce(BFFSZProfileChangedSum,recvSource,NBFFSZProfileSource,MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(i=0;i<NBFFSZProfileSource;i++) BFFSZProfileChangedSum[i] = recvSource[i];
+  MPI_Allreduce(BFFSZProfileAffectedSum,recvSource,NBFFSZProfileSource,MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(i=0;i<NBFFSZProfileSource;i++) BFFSZProfileAffectedSum[i] = recvSource[i];
+  MPI_Allreduce(BFFSZProfileChangedMax,recvSource,NBFFSZProfileSource,MPI_LONG_LONG,MPI_MAX,comm);
+  if(rank==0) for(i=0;i<NBFFSZProfileSource;i++) BFFSZProfileChangedMax[i] = recvSource[i];
+  MPI_Allreduce(BFFSZProfileAffectedMax,recvSource,NBFFSZProfileSource,MPI_LONG_LONG,MPI_MAX,comm);
+  if(rank==0) for(i=0;i<NBFFSZProfileSource;i++) BFFSZProfileAffectedMax[i] = recvSource[i];
+  MPI_Allreduce(BFFSZProfileChangedHist,recvHist,NBFFSZProfileSource*NBFFSZProfileHist,
+                MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(i=0;i<NBFFSZProfileSource;i++) for(j=0;j<NBFFSZProfileHist;j++) {
+    BFFSZProfileChangedHist[i][j] = recvHist[i][j];
+  }
+  MPI_Allreduce(BFFSZProfileAffectedHist,recvHist,NBFFSZProfileSource*NBFFSZProfileHist,
+                MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(i=0;i<NBFFSZProfileSource;i++) for(j=0;j<NBFFSZProfileHist;j++) {
+    BFFSZProfileAffectedHist[i][j] = recvHist[i][j];
+  }
+  MPI_Allreduce(BFFSZProfileAffectedRatioHist,recvRatioHist,
+                NBFFSZProfileSource*NBFFSZProfileRatioHist,MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(i=0;i<NBFFSZProfileSource;i++) for(j=0;j<NBFFSZProfileRatioHist;j++) {
+    BFFSZProfileAffectedRatioHist[i][j] = recvRatioHist[i][j];
+  }
+  MPI_Allreduce(BFFSZProfilePfPath,recvPfPath,
+                NBFFSZProfileSource*NBFFSZPfPath,MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(i=0;i<NBFFSZProfileSource;i++) for(j=0;j<NBFFSZPfPath;j++) {
+    BFFSZProfilePfPath[i][j] = recvPfPath[i][j];
+  }
+  MPI_Allreduce(BFFSZProfileInvPath,recvInvPath,NBFFSZPfPath,
+                MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(j=0;j<NBFFSZPfPath;j++) BFFSZProfileInvPath[j] = recvInvPath[j];
+  MPI_Allreduce(BFFSZProfileGreenMaterialize,recvGreenMaterialize,
+                NBFFSZGreenMaterialize,MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(j=0;j<NBFFSZGreenMaterialize;j++) {
+    BFFSZProfileGreenMaterialize[j] = recvGreenMaterialize[j];
+  }
+  MPI_Allreduce(BFFSZProfileSampleMaterialize,recvSampleMaterialize,
+                NBFFSZSampleMaterialize,MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(j=0;j<NBFFSZSampleMaterialize;j++) {
+    BFFSZProfileSampleMaterialize[j] = recvSampleMaterialize[j];
+  }
+  MPI_Allreduce(BFFSZProfileSampleCommit,recvSampleCommit,
+                NBFFSZPfPath,MPI_LONG_LONG,MPI_SUM,comm);
+  if(rank==0) for(j=0;j<NBFFSZPfPath;j++) {
+    BFFSZProfileSampleCommit[j] = recvSampleCommit[j];
+  }
+  MPI_Allreduce(&BFFSZProfileInvCheckSeconds,&recvInvCheckSeconds,1,
+                MPI_DOUBLE,MPI_MAX,comm);
+  MPI_Allreduce(&BFFSZProfileInvAntisymmetryMax,&recvInvAntisymmetry,1,
+                MPI_DOUBLE,MPI_MAX,comm);
+  MPI_Allreduce(&BFFSZProfileInvResidualMax,&recvInvResidual,1,
+                MPI_DOUBLE,MPI_MAX,comm);
+  if(rank==0) {
+    BFFSZProfileInvCheckSeconds = recvInvCheckSeconds;
+    BFFSZProfileInvAntisymmetryMax = recvInvAntisymmetry;
+    BFFSZProfileInvResidualMax = recvInvResidual;
+  }
+  if(BFFSZInvGemmCheckEnabled) {
+    MPI_Allreduce(&BFFSZProfileInvGemmCheckCount,&recvInvGemmCheckCount,1,
+                  MPI_LONG_LONG,MPI_SUM,comm);
+    MPI_Allreduce(&BFFSZProfileInvGemmDifferenceMax,&recvInvGemmDifference,1,
+                  MPI_DOUBLE,MPI_MAX,comm);
+    if(rank==0) {
+      BFFSZProfileInvGemmCheckCount = recvInvGemmCheckCount;
+      BFFSZProfileInvGemmDifferenceMax = recvInvGemmDifference;
+    }
+  }
+  if(BFFSZInvDetailProfileEnabled) {
+    MPI_Allreduce(BFFSZProfileInvDetailSeconds,recvInvDetailSeconds,
+                  NBFFSZInvDetail,MPI_DOUBLE,MPI_MAX,comm);
+    if(rank==0) for(i=0;i<NBFFSZInvDetail;i++) {
+      BFFSZProfileInvDetailMaxSeconds[i] = recvInvDetailSeconds[i];
+    }
+  }
+#else
+  int i;
+  if(BFFSZInvDetailProfileEnabled) {
+    for(i=0;i<NBFFSZInvDetail;i++) {
+      BFFSZProfileInvDetailMaxSeconds[i] = BFFSZProfileInvDetailSeconds[i];
+    }
+  }
+#endif
   return;
 }
 
@@ -800,6 +911,13 @@ UpdateType getUpdateType(int path) {
   } else if (path==1) {
     return (genrand_real2()<0.5) ? EXCHANGE : HOPPING; /* exchange or hopping */
   } else if (path==2) {
+    if(FlagUpdateWeight) {
+      const int selected = SelectUpdateWeight(UpdateWeights, genrand_real2());
+      if(selected == UpdateWeightExchange) return EXCHANGE;
+      if(selected == UpdateWeightLocalSpinFlip) return LOCALSPINFLIP;
+      if(selected == UpdateWeightPairSpinFlip) return PAIRSPINFLIP;
+      return NONE;
+    }
     if(iFlgOrbitalGeneral==0){
       return EXCHANGE;
     }else{
@@ -825,344 +943,5 @@ UpdateType getUpdateType(int path) {
   return NONE;
 }
 
-void VMC_BF_MakeSample(MPI_Comm comm)
-{
-  int outStep, nOutStep;
-  int inStep, nInStep;
-  UpdateType updateType;
-  int mi, mj, ri, rj, s, t, i;
-  int nAccept = 0;
-  int sample;
 
-  double complex logIpOld, logIpNew; /* logarithm of inner product <phi|L|x> */ // is this ok ? TBC
-  int projCntNew[NProj];
-  int projBFCntNew[16 * Nsite * Nrange]; // For BackFlow
-  int msaTmp[NQPFull * Nsite], icount[NQPFull]; // For BackFlow
-  double complex pfMNew[NQPFull];
-  double x, w; // TBC x will be complex number
-
-  int qpStart, qpEnd;
-  int rejectFlag;
-  int rank, size;
-  MPI_Comm_size(comm, &size);
-  MPI_Comm_rank(comm, &rank);
-
-  SplitLoop(&qpStart, &qpEnd, NQPFull, rank, size);
-
-  StartTimer(30);
-  if (BurnFlag == 0) {
-    makeInitialSampleBF(TmpEleIdx, TmpEleCfg, TmpEleNum, TmpEleProjCnt, TmpEleProjBFCnt,
-                        qpStart, qpEnd, comm);
-  } else {
-    copyFromBurnSampleBF(TmpEleIdx);
-    MakeSlaterElmBF_fcmp(TmpEleNum, TmpEleProjBFCnt);
-  }
-
-  CalculateMAll_BF_fcmp(TmpEleIdx, qpStart, qpEnd);
-  logIpOld = CalculateLogIP_fcmp(PfM, qpStart, qpEnd, comm);
-  if (! (isfinite(creal(logIpOld)) && isfinite(cimag(logIpOld)))) {
-    if (rank == 0) fprintf(stderr, "waring: VMCMakeSample remakeSample logIpOld=%e\n", creal(logIpOld)); //TBC
-    makeInitialSampleBF(TmpEleIdx, TmpEleCfg, TmpEleNum, TmpEleProjCnt, TmpEleProjBFCnt,
-                        qpStart, qpEnd, comm);
-    CalculateMAll_BF_fcmp(TmpEleIdx, qpStart, qpEnd);
-    logIpOld = CalculateLogIP_fcmp(PfM, qpStart, qpEnd, comm);
-    BurnFlag = 0;
-  }
-  StopTimer(30);
-
-  nOutStep = (BurnFlag == 0) ? NVMCWarmUp + NVMCSample : NVMCSample + 1;
-  nInStep = NVMCInterval * Nsite;
-
-  for (i = 0; i < Counter_max; i++) Counter[i] = 0;  /* reset counter */
-
-  for (outStep = 0; outStep < nOutStep; outStep++) {
-    for (inStep = 0; inStep < nInStep; inStep++) {
-
-      updateType = getUpdateType(NExUpdatePath);
-
-      if (updateType == HOPPING) { /* hopping */
-        Counter[0]++;
-
-        StartTimer(31);
-        makeCandidate_hopping(&mi, &ri, &rj, &s, &rejectFlag,
-                              TmpEleIdx, TmpEleCfg);
-        StopTimer(31);
-
-        if (rejectFlag) continue;
-
-        StartTimer(32);
-        StartTimer(60);
-        /* The mi-th electron with spin s hops to site rj */
-        updateEleConfig(mi, ri, rj, s, TmpEleIdx, TmpEleCfg, TmpEleNum);
-        UpdateProjCnt(ri, rj, s, projCntNew, TmpEleProjCnt, TmpEleNum);
-        MakeProjBFCnt(projBFCntNew, TmpEleNum);
-        StopTimer(60);
-        UpdateSlaterElmBF_fcmp(mi, ri, rj, s, TmpEleCfg, TmpEleNum, projBFCntNew, msaTmp, icount,
-                               SlaterElmBF);
-        StartTimer(61);
-        //CalculateNewPfM2(mi,s,pfMNew,TmpEleIdx,qpStart,qpEnd);
-        //CalculateNewPfM2_real(mi,s,pfMNew_real,TmpEleIdx,qpStart,qpEnd);
-        CalculateNewPfMBF(icount, msaTmp, pfMNew, TmpEleIdx, qpStart, qpEnd, SlaterElmBF);
-
-        //printf("DEBUG: out %d in %d pfMNew=%lf \n",outStep,inStep,creal(pfMNew[0]));
-        StopTimer(61);
-
-        StartTimer(62);
-        /* calculate inner product <phi|L|x> */
-        //logIpNew = CalculateLogIP_fcmp(pfMNew,qpStart,qpEnd,comm);
-        logIpNew = CalculateLogIP_fcmp(pfMNew, qpStart, qpEnd, comm);
-        StopTimer(62);
-
-        /* Metroplis */
-        x = LogProjRatio(projCntNew, TmpEleProjCnt);
-        w = exp(2.0 * (x + (logIpNew - logIpOld)));
-        if (!isfinite(w)) w = -1.0; /* should be rejected */
-
-        if (w > genrand_real2()) { /* accept */
-          // UpdateMAll will change SlaterElm, InvM (including PfM)
-          StartTimer(63);
-          UpdateMAll_BF_fcmp(icount, msaTmp, PfM, TmpEleIdx, qpStart, qpEnd);
-          //          UpdateMAll_real(mi,s,TmpEleIdx,qpStart,qpEnd);
-          //            UpdateMAll(mi,s,TmpEleIdx,qpStart,qpEnd);
-          StopTimer(63);
-
-          for (i = 0; i < NProj; i++) TmpEleProjCnt[i] = projCntNew[i];
-          for (i = 0; i < 16 * Nsite * Nrange; i++) TmpEleProjBFCnt[i] = projBFCntNew[i];
-          logIpOld = logIpNew;
-          nAccept++;
-          Counter[1]++;
-        } else { /* reject */
-          revertEleConfig(mi, ri, rj, s, TmpEleIdx, TmpEleCfg, TmpEleNum);
-          //TODO: Add Timer
-          UpdateSlaterElmBF_fcmp(mi, rj, ri, s, TmpEleCfg, TmpEleNum, TmpEleProjBFCnt, msaTmp, icount,
-                                 SlaterElmBF);
-        }
-        StopTimer(32);
-
-      } else if (updateType == EXCHANGE) { /* exchange */
-        Counter[2]++;
-
-        StartTimer(31);
-        makeCandidate_exchange(&mi, &ri, &rj, &s, &rejectFlag,
-                               TmpEleIdx, TmpEleCfg, TmpEleNum);
-        StopTimer(31);
-
-        if (rejectFlag) continue;
-
-        StartTimer(33);
-        StartTimer(65);
-
-        /* The mi-th electron with spin s exchanges with the electron on site rj with spin 1-s */
-        t = 1 - s;
-        mj = TmpEleCfg[rj + t * Nsite];
-
-        /* The mi-th electron with spin s hops to rj */
-        updateEleConfig(mi, ri, rj, s, TmpEleIdx, TmpEleCfg, TmpEleNum);
-        UpdateProjCnt(ri, rj, s, projCntNew, TmpEleProjCnt, TmpEleNum);
-        /* The mj-th electron with spin t hops to ri */
-        updateEleConfig(mj, rj, ri, t, TmpEleIdx, TmpEleCfg, TmpEleNum);
-        UpdateProjCnt(rj, ri, t, projCntNew, projCntNew, TmpEleNum);
-
-        StopTimer(65);
-        StartTimer(66);
-
-        CalculateNewPfMTwo2_fcmp(mi, s, mj, t, pfMNew, TmpEleIdx, qpStart, qpEnd);
-        StopTimer(66);
-        StartTimer(67);
-
-        /* calculate inner product <phi|L|x> */
-        logIpNew = CalculateLogIP_fcmp(pfMNew, qpStart, qpEnd, comm);
-
-        StopTimer(67);
-
-        /* Metroplis */
-        x = LogProjRatio(projCntNew, TmpEleProjCnt);
-        w = exp(2.0 * (x + (logIpNew - logIpOld))); //TBC
-        if (!isfinite(w)) w = -1.0; /* should be rejected */
-
-        if (w > genrand_real2()) { /* accept */
-          StartTimer(68);
-          UpdateMAllTwo_fcmp(mi, s, mj, t, ri, rj, TmpEleIdx, qpStart, qpEnd);
-          StopTimer(68);
-
-          for (i = 0; i < NProj; i++) TmpEleProjCnt[i] = projCntNew[i];
-          logIpOld = logIpNew;
-          nAccept++;
-          Counter[3]++;
-        } else { /* reject */
-          revertEleConfig(mj, rj, ri, t, TmpEleIdx, TmpEleCfg, TmpEleNum);
-          revertEleConfig(mi, ri, rj, s, TmpEleIdx, TmpEleCfg, TmpEleNum);
-        }
-        StopTimer(33);
-      }
-
-      if (nAccept > Nsite) {
-        StartTimer(34);
-        /* recal PfM and InvM */
-        //CalculateMAll_real(TmpEleIdx,qpStart,qpEnd);
-        //printf("DEBUG: maker3: PfM=%lf\n",creal(PfM[0]));
-        CalculateMAll_BF_fcmp(TmpEleIdx, qpStart, qpEnd);
-        logIpOld = CalculateLogIP_fcmp(PfM, qpStart, qpEnd, comm);
-        StopTimer(34);
-        nAccept = 0;
-      }
-    } /* end of instep */
-
-    StartTimer(35);
-    /* save Electron Configuration */
-    if (outStep >= nOutStep - NVMCSample) {
-      sample = outStep - (nOutStep - NVMCSample);
-      saveEleConfigBF(sample, logIpOld, TmpEleIdx, TmpEleCfg, TmpEleNum, TmpEleProjCnt, TmpEleProjBFCnt);
-    }
-    StopTimer(35);
-  } /* end of outstep */
-
-  copyToBurnSampleBF(TmpEleIdx);
-  BurnFlag = 1;
-  return;
-}
-
-int makeInitialSampleBF(int *eleIdx, int *eleCfg, int *eleNum, int *eleProjCnt, int *eleProjBFCnt,
-                        const int qpStart, const int qpEnd, MPI_Comm comm)
-{
-  const int nsize = Nsize;
-  const int nsite2 = Nsite2;
-  int flag = 1, flagRdc, loop = 0;
-  int ri, mi, si, msi, rsi;
-  int rank, size;
-
-  MPI_Comm_size(comm, &size);
-  MPI_Comm_rank(comm, &rank);
-
-  do {
-    /* initialize */
-#pragma omp parallel for default(shared) private(msi)
-    for (msi = 0; msi < nsize; msi++) eleIdx[msi] = -1;
-#pragma omp parallel for default(shared) private(rsi)
-    for (rsi = 0; rsi < nsite2; rsi++) eleCfg[rsi] = -1;
-
-    /* local spin */
-    for (ri = 0; ri < Nsite; ri++) {
-      if (LocSpn[ri] == 1) {
-        do {
-          mi = gen_rand32() % Ne;
-          si = (genrand_real2() < 0.5) ? 0 : 1;
-        } while (eleIdx[mi + si * Ne] != -1);
-        eleCfg[ri + si * Nsite] = mi;
-        eleIdx[mi + si * Ne] = ri;
-      }
-    }
-
-    /* itinerant electron */
-    for (si = 0; si < 2; si++) {
-      for (mi = 0; mi < Ne; mi++) {
-        if (eleIdx[mi + si * Ne] == -1) {
-          do {
-            ri = gen_rand32() % Nsite;
-          } while (eleCfg[ri + si * Nsite] != -1 || LocSpn[ri] == 1);
-          eleCfg[ri + si * Nsite] = mi;
-          eleIdx[mi + si * Ne] = ri;
-        }
-      }
-    }
-
-    /* EleNum */
-#pragma omp parallel for default(shared) private(rsi)
-#pragma loop noalias
-    for (rsi = 0; rsi < nsite2; rsi++) {
-      eleNum[rsi] = (eleCfg[rsi] < 0) ? 0 : 1;
-    }
-
-    MakeProjCnt(eleProjCnt, eleNum);
-    MakeProjBFCnt(eleProjBFCnt, eleNum);
-
-    MakeSlaterElmBF_fcmp(eleNum, eleProjBFCnt);
-
-    flag = CalculateMAll_BF_fcmp(eleIdx, qpStart, qpEnd);
-    //printf("DEBUG: maker4: PfM=%lf\n",creal(PfM[0]));
-    if (size > 1) {
-      MPI_Allreduce(&flag, &flagRdc, 1, MPI_INT, MPI_MAX, comm);
-      flag = flagRdc;
-    }
-
-    loop++;
-    if (loop > 100) {
-      if (rank == 0) fprintf(stderr, "error: makeInitialSample: Too many loops\n");
-      MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-    }
-  } while (flag > 0);
-  return 0;
-}
-
-void copyFromBurnSampleBF(int *eleIdx) {
-  int i, n;
-  const int *burnEleIdx = BurnEleIdx;
-  n = Nsize + 2 * Nsite + 2 * Nsite + NProj + 16 * Nsite * Nrange;
-#pragma loop noalias
-  for (i = 0; i < n; i++) eleIdx[i] = burnEleIdx[i];
-  return;
-}
-
-void copyToBurnSampleBF(const int *eleIdx) {
-  int i, n;
-  int *burnEleIdx = BurnEleIdx;
-  n = Nsize + 2 * Nsite + 2 * Nsite + NProj + 16 * Nsite * Nrange;
-#pragma loop noalias
-  for (i = 0; i < n; i++) burnEleIdx[i] = eleIdx[i];
-  return;
-}
-
-void saveEleConfigBF(const int sample, const double logIp,
-                     const int *eleIdx, const int *eleCfg, const int *eleNum, const int *eleProjCnt,
-                     const int *eleProjBFCnt) {
-  int i, offset;
-  double x;
-  const int nsize = Nsize;
-  const int nsite2 = Nsite2;
-  const int nProj = NProj;
-  //const int nQPFull = NQPFull;
-
-  offset = sample * nsize;
-#pragma loop noalias
-  for (i = 0; i < nsize; i++) EleIdx[offset + i] = eleIdx[i];
-  offset = sample * nsite2;
-#pragma loop noalias
-  for (i = 0; i < nsite2; i++) EleCfg[offset + i] = eleCfg[i];
-#pragma loop noalias
-  for (i = 0; i < nsite2; i++) EleNum[offset + i] = eleNum[i];
-  offset = sample * nProj;
-#pragma loop noalias
-  for (i = 0; i < nProj; i++) EleProjCnt[offset + i] = eleProjCnt[i];
-  offset = sample * 16 * Nsite * Nrange;
-#pragma loop noalias
-  for (i = 0; i < 16 * Nsite * Nrange; i++) EleProjBFCnt[offset + i] = eleProjBFCnt[i];
-
-  x = LogProjVal(eleProjCnt);
-  logSqPfFullSlater[sample] = 2.0 * (x + logIp);
-
-  /*
-  if (NStoreM != 0) {
-    offset = sample * nQPFull * nsize * nsize;
-#pragma loop noalias
-    for (i = 0; i < nQPFull * nsize * nsize; i++) InvM_Store[offset + i] = InvM[i];
-    offset = sample * nQPFull;
-#pragma loop noalias
-    for (i = 0; i < nQPFull; i++) PfM_Store[offset + i] = PfM[i];
-    offset = sample * nsite2 * nsite2 * NQPFull;
-#pragma loop noalias
-    for (i = 0; i < nsite2 * nsite2 * nQPFull; i++) {
-      SmpSltElmBF_real[offset + i] = SlaterElmBF_real[i];
-    }
-    offset = sample * NQPFull * nsite * nsite;
-#pragma loop noalias
-    for (i = 0; i < nsite; i++) {
-      for (j = 0; j < nsite; j++) {
-        SmpEta[offset + i * nsite + j] = eta[i][j];
-        SmpEtaFlag[offset + i * nsite + j] = etaFlag[i][j];
-      }
-    }
-  }
-  */
-  return;
-}
 #endif

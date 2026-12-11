@@ -26,12 +26,17 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  * by Satoshi Morita
  *-------------------------------------------------------------*/
 
+#include <complex.h>
+#include <stdlib.h>
+
 #include "locgrn_real.h"
 #include "pfupdate_real.h"
 #include "pfupdate_two_real.h"
 #include "global.h"
 #include "projection.h"
 #include "qp_real.c"
+#include "sector_projection.h"
+#include "rbm.h"
 
 #ifndef _SRC_LOCGRN_REAL
 #define _SRC_LOCGRN_REAL
@@ -43,19 +48,15 @@ double calculateNewPfMN_real_child(const int qpidx, const int n, const int *msa,
 /* buffer size = NQPFull */
 double  GreenFunc1_real(const int ri, const int rj, const int s, const double ip,
                   int *eleIdx, const int *eleCfg, int *eleNum, const int *eleProjCnt,
-                  int *projCntNew, double *buffer) {
+                  int *projCntNew, const double complex *rbmCnt,
+                  double complex *rbmCntNew, double *buffer) {
   double  z;
   int mj,msj,rsi,rsj;
   double  *pfMNew_real = buffer; /* NQPFull */
 
   if(ri==rj) return eleNum[ri+s*Nsite];
   if(eleNum[ri+s*Nsite]==1 || eleNum[rj+s*Nsite]==0) return 0.0;
-  if(NExUpdatePath==4 || NExUpdatePath==5){ //For t-J
-    if(eleNum[ri+(1-s)*Nsite]==1) return 0.0;
-  }
-  if(NExUpdatePath==6) { /* doublon-only: hopping would break doublon at source site */
-    if(eleNum[rj+(1-s)*Nsite]==1) return 0.0;
-  }
+  if(!IsSectorPreserved_1hopPre(ri,rj,s,eleNum)) return 0.0;
 
   mj = eleCfg[rj+s*Nsite];
   msj = mj + s*Ne;
@@ -68,6 +69,10 @@ double  GreenFunc1_real(const int ri, const int rj, const int s, const double ip
   eleNum[rsi] = 1;
   UpdateProjCnt(rj, ri, s, projCntNew, eleProjCnt, eleNum);
   z = ProjRatio(projCntNew,eleProjCnt);
+  if (rbmCnt != NULL) {
+    UpdateRBMCnt(rj, ri, s, rbmCntNew, rbmCnt, eleNum);
+    z *= creal(RBMRatio(rbmCntNew, rbmCnt));
+  }
 
   /* calculate Pfaffian */
   CalculateNewPfM_real(mj, s, pfMNew_real, eleIdx, 0, NQPFull);
@@ -86,7 +91,8 @@ double  GreenFunc1_real(const int ri, const int rj, const int s, const double ip
 double GreenFunc2_real(const int ri, const int rj, const int rk, const int rl,
                   const int s, const int t, const double ip,
                   int *eleIdx, const int *eleCfg, int *eleNum, const int *eleProjCnt,
-                  int *projCntNew, double *buffer) {
+                  int *projCntNew, const double complex *rbmCnt,
+                  double complex *rbmCntNew, double *buffer) {
   double z;
   int mj,msj,ml,mtl;
   int rsi,rsj,rtk,rtl;
@@ -102,36 +108,36 @@ double GreenFunc2_real(const int ri, const int rj, const int rk, const int rl,
     if(rk==rl) { /* CisAjsNks */
       if(eleNum[rtk]==0) return 0.0;
       else return GreenFunc1_real(ri,rj,s,ip,eleIdx,eleCfg,eleNum,
-                             eleProjCnt,projCntNew,buffer); /* CisAjs */
+                             eleProjCnt,projCntNew,rbmCnt,rbmCntNew,buffer); /* CisAjs */
     }else if(rj==rl) {
       return 0.0; /* CisAjsCksAjs (j!=k) */
     }else if(ri==rl) { /* AjsCksNis */
       if(eleNum[rsi]==0) return 0.0;
       else if(rj==rk) return 1.0-eleNum[rsj];
       else return -GreenFunc1_real(rk,rj,s,ip,eleIdx,eleCfg,eleNum,
-                              eleProjCnt,projCntNew,buffer); /* -CksAjs */
+                              eleProjCnt,projCntNew,rbmCnt,rbmCntNew,buffer); /* -CksAjs */
     }else if(rj==rk) { /* CisAls(1-Njs) */
       if(eleNum[rsj]==1) return 0.0;
       else if(ri==rl) return eleNum[rsi];
       else return GreenFunc1_real(ri,rl,s,ip,eleIdx,eleCfg,eleNum,
-                             eleProjCnt,projCntNew,buffer); /* CisAls */
+                             eleProjCnt,projCntNew,rbmCnt,rbmCntNew,buffer); /* CisAls */
     }else if(ri==rk) {
       return 0.0; /* CisAjsCisAls (i!=j) */
     }else if(ri==rj) { /* NisCksAls (i!=k,l) */
       if(eleNum[rsi]==0) return 0.0;
       else return GreenFunc1_real(rk,rl,s,ip,eleIdx,eleCfg,eleNum,
-                             eleProjCnt,projCntNew,buffer); /* CksAls */
+                             eleProjCnt,projCntNew,rbmCnt,rbmCntNew,buffer); /* CksAls */
     }
   }else{
     if(rk==rl) { /* CisAjsNkt */
       if(eleNum[rtk]==0) return 0.0;
       else if(ri==rj) return eleNum[rsi];
       else return GreenFunc1_real(ri,rj,s,ip,eleIdx,eleCfg,eleNum,
-                             eleProjCnt,projCntNew,buffer); /* CisAjs */
+                             eleProjCnt,projCntNew,rbmCnt,rbmCntNew,buffer); /* CisAjs */
     }else if(ri==rj) { /* NisCktAlt */
       if(eleNum[rsi]==0) return 0.0;
       else return GreenFunc1_real(rk,rl,t,ip,eleIdx,eleCfg,eleNum,
-                             eleProjCnt,projCntNew,buffer); /* CktAlt */
+                             eleProjCnt,projCntNew,rbmCnt,rbmCntNew,buffer); /* CktAlt */
     }
   }
 
@@ -147,23 +153,18 @@ double GreenFunc2_real(const int ri, const int rj, const int rk, const int rl,
   eleNum[rtl] = 0;
   eleNum[rtk] = 1;
   UpdateProjCnt(rl, rk, t, projCntNew, eleProjCnt, eleNum);
+  if (rbmCnt != NULL) {
+    UpdateRBMCnt(rl, rk, t, rbmCntNew, rbmCnt, eleNum);
+  }
   eleIdx[msj] = ri;
   eleNum[rsj] = 0;
   eleNum[rsi] = 1;
   UpdateProjCnt(rj, ri, s, projCntNew, projCntNew, eleNum);
-
-  int invalidUpdate = 0;
-  if(NExUpdatePath==4 || NExUpdatePath==5){ //For t-J
-    int doublon_i = eleNum[ri + s*Nsite] * eleNum[ri + (1-s)*Nsite];
-    int doublon_k = eleNum[rk + t*Nsite] * eleNum[rk + (1-t)*Nsite];
-    invalidUpdate = (doublon_i==1 || doublon_k==1);
-  }else if(NExUpdatePath==6){ /* For doublon-only: final state must remain empty/doublon-only */
-    invalidUpdate = (eleNum[ri] != eleNum[ri+Nsite] ||
-                     eleNum[rj] != eleNum[rj+Nsite] ||
-                     eleNum[rk] != eleNum[rk+Nsite] ||
-                     eleNum[rl] != eleNum[rl+Nsite]);
+  if (rbmCnt != NULL) {
+    UpdateRBMCnt(rj, ri, s, rbmCntNew, rbmCntNew, eleNum);
   }
-  if(invalidUpdate) {
+
+  if(!IsSectorStateAllowed(eleNum)) {
     /* revert hopping */
     eleIdx[mtl] = rl;
     eleNum[rtl] = 1;
@@ -175,6 +176,9 @@ double GreenFunc2_real(const int ri, const int rj, const int rk, const int rl,
   }
 
   z = ProjRatio(projCntNew,eleProjCnt);
+  if (rbmCnt != NULL) {
+    z *= creal(RBMRatio(rbmCntNew, rbmCnt));
+  }
 
   /* calculate Pfaffian */
   CalculateNewPfMTwo_real(ml, t, mj, s, pfMNew_real, eleIdx, 0, NQPFull, bufV);
@@ -234,7 +238,8 @@ double GreenFuncN_real(const int n, int *rsi, int *rsj, const double  ip,
     ri = rsi[0]%Nsite;
     rj = rsj[0]%Nsite;
     si = rsi[0]/Nsite;
-    return GreenFunc1_real(ri,rj,si,ip,eleIdx,eleCfg,eleNum,eleProjCnt,projCntNew,buffer);
+    return GreenFunc1_real(ri,rj,si,ip,eleIdx,eleCfg,eleNum,eleProjCnt,
+                           projCntNew,NULL,NULL,buffer);
   } else if(n==2) {
     ri = rsi[0]%Nsite;
     rj = rsj[0]%Nsite;
@@ -242,7 +247,8 @@ double GreenFuncN_real(const int n, int *rsi, int *rsj, const double  ip,
     rk = rsi[1]%Nsite;
     rl = rsj[1]%Nsite;
     sk = rsi[1]/Nsite;
-    return GreenFunc2_real(ri,rj,rk,rl,si,sk,ip,eleIdx,eleCfg,eleNum,eleProjCnt,projCntNew,buffer);
+    return GreenFunc2_real(ri,rj,rk,rl,si,sk,ip,eleIdx,eleCfg,eleNum,
+                           eleProjCnt,projCntNew,NULL,NULL,buffer);
   }
 
   /* reduction */
@@ -304,6 +310,18 @@ double GreenFuncN_real(const int n, int *rsi, int *rsj, const double  ip,
     eleIdx[msj[k]] = ri;
     eleNum[rsj[k]] = 0;
     eleNum[rsi[k]] = 1;
+  }
+
+  /* sector check for doublon-only / t-J: bra-side P in P H P H P */
+  if(!IsSectorStateAllowed(eleNum)) {
+    #pragma loop noalias
+    for(k=0;k<n;k++) {
+      rj = rsj[k]%Nsite;
+      eleIdx[msj[k]] = rj;
+      eleNum[rsj[k]] = 1;
+      eleNum[rsi[k]] = 0;
+    }
+    return 0.0;
   }
 
   MakeProjCnt(projCntNew,eleNum);
@@ -430,74 +448,6 @@ double calculateNewPfMN_real_child(const int qpidx, const int n, const int *msa,
   sgn = ( (n*(n-1)/2)%2==0 ) ? 1.0 : -1.0;
 
   return sgn * pfaff * PfM_real[qpidx];
-}
-
-
-/* Calculate 1-body Green function <CisAjs> */
-/* buffer size = NQPFull */
-double GreenFunc1BF_real(const int ri, const int rj, const int s, const double ip, double *bufM,
-                    int *eleIdx, int *eleCfg, int *eleNum, const int *eleProjCnt,
-                    int *projCntNew, const int *eleProjBFCnt,int *projBFCntNew, double *buffer) {
-  double z;
-  int mj,msj,rsi,rsj;
-  //double complex bufM[NQPFull*Nsize*Nsize];
-  double *pfMNew_real = buffer; /* NQPFull */
-  int msaTmp[NQPFull*Nsite],icount[NQPFull];
-
-  if(ri==rj) return eleNum[ri+s*Nsite];
-  if(eleNum[ri+s*Nsite]==1 || eleNum[rj+s*Nsite]==0) return 0.0;
-
-  /* store SlaterElmBF before hopping */
-  mj = eleCfg[rj+s*Nsite];
-  msj = mj + s*Ne;
-  rsi = ri + s*Nsite;
-  rsj = rj + s*Nsite;
-
-  /* hopping */
-  eleCfg[rsj] = -1;
-  eleCfg[rsi] = mj;
-  eleIdx[msj] = ri;
-  eleNum[rsj] = 0;
-  eleNum[rsi] = 1;
-  UpdateProjCnt(rj, ri, s, projCntNew, eleProjCnt, eleNum);
-  z = ProjRatio(projCntNew,eleProjCnt);
-
-  /* calculate Pfaffian */
-  //printf("1");
-  StartTimer(81);
-  MakeProjBFCnt(projBFCntNew, eleNum);
-  StopTimer(81);
-  StartTimer(82);
-  UpdateSlaterElmBFGrn_real(mj, rj, ri, s, eleCfg, eleNum, projBFCntNew, msaTmp, icount, bufM);
-  StopTimer(82);
-  StartTimer(83);
-  CalculateNewPfMBF_real(icount, msaTmp, pfMNew_real, eleIdx, 0, NQPFull, bufM);
-  StopTimer(83);
-  z *= CalculateIP_real(pfMNew_real, 0, NQPFull, MPI_COMM_SELF);
-  //printf("1");
-  //MakeSlaterElmBF(eleNum,projBFCntNew);
-  //UpdateSlaterElmBF2(eleNum,projBFCntNew);
-  //printf("1");
-  //CalculateMAllBF_NoThread(eleIdx,0,NQPFull,bufM);
-  //CalculateMAllBF_NoThread(eleIdx,0,NQPFull,SlaterElmBF);
-  //printf("1\n");
-  //z *= CalculateIP(PfM,0,NQPFull,MPI_COMM_SELF);
-
-  /* revert hopping */
-  eleCfg[rsj] = mj;
-  eleCfg[rsi] = -1;
-  eleIdx[msj] = rj;
-  eleNum[rsj] = 1;
-  eleNum[rsi] = 0;
-
-  //UpdateSlaterElmBFTmp5(mj, ri, rj, s, eleCfg, eleNum, eleProjBFCnt, msaTmp, icount, bufM);
-  StoreSlaterElmBF_real(bufM);
-  //MakeProjBFCnt(projBFCntNew, eleNum);
-  //MakeSlaterElmBF(eleNum,projBFCntNew);
-  //CalculateMAllBF_NoThread(eleIdx,0,NQPFull,bufM);
-  //CalculateMAllBF_NoThread(eleIdx,0,NQPFull,SlaterElmBF);
-
-  return z/ip;
 }
 
 

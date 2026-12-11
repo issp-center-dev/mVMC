@@ -31,36 +31,38 @@ def res2wan(name_in, name_out):
         for ii in range(3):
             line = f.readline()  # Skip
             print("    "+line, end="")
-        line = f.readlines()
-    #
-    # Parse from RESPACK format
-    #
-    temp1 = [[]]
-    nr = 0
-    for iline in range(len(line)):
-        if line[iline] == "\n" or line[iline] == " \n":
-            temp1.append([])
-            nr += 1
-        else:
-            temp1[nr].append(line[iline].split())
+        blocks = []
+        block = []
+        for line in f:
+            fields = line.split()
+            if fields:
+                block.append(fields)
+            elif block:
+                blocks.append(block)
+                block = []
+        if block:
+            blocks.append(block)
+    if not blocks:
+        raise ValueError("No translation blocks in {}".format(name_in))
+    nr = len(blocks)
     #
     print("        Number of R : ", nr)
-    norb = int(numpy.sqrt(len(temp1[0])-1)+0.1)
+    norb = int(numpy.sqrt(len(blocks[0])-1)+0.1)
     print("    Number of bands : ", norb)
 
     irvec = numpy.zeros((nr, 3), numpy.int_)
-    hopping = numpy.zeros((nr, norb, norb), numpy.complex_)
+    hopping = numpy.zeros((nr, norb, norb), numpy.complex128)
 
-    for ir in range(nr):
+    for ir, block in enumerate(blocks):
         for ii in range(3):
-            irvec[ir, ii] = int(temp1[ir][0][ii])
+            irvec[ir, ii] = int(block[0][ii])
 
         ii = 0
         for iorb in range(norb):
             for jorb in range(norb):
                 ii += 1
-                hopping[ir, int(int(temp1[ir][ii][0]))-1, int(int(temp1[ir][ii][1]))-1] = \
-                    float(temp1[ir][ii][2]) + 1.0j * float(temp1[ir][ii][3])
+                row = block[ii]
+                hopping[ir, int(row[0])-1, int(row[1])-1] = complex(float(row[2]), float(row[3]))
     #
     # Output to wannier90 format
     #
@@ -89,7 +91,7 @@ def ref2geom(filename):
     #
     # Geometry (for HPhi and mVMC)
     #
-    avec = numpy.zeros((3, 3), numpy.float_)
+    avec = numpy.zeros((3, 3), numpy.float64)
     with open("./dir-wfn/dat.lattice", 'r') as fi:
         for ii in range(3):
             line = fi.readline()
@@ -106,7 +108,7 @@ def ref2geom(filename):
             print("    " + line, end="")
         line = fi.readlines()
     nwan = len(line)
-    centre = numpy.zeros((nwan, 3), numpy.float_)
+    centre = numpy.zeros((nwan, 3), numpy.float64)
     for iwan in range(nwan):
         itemlist = line[iwan].split()
         for ii in range(3):

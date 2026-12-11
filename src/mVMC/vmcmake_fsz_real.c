@@ -45,7 +45,7 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
   int sample;
 
   double logIpOld,logIpNew; /* logarithm of inner product <phi|L|x> */ // is this ok ? TBC
-  int projCntNew[NProj];
+  int projCntNew[NProj > 0 ? NProj : 1];
   double pfMNew[NQPFull];
   double x,w; // TBC x will be complex number
 
@@ -76,9 +76,10 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
   }
 
 #ifdef _pf_block_update
-  // TODO: Compute from qpStart to qpEnd to support loop splitting.
-  void *pfOrbital[NQPFull];
-  void *pfUpdator[NQPFull];
+  /* PfM and InvM use local QP indices; SlaterElm uses global indices. */
+  const int qpNum = qpEnd - qpStart;
+  void *pfOrbital[qpNum > 0 ? qpNum : 1];
+  void *pfUpdator[qpNum > 0 ? qpNum : 1];
   // TODO: Make it input parameter.
   if (NExUpdatePath == 0)
     NBlockUpdateSize = 4;
@@ -86,13 +87,13 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
     NBlockUpdateSize = 20;
 
   // Initialize with free spin configuration.
-  updated_tdi_v_init_d(NQPFull, Nsite, Nsite2, Nsize,
-                       SlaterElm_real, Nsite2*Nsite2,
+  updated_tdi_v_init_d(qpNum, Nsite, Nsite2, Nsize,
+                       SlaterElm_real + (size_t)qpStart*Nsite2*Nsite2, Nsite2*Nsite2,
                        InvM_real, Nsize*Nsize,
                        TmpEleIdx, TmpEleSpn,
                        NBlockUpdateSize,
                        pfUpdator, pfOrbital);
-  updated_tdi_v_get_pfa_d(NQPFull, PfM_real, pfUpdator);
+  updated_tdi_v_get_pfa_d(qpNum, PfM_real, pfUpdator);
 #else
   CalculateMAll_fsz_real(TmpEleIdx,TmpEleSpn,qpStart,qpEnd);
 #endif
@@ -108,14 +109,14 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
 
 #ifdef _pf_block_update
     // Clear and reinitialize.
-    updated_tdi_v_free_d(NQPFull, pfUpdator, pfOrbital);
-    updated_tdi_v_init_d(NQPFull, Nsite, Nsite2, Nsize,
-                         SlaterElm_real, Nsite2*Nsite2,
+    updated_tdi_v_free_d(qpNum, pfUpdator, pfOrbital);
+    updated_tdi_v_init_d(qpNum, Nsite, Nsite2, Nsize,
+                         SlaterElm_real + (size_t)qpStart*Nsite2*Nsite2, Nsite2*Nsite2,
                          InvM_real, Nsize*Nsize,
                          TmpEleIdx, TmpEleSpn,
                          NBlockUpdateSize,
                          pfUpdator, pfOrbital);
-    updated_tdi_v_get_pfa_d(NQPFull, PfM_real, pfUpdator);
+    updated_tdi_v_get_pfa_d(qpNum, PfM_real, pfUpdator);
 #else
     CalculateMAll_fsz_real(TmpEleIdx,TmpEleSpn,qpStart,qpEnd);
 #endif
@@ -134,6 +135,7 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
   // Counter[0] ->  Hopping  all,      Counter[1] ->  Hopping accept
   // Counter[2] ->  exchange all,      Counter[3] ->  exchange accept
   // Counter[4] ->  localspinflip all, Counter[5] ->  localspin flip accept
+  // Counter[6] ->  pairspinflip all,  Counter[7] ->  pairspinflip accept
 
   for(outStep=0;outStep<nOutStep;outStep++) {
     for(inStep=0;inStep<nInStep;inStep++) {
@@ -211,8 +213,8 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
 
         StartTimer(61);
 #ifdef _pf_block_update
-        updated_tdi_v_push_d(NQPFull, rj+t*Nsite, mi, 1, pfUpdator);
-        updated_tdi_v_get_pfa_d(NQPFull, pfMNew, pfUpdator);
+        updated_tdi_v_push_d(qpNum, rj+t*Nsite, mi, 1, pfUpdator);
+        updated_tdi_v_get_pfa_d(qpNum, pfMNew, pfUpdator);
 #else
         CalculateNewPfM2_fsz_real(mi,t,pfMNew,TmpEleIdx,TmpEleSpn,qpStart,qpEnd); // fsz: s->t 
 #endif
@@ -233,7 +235,7 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
           StartTimer(63);
 #ifdef _pf_block_update
           // Inv already updated. Only need to get PfM again.
-          updated_tdi_v_get_pfa_d(NQPFull, PfM_real, pfUpdator);
+          updated_tdi_v_get_pfa_d(qpNum, PfM_real, pfUpdator);
 #else
           // UpdateMAll will change SlaterElm, InvM (including PfM)
           UpdateMAll_fsz_real(mi,t,TmpEleIdx,TmpEleSpn,qpStart,qpEnd); // fsz : s->t
@@ -250,7 +252,7 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
           }
         } else { /* reject */ //(ri,s) <- (rj,t)
 #ifdef _pf_block_update
-          updated_tdi_v_pop_d(NQPFull, 0, pfUpdator);
+          updated_tdi_v_pop_d(qpNum, 0, pfUpdator);
 #endif
           revertEleConfig_fsz(mi,ri,rj,s,t,TmpEleIdx,TmpEleCfg,TmpEleNum,TmpEleSpn);
         }
@@ -282,11 +284,11 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
         StartTimer(66);
 
 #ifdef _pf_block_update
-        updated_tdi_v_push_pair_d(NQPFull,
+        updated_tdi_v_push_pair_d(qpNum,
                                   rj+s*Nsite, mi,
                                   ri+t*Nsite, mj,
                                   1, pfUpdator);
-        updated_tdi_v_get_pfa_d(NQPFull, pfMNew, pfUpdator);
+        updated_tdi_v_get_pfa_d(qpNum, pfMNew, pfUpdator);
 #else
         CalculateNewPfMTwo2_fsz_real(mi, s, mj, t, pfMNew, TmpEleIdx,TmpEleSpn, qpStart, qpEnd);
 #endif
@@ -307,9 +309,10 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
           StartTimer(68);
 #ifdef _pf_block_update
           // Inv already updated. Only need to get PfM again.
-          updated_tdi_v_get_pfa_d(NQPFull, PfM_real, pfUpdator);
+          updated_tdi_v_get_pfa_d(qpNum, PfM_real, pfUpdator);
 #else
-          UpdateMAllTwo_fsz_real(mi, s, mj, t, ri, rj, TmpEleIdx,TmpEleSpn,qpStart,qpEnd);
+          UpdateMAllTwo_fsz_real(mi, s, mj, t, ri, s, rj, t,
+                                 TmpEleIdx,TmpEleSpn,qpStart,qpEnd);
 #endif
           StopTimer(68);
 
@@ -319,13 +322,64 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
           Counter[3]++;
         } else { /* reject */
 #ifdef _pf_block_update
-          updated_tdi_v_pop_d(NQPFull, 0, pfUpdator);
-          updated_tdi_v_pop_d(NQPFull, 0, pfUpdator);
+          updated_tdi_v_pop_d(qpNum, 0, pfUpdator);
+          updated_tdi_v_pop_d(qpNum, 0, pfUpdator);
 #endif
           revertEleConfig_fsz(mj,rj,ri,t,t,TmpEleIdx,TmpEleCfg,TmpEleNum,TmpEleSpn);
           revertEleConfig_fsz(mi,ri,rj,s,s,TmpEleIdx,TmpEleCfg,TmpEleNum,TmpEleSpn);
         }
         StopTimer(33);
+      }else if (updateType==PAIRSPINFLIP){
+        Counter[6]++;
+
+        StartTimer(31);
+        makeCandidate_PairSpinFlip_localspin(&mi, &mj, &ri, &rj, &s, &t,
+                              &rejectFlag, TmpEleIdx, TmpEleCfg, TmpEleNum,
+                              TmpEleSpn);
+        StopTimer(31);
+        if(rejectFlag) continue;
+
+        StartTimer(36);
+        updateEleConfig_fsz(mi,ri,ri,s,t,TmpEleIdx,TmpEleCfg,TmpEleNum,TmpEleSpn);
+        UpdateProjCnt_fsz(ri,ri,s,t,projCntNew,TmpEleProjCnt,TmpEleNum);
+        updateEleConfig_fsz(mj,rj,rj,s,t,TmpEleIdx,TmpEleCfg,TmpEleNum,TmpEleSpn);
+        UpdateProjCnt_fsz(rj,rj,s,t,projCntNew,projCntNew,TmpEleNum);
+
+#ifdef _pf_block_update
+        updated_tdi_v_push_pair_d(qpNum,
+                                  ri+t*Nsite, mi,
+                                  rj+t*Nsite, mj,
+                                  1, pfUpdator);
+        updated_tdi_v_get_pfa_d(qpNum, pfMNew, pfUpdator);
+#else
+        CalculateNewPfMTwo2_fsz_real(mi, t, mj, t, pfMNew,
+                                     TmpEleIdx,TmpEleSpn,qpStart,qpEnd);
+#endif
+        logIpNew = CalculateLogIP_real(pfMNew,qpStart,qpEnd,comm);
+        x = LogProjRatio(projCntNew,TmpEleProjCnt);
+        w = exp(2.0*(x+(logIpNew-logIpOld)));
+        if( !isfinite(w) ) w = -1.0;
+
+        if(w > genrand_real2()) {
+#ifdef _pf_block_update
+          updated_tdi_v_get_pfa_d(qpNum, PfM_real, pfUpdator);
+#else
+          UpdateMAllTwo_fsz_real(mi, t, mj, t, ri, s, rj, s,
+                                 TmpEleIdx,TmpEleSpn,qpStart,qpEnd);
+#endif
+          for(i=0;i<NProj;i++) TmpEleProjCnt[i] = projCntNew[i];
+          logIpOld = logIpNew;
+          nAccept++;
+          Counter[7]++;
+        } else {
+#ifdef _pf_block_update
+          updated_tdi_v_pop_d(qpNum, 0, pfUpdator);
+          updated_tdi_v_pop_d(qpNum, 0, pfUpdator);
+#endif
+          revertEleConfig_fsz(mj,rj,rj,s,t,TmpEleIdx,TmpEleCfg,TmpEleNum,TmpEleSpn);
+          revertEleConfig_fsz(mi,ri,ri,s,t,TmpEleIdx,TmpEleCfg,TmpEleNum,TmpEleSpn);
+        }
+        StopTimer(36);
       }else if (updateType==LOCALSPINFLIP){
         Counter[4]++;
 
@@ -347,8 +401,8 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
 
         StartTimer(601);
 #ifdef _pf_block_update
-        updated_tdi_v_push_d(NQPFull, rj+t*Nsite, mi, 1, pfUpdator);
-        updated_tdi_v_get_pfa_d(NQPFull, pfMNew, pfUpdator);
+        updated_tdi_v_push_d(qpNum, rj+t*Nsite, mi, 1, pfUpdator);
+        updated_tdi_v_get_pfa_d(qpNum, pfMNew, pfUpdator);
 #else
         CalculateNewPfM2_fsz_real(mi,t,pfMNew,TmpEleIdx,TmpEleSpn,qpStart,qpEnd); // fsz: s->t 
 #endif
@@ -369,7 +423,7 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
           StartTimer(603);
 #ifdef _pf_block_update
           // Inv already updated. Only need to get PfM again.
-          updated_tdi_v_get_pfa_d(NQPFull, PfM_real, pfUpdator);
+          updated_tdi_v_get_pfa_d(qpNum, PfM_real, pfUpdator);
 #else
           // UpdateMAll will change SlaterElm, InvM (including PfM)
           UpdateMAll_fsz_real(mi,t,TmpEleIdx,TmpEleSpn,qpStart,qpEnd); // fsz : s->t
@@ -382,7 +436,7 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
           Counter[5]++;
         } else { /* reject */ //(ri,s) <- (rj,t)
 #ifdef _pf_block_update
-          updated_tdi_v_pop_d(NQPFull, 0, pfUpdator);
+          updated_tdi_v_pop_d(qpNum, 0, pfUpdator);
 #endif
           revertEleConfig_fsz(mi,ri,rj,s,t,TmpEleIdx,TmpEleCfg,TmpEleNum,TmpEleSpn);
         }
@@ -394,14 +448,14 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
         StartTimer(34);
 #ifdef _pf_block_update
         // Clear and reinitialize.
-        updated_tdi_v_free_d(NQPFull, pfUpdator, pfOrbital);
-        updated_tdi_v_init_d(NQPFull, Nsite, Nsite2, Nsize,
-                             SlaterElm_real, Nsite2*Nsite2,
+        updated_tdi_v_free_d(qpNum, pfUpdator, pfOrbital);
+        updated_tdi_v_init_d(qpNum, Nsite, Nsite2, Nsize,
+                             SlaterElm_real + (size_t)qpStart*Nsite2*Nsite2, Nsite2*Nsite2,
                              InvM_real, Nsize*Nsize,
                              TmpEleIdx, TmpEleSpn,
                              NBlockUpdateSize,
                              pfUpdator, pfOrbital);
-        updated_tdi_v_get_pfa_d(NQPFull, PfM_real, pfUpdator);
+        updated_tdi_v_get_pfa_d(qpNum, PfM_real, pfUpdator);
 #else
         CalculateMAll_fsz_real(TmpEleIdx,TmpEleSpn,qpStart,qpEnd);
 #endif
@@ -438,7 +492,7 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
 
 #ifdef _pf_block_update
   // Free-up updator space.
-  updated_tdi_v_free_d(NQPFull, pfUpdator, pfOrbital);
+  updated_tdi_v_free_d(qpNum, pfUpdator, pfOrbital);
 #endif
 
   return;
@@ -446,50 +500,18 @@ void VMCMakeSample_fsz_real(MPI_Comm comm) {
 
 int makeInitialSample_fsz_real(int *eleIdx, int *eleCfg, int *eleNum, int *eleProjCnt,int *eleSpn,
                       const int qpStart, const int qpEnd, MPI_Comm comm) {
-  const int nsize = Nsize;
   const int nsite2 = Nsite2;
   int flag=1,flagRdc,loop=0;
-  int ri,si,msi,rsi;
-  int X_mi,tmp_TwoSz;
+  int ri,si,rsi;
+  int X_mi;
   int rank,size;
   MPI_Comm_size(comm,&size);
   MPI_Comm_rank(comm,&rank);
 
   do {
-    /* initialize */
-    #pragma omp parallel for default(shared) private(msi)
-    for(msi=0;msi<nsize;msi++) eleIdx[msi] = -1;
-    #pragma omp parallel for default(shared) private(msi)
-    for(msi=0;msi<nsize;msi++) eleSpn[msi] = -1;
-    #pragma omp parallel for default(shared) private(rsi)
-    for(rsi=0;rsi<nsite2;rsi++) eleCfg[rsi] = -1;
-    
-    if(TwoSz==-1){
-      tmp_TwoSz = 0;  //note: Sz is not conserved quantity but initially we take Sz=0 
-    }else{
-      tmp_TwoSz = TwoSz/2; // if TwoSz is not even, mVMC does not work 
-    }
-    //note:  2Sz=TwoSz X_mi=0-2*Ne=Nsize
-    for(X_mi=0;X_mi<Nsize;X_mi++) {
-      if(X_mi<Ne+tmp_TwoSz){
-        eleSpn[X_mi]   = 0;
-      }else{
-        eleSpn[X_mi]   = 1;
-      }
-    }  
-    /* local spin */
-    for(ri=0;ri<Nsite;ri++) {
-      if(LocSpn[ri]==1) {
-        do {
-          X_mi = gen_rand32()%Nsize;
-          si = eleSpn[X_mi];
-          //si = (genrand_real2()<0.5) ? 0 : 1;
-        } while(eleIdx[X_mi]!=-1); // seeking empty site
-        eleCfg[ri+si*Nsite] = X_mi;//;+si*Ne;
-        eleIdx[X_mi]        = ri;
-        //eleSpn[mi]    = si;
-      }
-    }
+    /* initialize and local spin */
+    initSampleWithLocalSpin(eleIdx,eleCfg,eleSpn);
+
     /* itinerant electron */
     if (NExUpdatePath == 4 || NExUpdatePath == 5){ //for t-J
       for(X_mi=0;X_mi<Nsize;X_mi++) {
