@@ -450,6 +450,7 @@ ModParaファイル (modpara.def)
     --------------------
     Nsite          16
     Nelectron      8
+    2Sz            0
     NSPGaussLeg    1
     NSPStot        0
     NMPTrans       1
@@ -933,6 +934,12 @@ ModParaファイル (modpara.def)
    各blockに2 sample以上が入る4から16までのblock数で割り切れる値とし、
    16の倍数を推奨します。
 
+   正準計算でハミルトニアンを Lanczos 演算子に使う場合（``LsTrans`` と
+   ``LsInterAll`` を省略）、第1・第2ステップの両方に次の制限があります。
+   電子系では ``Trans`` はスピンを保存する項に限り、``Exchange`` は使えません。
+   局在スピンだけの系では ``Exchange`` が使え、``Trans`` の項数は 0 が必要です。
+   どちらの系でも ``PairHop``、``InterAll``、``NBodyInterAll``、``NBodyG`` は使えません。
+
    このestimator modeでは、``NSplitSize`` で定義される各内部MPI groupが、
    係数決定用chainと最終energy用chainをそれぞれ1本ずつ独立に実行します。
    同じgroup内のMPI rankは量子数射影のamplitude評価を分担します。
@@ -952,7 +959,8 @@ ModParaファイル (modpara.def)
    native model coupling、special update、Green関数測定は対象外です。
    ``NQPFull`` はruntime入力値であり、本機能では固定しません。
 
-   ``NGrandCanonical=1`` では、このestimatorは1 stepに限り使用できます。
+   ``NGrandCanonical=1`` でこの推定器を使うには、``PFAFFIAN_BLOCKED=OFF``
+   （既定値）でビルドしてください。使用できるのは第1ステップのみです。
    ``NLanczosMode=1``、``NLanczosStep=1``、``NLanczosEstimatorMode=1``、
    ``NVMCCalMode=1``、``NExUpdatePath=0``、``reweight=0`` が必要で、従来の
    estimatorを含むそれ以外のLanczos設定は入力読込み時に拒否します。補正状態は
@@ -1151,7 +1159,7 @@ ModParaファイル (modpara.def)
 
 -  ``NMPTrans``
 
-   **形式 :** int型 (デフォルト値 = 1)
+   **形式 :** 0 以外の整数（必須）
 
    **説明 :**
    ``NMPTrans`` の絶対値で並進・格子対称性の量子数射影の個数を指定する。負の場合は反周期境界条件を与える。
@@ -1168,10 +1176,11 @@ ModParaファイル (modpara.def)
 
 -  ``NSROptItrSmp``
 
-   **形式 :** int型 (1以上数、デフォルト値 = ``NSROptItrStep``/10)
+   **形式 :** 正の整数（デフォルト値 = 100）
 
-   **説明 :**
-   ``NSROptItrStep`` ステップ中、最後の ``NSROptItrSmp`` ステップでの各変分パラメータの平均値を最適値とする。 ``NVMCCalMode`` =0の場合のみ使用されます。
+   **説明 :** ``NVMCCalMode=0`` では、最後の ``NSROptItrSmp`` ステップにおける
+   各変分パラメータの平均値を最適値とします。``NSROptItrStep < 100`` の場合は、
+   ``NSROptItrSmp`` を 1 以上 ``NSROptItrStep`` 以下の値に明示的に設定してください。
 
 -  ``DSROptRedCut``
 
@@ -4255,7 +4264,7 @@ TransSym指定ファイル(qptransidx.def)
 
    **形式 :** string型 (空白不可)
 
-   **説明 :** 射影パターンの総数に関するキーワード名を指定します(任意)。
+   **説明 :** キーワードは ``NQPTrans`` と指定します（大文字・小文字を区別します）。
 
 -  [ int01 ]
 

@@ -333,7 +333,7 @@ which version of mVMC you are using.
 
    $ PATH/vmcdry.out -v
    $ PATH/vmc.out -v
-   mVMC version 1.4.0 (7d453176)
+   mVMC version 1.5.0 (7d453176)
 
 The version number is followed by the first 8 digits of the hash of the
 commit which mVMC was built from. ``-dirty`` follows the hash, as

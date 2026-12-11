@@ -5,11 +5,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>エキスパートモード入力ファイル書式 &#8212; mVMC 1.4.0 ドキュメント</title>
+    <title>エキスパートモード入力ファイル書式 &#8212; mVMC 1.5.0 ドキュメント</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/classic.css?v=2bf1fcf8" />
     
-    <script src="_static/documentation_options.js?v=0868a3b3"></script>
+    <script src="_static/documentation_options.js?v=79bde9ea"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/translations.js?v=4755f45a"></script>
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="standard.html" title="スタンダードモード用入力ファイル書式"
              accesskey="P">前へ</a> |</li>
-        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.4.0 ドキュメント</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 ドキュメント</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">エキスパートモード入力ファイル書式</a></li> 
       </ul>
     </div>  
@@ -464,6 +464,7 @@ TransSymです。それ以外のキーワードについては、指定がない
 <span class="o">--------------------</span>
 <span class="n">Nsite</span>          <span class="mi">16</span>
 <span class="n">Nelectron</span>      <span class="mi">8</span>
+<span class="mi">2</span><span class="n">Sz</span>            <span class="mi">0</span>
 <span class="n">NSPGaussLeg</span>    <span class="mi">1</span>
 <span class="n">NSPStot</span>        <span class="mi">0</span>
 <span class="n">NMPTrans</span>       <span class="mi">1</span>
@@ -885,6 +886,11 @@ grand-canonical計算については後述します。
 出力は <code class="docutils literal notranslate"><span class="pre">xxx_pl_out_yyy.dat</span></code> のみです。<code class="docutils literal notranslate"><span class="pre">NVMCSample</span></code> は8以上かつ、
 各blockに2 sample以上が入る4から16までのblock数で割り切れる値とし、
 16の倍数を推奨します。</p>
+<p>正準計算でハミルトニアンを Lanczos 演算子に使う場合（<code class="docutils literal notranslate"><span class="pre">LsTrans</span></code> と
+<code class="docutils literal notranslate"><span class="pre">LsInterAll</span></code> を省略）、第1・第2ステップの両方に次の制限があります。
+電子系では <code class="docutils literal notranslate"><span class="pre">Trans</span></code> はスピンを保存する項に限り、<code class="docutils literal notranslate"><span class="pre">Exchange</span></code> は使えません。
+局在スピンだけの系では <code class="docutils literal notranslate"><span class="pre">Exchange</span></code> が使え、<code class="docutils literal notranslate"><span class="pre">Trans</span></code> の項数は 0 が必要です。
+どちらの系でも <code class="docutils literal notranslate"><span class="pre">PairHop</span></code>、<code class="docutils literal notranslate"><span class="pre">InterAll</span></code>、<code class="docutils literal notranslate"><span class="pre">NBodyInterAll</span></code>、<code class="docutils literal notranslate"><span class="pre">NBodyG</span></code> は使えません。</p>
 <p>このestimator modeでは、<code class="docutils literal notranslate"><span class="pre">NSplitSize</span></code> で定義される各内部MPI groupが、
 係数決定用chainと最終energy用chainをそれぞれ1本ずつ独立に実行します。
 同じgroup内のMPI rankは量子数射影のamplitude評価を分担します。
@@ -902,7 +908,8 @@ group内で <code class="docutils literal notranslate"><span class="pre">NQPFull
 <code class="docutils literal notranslate"><span class="pre">InterAll</span></code> の行だけで構成してください。FSZ、BackFlow、RBM、reweight、
 native model coupling、special update、Green関数測定は対象外です。
 <code class="docutils literal notranslate"><span class="pre">NQPFull</span></code> はruntime入力値であり、本機能では固定しません。</p>
-<p><code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code> では、このestimatorは1 stepに限り使用できます。
+<p><code class="docutils literal notranslate"><span class="pre">NGrandCanonical=1</span></code> でこの推定器を使うには、<code class="docutils literal notranslate"><span class="pre">PFAFFIAN_BLOCKED=OFF</span></code>
+（既定値）でビルドしてください。使用できるのは第1ステップのみです。
 <code class="docutils literal notranslate"><span class="pre">NLanczosMode=1</span></code>、<code class="docutils literal notranslate"><span class="pre">NLanczosStep=1</span></code>、<code class="docutils literal notranslate"><span class="pre">NLanczosEstimatorMode=1</span></code>、
 <code class="docutils literal notranslate"><span class="pre">NVMCCalMode=1</span></code>、<code class="docutils literal notranslate"><span class="pre">NExUpdatePath=0</span></code>、<code class="docutils literal notranslate"><span class="pre">reweight=0</span></code> が必要で、従来の
 estimatorを含むそれ以外のLanczos設定は入力読込み時に拒否します。補正状態は
@@ -1072,7 +1079,7 @@ sampling重みを
 <p><strong>説明 :</strong> スピン量子数。</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">NMPTrans</span></code></p>
-<p><strong>形式 :</strong> int型 (デフォルト値 = 1)</p>
+<p><strong>形式 :</strong> 0 以外の整数（必須）</p>
 <p><strong>説明 :</strong>
 <code class="docutils literal notranslate"><span class="pre">NMPTrans</span></code> の絶対値で並進・格子対称性の量子数射影の個数を指定する。負の場合は反周期境界条件を与える。
 TransSymファイルで指定した重みで上から <code class="docutils literal notranslate"><span class="pre">abs(NMPTrans)</span></code> 個まで使用する。
@@ -1085,9 +1092,10 @@ TransSymファイルで指定した重みで上から <code class="docutils lite
 法で最適化する場合の全ステップ数。 <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span></code> =0の場合のみ使用されます。</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code></p>
-<p><strong>形式 :</strong> int型 (1以上数、デフォルト値 = <code class="docutils literal notranslate"><span class="pre">NSROptItrStep</span></code>/10)</p>
-<p><strong>説明 :</strong>
-<code class="docutils literal notranslate"><span class="pre">NSROptItrStep</span></code> ステップ中、最後の <code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code> ステップでの各変分パラメータの平均値を最適値とする。 <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span></code> =0の場合のみ使用されます。</p>
+<p><strong>形式 :</strong> 正の整数（デフォルト値 = 100）</p>
+<p><strong>説明 :</strong> <code class="docutils literal notranslate"><span class="pre">NVMCCalMode=0</span></code> では、最後の <code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code> ステップにおける
+各変分パラメータの平均値を最適値とします。<code class="docutils literal notranslate"><span class="pre">NSROptItrStep</span> <span class="pre">&lt;</span> <span class="pre">100</span></code> の場合は、
+<code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code> を 1 以上 <code class="docutils literal notranslate"><span class="pre">NSROptItrStep</span></code> 以下の値に明示的に設定してください。</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">DSROptRedCut</span></code></p>
 <p><strong>形式 :</strong> double型 (デフォルト値 = 0.001)</p>
@@ -3599,7 +3607,7 @@ grand-canonical用readerの拡張です。index順の記載を推奨します。
 <ul>
 <li><p>[ string01 ]</p>
 <p><strong>形式 :</strong> string型 (空白不可)</p>
-<p><strong>説明 :</strong> 射影パターンの総数に関するキーワード名を指定します(任意)。</p>
+<p><strong>説明 :</strong> キーワードは <code class="docutils literal notranslate"><span class="pre">NQPTrans</span></code> と指定します（大文字・小文字を区別します）。</p>
 </li>
 <li><p>[ int01 ]</p>
 <p><strong>形式 :</strong> int型 (空白不可)</p>
@@ -4486,7 +4494,7 @@ lattice.def の座標と twist.def の位相が意図した幾何を表すよう
         <li class="right" >
           <a href="standard.html" title="スタンダードモード用入力ファイル書式"
              >前へ</a> |</li>
-        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.4.0 ドキュメント</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 ドキュメント</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">エキスパートモード入力ファイル書式</a></li> 
       </ul>
     </div>

@@ -102,6 +102,8 @@ Contributors
 
 This software is developed by following contributors.
 
+-  ver.1.5.0 (released on 2026/12/11)
+
 -  ver.1.4.0 (released at 2026/06/12)
 
 -  ver.1.3.0 (released at 2024/10/11)

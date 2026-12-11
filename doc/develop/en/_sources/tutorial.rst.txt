@@ -82,7 +82,7 @@ We execute the following command.
 
 .. code-block:: bash
 
-   $ mpiexec -np number-of-processes Path/vmcdry.out -s StdFace.def
+   $ mpiexec -np number-of-processes Path/vmc.out -s StdFace.def
 
 The MPI command depends on your system (such as ``mpiexec``, ``mpirun``,
 ``mpijob``, ``poe``, etc.). Then, the calculation starts and the
