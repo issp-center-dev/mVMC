@@ -1668,8 +1668,10 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
   MPI_Bcast(bufDouble, nBufDouble, MPI_DOUBLE, 0, comm);
   MPI_Bcast(CDataFileHead, nBufChar, MPI_CHAR, 0, comm);
   MPI_Bcast(CParaFileHead, nBufChar, MPI_CHAR, 0, comm);
-  PhononBcastCounts(comm);
 #endif /* _mpi_use */
+  /* Also without MPI: this sets the number of phonon parameters, which
+   * enters NPara and the size of OptFlag below. */
+  PhononBcastCounts(comm);
 
   Counter_max = FlagUpdateWeight ? 8 : 6;
 

@@ -487,6 +487,11 @@ int PhononReadDef(int iKWidx, FILE *fp, const char *defname, int *optFlag,
   double dv[1];
 
   if (slot < 0 || nMode == 0) return 0;
+  /* The optimization flags below are written at paraStart. A count that was
+   * not set on this rank must stop here instead of writing past OptFlag. */
+  if (NPhononPara != NPhononCoeff + NElePhProj + NElePhProjAux || paraStart < 0) {
+    return PhononDefError(defname, "internal error: the number of phonon parameters is not set.");
+  }
 
   switch (slot) {
     case PhDefOmega:
