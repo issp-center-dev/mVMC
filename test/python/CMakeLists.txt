@@ -3278,3 +3278,57 @@ if(NOT MPI_FOUND)
         endif()
     endforeach()
 endif()
+
+# Holstein-type electron-phonon coupling. "exact" and "input" are free of
+# statistical noise. The others compare with exact values of the same wave
+# function (phonon_reference/) or with exact diagonalization, using 64 bins or
+# 64 independent runs; they accept deviations below 6 standard errors so that
+# the fixed seed practically never fails on a platform with another
+# floating-point history.
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_case.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_phonon.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_reference DESTINATION ${CMAKE_BINARY_DIR}/test/python)
+
+function(add_phonon_test name)
+    add_test(NAME ${name}
+        COMMAND ${PYTHON_EXECUTABLE} runtest_phonon.py $<TARGET_FILE:vmc.out> ${ARGN} --zmax 6)
+    set_tests_properties(${name} PROPERTIES
+        ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/test/python;OMP_NUM_THREADS=1"
+        LABELS phonon TIMEOUT 1800)
+endfunction(add_phonon_test)
+
+function(add_phonon_mpi_test name ranks)
+    add_test(NAME ${name}
+        COMMAND ${PYTHON_EXECUTABLE} runtest_phonon.py $<TARGET_FILE:vmc.out> ${ARGN}
+                --zmax 6 --mpi --ranks ${ranks})
+    set_tests_properties(${name} PROPERTIES
+        ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/test/python;OMP_NUM_THREADS=1;MVMC_MPIEXEC=${MPIEXEC_EXECUTABLE};MVMC_MPIEXEC_NUMPROC_FLAG=${MPIEXEC_NUMPROC_FLAG}"
+        PROCESSORS ${ranks} LABELS "phonon;requires_mpi" TIMEOUT 1800)
+endfunction(add_phonon_mpi_test)
+
+add_phonon_test(Phonon_Exact exact)
+add_phonon_test(Phonon_Input input)
+add_phonon_test(Phonon_Measure_case2a measure --case case2a --seed 45100001)
+add_phonon_test(Phonon_Measure_case2b measure --case case2b --seed 45100002)
+add_phonon_test(Phonon_Measure_Exchange measure --case case2a --expath 1 --seed 45100003)
+add_phonon_test(Phonon_Measure_WideProposal measure --case case2a --sigma 4.0 --seed 45100004)
+foreach(phonon_projection swap singlet both)
+    add_phonon_test(Phonon_Measure_Projection_${phonon_projection}
+        measure --case case2a --projection ${phonon_projection} --seed 45100005)
+endforeach()
+add_phonon_test(Phonon_SR_case2a sr --case case2a --seed 45200001)
+add_phonon_test(Phonon_SR_case2b_NStore0 sr --case case2b --nstore 0 --seed 45200002)
+add_phonon_test(Phonon_SR_Projection_swap sr --case case2a --projection swap --seed 45200003)
+add_phonon_test(Phonon_SR_SingleParameter single --seed 45300001)
+add_phonon_test(Phonon_Optimize_N2_SingleRecord optimize --case n2_nmax1 --srsmp 1 --seed 45400001)
+add_phonon_test(Phonon_Optimize_N2_Hubbard optimize --case n2_U2_nmax2 --seed 45400002)
+add_phonon_test(Phonon_Optimize_N4 optimize --case n4_w2_nmax3 --seed 45400003)
+add_phonon_test(Phonon_OMP_Threads omp --seed 45600001)
+set_tests_properties(Phonon_OMP_Threads PROPERTIES PROCESSORS 4)
+if(MPI_FOUND)
+    add_phonon_mpi_test(Phonon_Exact_2_mpi 2 exact)
+    add_phonon_mpi_test(Phonon_Input_2_mpi 2 input)
+    add_phonon_mpi_test(Phonon_Measure_case2a_2_mpi 2 measure --case case2a --seed 45500001)
+    add_phonon_mpi_test(Phonon_SR_case2a_2_mpi 2 sr --case case2a --seed 45500002)
+    add_phonon_mpi_test(Phonon_Optimize_N4_2_mpi 2 optimize --case n4_w05_nmax3 --seed 45500003)
+endif()
