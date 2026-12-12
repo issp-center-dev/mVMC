@@ -712,6 +712,22 @@ def test_width(ctx, nbin=64, nsample=4000):
     if code in (0, None) or "is too small" not in output:
         raise AssertionError("a proposal width of 0.1 was not rejected:\n" + output[-800:])
     print("  width 0.1: rejected at input")
+    # without the keyword the width is 1.5: the same samples as with "DPhononSigma 1.5"
+    runs = {}
+    for name, mutate in (("explicit", None),
+                         ("default", sub("modpara.def", r"^DPhononSigma\s+\S+\n", ""))):
+        wd = ctx.workdir("keyword_" + name)
+        pc.write_input(spec, wd, mode=1, nsample=500, nbin=2, warmup=50, seed=ctx.seed, sigma=1.5)
+        if mutate is not None:
+            mutate(wd)
+        ctx.run_ok(wd)
+        runs[name] = (read_finite_measurement(wd, 2), pc.read_phonon_counters(wd))
+    same = (runs["explicit"][1] == runs["default"][1] and
+            all(np.array_equal(runs["explicit"][0][key], runs["default"][0][key])
+                for key in runs["explicit"][0]))
+    if not same:
+        raise AssertionError("omitting DPhononSigma does not give the width 1.5")
+    print("  no DPhononSigma keyword: identical to DPhononSigma 1.5")
 
 
 def main():

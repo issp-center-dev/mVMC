@@ -42,7 +42,11 @@ int NPhononPara = 0;    /* NPhononCoeff + NElePhProj + NElePhProjAux, at the end
 int NEPCoupling = 0;    /* number of density-displacement couplings */
 int NXiNj = 0;          /* number of measured <x_r n_i> */
 int NXiXj = 0;          /* number of measured <x_r x_r'> */
-double DPhononSigma = 4.0; /* width of the Gaussian proposal of a normal coordinate */
+/* Width of the Gaussian proposal of a normal coordinate (ModPara keyword
+ * DPhononSigma). The proposal is centred on the Gaussian part of the wave
+ * function, whose |Psi|^2 has the width 1/sqrt(2); 1.5 is accepted about half
+ * of the time and satisfies PhononSigmaMin() up to the Hermite order 23. */
+double DPhononSigma = 1.5;
 #define PHONON_SIGMA_MAX 1.0e150 /* the square of a proposed coordinate must stay finite */
 
 PhononModel PhModel;

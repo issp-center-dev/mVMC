@@ -753,7 +753,7 @@ int PhononFinishDef(void) {
       fprintf(stderr,
               "Error: DPhononSigma = %g is too small. Proposals reach %.4g*DPhononSigma "
               "from their centre, and the Hermite functions up to order %d need a reach "
-              "of %.4g. Use DPhononSigma >= %.4g.\n",
+              "of %.4g. Set DPhononSigma >= %.4g in the ModPara file.\n",
               DPhononSigma, PHONON_PROPOSAL_REACH, nMaxAll,
               sigmaMin * PHONON_PROPOSAL_REACH, sigmaMin);
       return 1;
