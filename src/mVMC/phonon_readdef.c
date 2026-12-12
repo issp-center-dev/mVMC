@@ -402,10 +402,6 @@ int PhononCheckSupported(int rank) {
   if (NSRCG != 0)
     n += PhononUnsupported(rank, "NSRCG != 0",
                            "SR-CG is not yet verified with phonons; use the direct SR solver.");
-  if (NQPFull > 1)
-    n += PhononUnsupported(rank, "more than one quantum-projection component "
-                           "(NSPGaussLeg, NMPTrans)",
-                           "not yet verified with phonons.");
   if (reweight != 0)
     n += PhononUnsupported(rank, "reweight", "not yet verified with phonons.");
 #ifdef _pf_block_update

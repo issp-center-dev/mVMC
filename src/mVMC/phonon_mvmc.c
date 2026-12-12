@@ -328,20 +328,37 @@ void PhononReduceCounter(MPI_Comm comm) {
 /*-----------------------------------------------------------------
  * output (rank 0)
  *-----------------------------------------------------------------*/
-void PhononInitFilePhysCal(int idx) {
-  char fileName[D_FileNameMax];
+/* fileName [D_FileNameMax] = head + suffix. A name that does not fit is an
+ * error; it is never truncated. */
+static void PhononFileName(char *fileName, const char *head, const char *suffix) {
+  if (snprintf(fileName, D_FileNameMax, "%s%s", head, suffix) >= D_FileNameMax) {
+    fprintf(stderr, "Error: the output file name %s%s is too long.\n", head, suffix);
+    fflush(stderr);
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
+}
 
+static FILE *PhononOpenData(const char *kind, int idx) {
+  char fileName[D_FileNameMax];
+  char suffix[64];
+  FILE *fp;
+
+  snprintf(suffix, sizeof(suffix), "_%s_%03d.dat", kind, idx);
+  PhononFileName(fileName, CDataFileHead, suffix);
+  fp = fopen(fileName, "w");
+  if (fp == NULL) {
+    fprintf(stderr, "Error: failed to open %s.\n", fileName);
+    fflush(stderr);
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
+  return fp;
+}
+
+void PhononInitFilePhysCal(int idx) {
   if (NPhononMode == 0) return;
-  snprintf(fileName, sizeof(fileName), "%s_phonon_x_%03d.dat", CDataFileHead, idx);
-  FilePhX = fopen(fileName, "w");
-  if (NXiNj > 0) {
-    snprintf(fileName, sizeof(fileName), "%s_xinj_%03d.dat", CDataFileHead, idx);
-    FileXiNj = fopen(fileName, "w");
-  }
-  if (NXiXj > 0) {
-    snprintf(fileName, sizeof(fileName), "%s_xixj_%03d.dat", CDataFileHead, idx);
-    FileXiXj = fopen(fileName, "w");
-  }
+  FilePhX = PhononOpenData("phonon_x", idx);
+  if (NXiNj > 0) FileXiNj = PhononOpenData("xinj", idx);
+  if (NXiXj > 0) FileXiXj = PhononOpenData("xixj", idx);
 }
 
 void PhononCloseFilePhysCal(void) {
@@ -386,11 +403,11 @@ void PhononOutputOptData(FILE *fp, int n) {
   char fileName[D_FileNameMax];
 
   if (NPhononMode == 0) return;
-  snprintf(fileName, sizeof(fileName), "%s_phonon_coeff_opt.dat", CParaFileHead);
+  PhononFileName(fileName, CParaFileHead, "_phonon_coeff_opt.dat");
   Child_OutputOptData(fp, fileName, "NPhononCoeff", NPhononCoeff, NPhononCoeff,
                       countStart, n);
   if (NElePhProj + NElePhProjAux > 0) {
-    snprintf(fileName, sizeof(fileName), "%s_eleph_proj_opt.dat", CParaFileHead);
+    PhononFileName(fileName, CParaFileHead, "_eleph_proj_opt.dat");
     Child_OutputOptData(fp, fileName, "NElePhProj", NElePhProj + NElePhProjAux,
                         NElePhProj + NElePhProjAux, countStart + NPhononCoeff, n);
   }
