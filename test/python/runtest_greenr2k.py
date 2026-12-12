@@ -172,7 +172,12 @@ def hphi_spin_rows(rows):
 
 def case_normal(build, basedir, casedir):
     prepare_case(basedir, casedir)
-    code, _ = run_greenr2k(build, casedir)
+    code, out = run_greenr2k(build, casedir)
+    # Check the selected files even if a neighboring file happens to parse.
+    for key, name in (("OneBodyG", "greenone.def"), ("TwoBodyG", "greentwo.def")):
+        if "{} file : {}".format(key, name) not in out:
+            print("FAIL: greenr2k did not select {} for {}".format(name, key))
+            return 1
     if code != 0:
         print("FAIL: greenr2k exited with {}".format(code))
         return 1
@@ -191,10 +196,10 @@ def case_slash_paths(build, basedir, casedir, refdir):
     for name in ["greenone.def", "greentwo.def"]:
         shutil.move(os.path.join(casedir, name),
                     os.path.join(casedir, "sub", name))
-    rewrite_namelist(casedir, {"ModPara": "./modpara.def",
-                               "OneBodyG": "sub/greenone.def"})
-    rewrite_namelist(casedir, {"TwoBodyG": "sub/greentwo.def"},
-                     separator="\t")
+    # Exercise a blank record and a final keyword without a trailing newline.
+    with open(os.path.join(casedir, "namelist.def"), "w") as stream:
+        stream.write("ModPara ./modpara.def\n\nOneBodyG sub/greenone.def\n"
+                     "Gutzwiller gutzwilleridx.def\ntWoBoDyG\tsub/greentwo.def")
     code, out = run_greenr2k(build, casedir)
     if code != 0:
         print("FAIL: greenr2k exited with {}".format(code))
