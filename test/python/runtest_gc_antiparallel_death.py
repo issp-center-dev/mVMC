@@ -2,7 +2,7 @@
 import subprocess
 import sys
 from runtest_gc import mpi_command
-from gc_antiparallel_failure import reject_signal_reports, require_expected_failure
+from gc_antiparallel_failure import require_expected_failure
 
 EXPECTED = {
     '--spin-sector-init': ['NGCInitNelec=2', 'exactly antisymmetric',
@@ -51,6 +51,6 @@ except subprocess.TimeoutExpired:
     raise SystemExit('{} timed out'.format(mode))
 print(proc.stdout, end='')
 print(proc.stderr, end='', file=sys.stderr)
-reject_signal_reports(proc.stdout)
-require_expected_failure(proc.returncode, proc.stderr, EXPECTED[mode])
+require_expected_failure(proc.returncode, proc.stderr, EXPECTED[mode],
+                         mpi=len(sys.argv) > 3, stdout=proc.stdout)
 print('expected anti-parallel GC abort {} PASS'.format(mode))

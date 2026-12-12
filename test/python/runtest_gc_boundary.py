@@ -29,5 +29,5 @@ for command, n in commands:
     else:
         require_expected_failure(proc.returncode, proc.stdout,
                                  ["zero projected amplitude", "after 1 attempt(s)",
-                                  "Ncur={}".format(n)])
+                                  "Ncur={}".format(n)], mpi=command[0] == args.mpiexec)
 print("GC boundary integration: PASS")
