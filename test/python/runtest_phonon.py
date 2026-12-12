@@ -337,11 +337,29 @@ def test_input(ctx):
     print("  {:24s} exit {}  {}".format("observable_overflow", code, "ok" if ok else "FAILED"))
     if not ok:
         failures.append(("observable_overflow", "not rejected as expected", output[-800:]))
+    # optimization: the SR buffers are sized with int arithmetic, so a number
+    # of parameters or of samples whose product does not fit must be rejected
+    # before any memory is allocated
+    for name, mutate in (
+            ("sr_buffer_parameters",
+             sub("phononcoeff.def", r"NPhononCoeff\s+\d+", "NPhononCoeff 30000")),
+            ("sr_buffer_samples",
+             sub("modpara.def", r"NVMCSample\s+\d+", "NVMCSample 200000000"))):
+        wd = ctx.workdir(name)
+        pc.write_input(spec, wd, mode=0, nsample=100, warmup=10, seed=ctx.seed)
+        mutate(wd)
+        code, output = ctx.run(wd, timeout=60)
+        ok = (code not in (0, None) and code > 0 and
+              not any(marker in output for marker in BAD_OUTPUT) and
+              "the size of an SR buffer does not fit in an int" in output)
+        print("  {:24s} exit {}  {}".format(name, code, "ok" if ok else "FAILED"))
+        if not ok:
+            failures.append((name, "not rejected as expected", output[-800:]))
     if failures:
         for name, problem, tail in failures:
             sys.stderr.write("--- {}: {}\n{}\n".format(name, problem, tail))
         raise AssertionError("{} input case(s) failed".format(len(failures)))
-    print("  {} cases rejected as expected".format(len(INPUT_CASES) + 2))
+    print("  {} cases rejected as expected".format(len(INPUT_CASES) + 4))
 
 
 # ----------------------------------------------------------------------
@@ -541,6 +559,7 @@ def test_single(ctx):
                        opt_alpha=flags(nf + nc, na), opt_beta=flags(nf + nc + na, lay["nbeta"]))
         ctx.run_ok(wd)
         var = np.loadtxt(os.path.join(wd, "output", "zvo_var_001.dat"))
+        require_finite("parameters while optimizing index {}".format(p), var)
         para = var[:, 6::3]  # real parts used in each step
         moved = [q for q in range(para.shape[1]) if not np.all(para[:, q] == para[0, q])]
         delta = para[-1, p] - para[0, p]
