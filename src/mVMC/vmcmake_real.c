@@ -507,6 +507,7 @@ void VMCMakeSample_real(MPI_Comm comm) {
 
   copyToBurnSample(TmpEleIdx, TmpEleCfg, TmpEleNum, TmpEleProjCnt);
   if (FlagRBM) copyToBurnSampleRBM(TmpRBMCnt);
+  PhononSamplerEnd(comm);
   PhononSamplerToBurn();
   BurnFlag = 1;
 

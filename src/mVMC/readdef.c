@@ -3857,6 +3857,11 @@ int GetInfoFromModPara(int *bufInt, double *bufDouble) {
             } else if (CheckWords(ctmp, "DLanczosGuideEps") == 0) {
               bufDouble[IdxLanczosGuideEps] = (double) dtmp;
             } else if (CheckWords(ctmp, "DPhononSigma") == 0) {
+              /* the whole token must be a number: "1.5D-1" is not 1.5 */
+              if (valueEnd == valueText || *valueEnd != '\0') {
+                fprintf(stderr, "Error: DPhononSigma has an invalid value '%s'.\n", valueText);
+                return ReadDefFileError(defname);
+              }
               DPhononSigma = (double) dtmp;
             } else if (CheckWords(ctmp, "DSROptRedCut") == 0) {
               bufDouble[IdxSROptRedCut] = (double) dtmp;

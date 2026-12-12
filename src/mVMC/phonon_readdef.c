@@ -302,9 +302,11 @@ int PhononFinishCounts(int nsite) {
     fprintf(stderr, "Error: XiNj or XiXj has too many rows.\n");
     info = 1;
   }
-  if (!isfinite(DPhononSigma) || !(DPhononSigma > 0.0)) {
-    fprintf(stderr, "Error: DPhononSigma must be finite and positive (got %g).\n",
-            DPhononSigma);
+  if (!isfinite(DPhononSigma) || !(DPhononSigma > 0.0) ||
+      DPhononSigma > PHONON_SIGMA_MAX) {
+    fprintf(stderr,
+            "Error: DPhononSigma must be finite, positive and at most %g (got %g).\n",
+            PHONON_SIGMA_MAX, DPhononSigma);
     info = 1;
   }
   if (info != 0) return 1;
@@ -411,6 +413,16 @@ int PhononCheckSupported(int rank) {
   if ((long long)NVMCInterval * (long long)NPhononMode > INT_MAX) {
     n += PhononUnsupported(rank, "this NVMCInterval",
                            "NVMCInterval times the number of modes overflows.");
+  }
+  if (NVMCCalMode == 0) {
+    /* setmemory.c sizes the SR buffers with int arithmetic; the phonon
+     * parameters bring NPara closer to the limit. */
+    const long long size = (long long)NPara + 1;
+    if ((2 * size) * (2 * size + 2) > INT_MAX || size * (long long)NVMCSample > INT_MAX ||
+        (long long)NSROptItrSmp * ((long long)NPara + 2) > INT_MAX) {
+      n += PhononUnsupported(rank, "this number of variational parameters and samples",
+                             "the size of an SR buffer does not fit in an int.");
+    }
   }
   return n;
 }
@@ -689,13 +701,22 @@ int PhononFinishDef(void) {
   offset = (int *)calloc((size_t)nMode + 1, sizeof(int));
   if (offset == NULL) return PhononDefError("PhononCoeff", "memory allocation failed.");
   for (k = 0; k < nMode && info == 0; k++) {
+    /* in long long: with gaps in n the sum can exceed the number of rows */
+    const long long next = (long long)offset[k] + (long long)PhStageNMax[k] + 1;
     if (PhStageNMax[k] < 1) {
       fprintf(stderr,
               "Error: PhononCoeff must give n=0 and n=1 at least for mode %d "
               "(use a zero coefficient of n=1 for a pure Gaussian).\n", k);
       info = 1;
+    } else if (next > (long long)NPhononCoeff) {
+      fprintf(stderr,
+              "Error: PhononCoeff lists %d coefficients, but the highest orders "
+              "of modes 0 to %d already need %lld. Every n from 0 to the highest "
+              "order must appear once for each mode.\n", NPhononCoeff, k, next);
+      info = 1;
+    } else {
+      offset[k + 1] = (int)next;
     }
-    offset[k + 1] = offset[k] + PhStageNMax[k] + 1;
   }
   if (info == 0 && offset[nMode] != NPhononCoeff) {
     fprintf(stderr,
@@ -717,6 +738,27 @@ int PhononFinishDef(void) {
   }
   free(offset);
   if (info != 0) return 1;
+
+  /* The proposals must reach the whole support of the highest Hermite
+   * function; a narrower width leaves part of the distribution unsampled
+   * however long the run is. */
+  {
+    int nMaxAll = 1;
+    double sigmaMin;
+    for (k = 0; k < nMode; k++) {
+      if (PhStageNMax[k] > nMaxAll) nMaxAll = PhStageNMax[k];
+    }
+    sigmaMin = PhononSigmaMinForOrder(nMaxAll);
+    if (DPhononSigma < sigmaMin) {
+      fprintf(stderr,
+              "Error: DPhononSigma = %g is too small. Proposals reach %.4g*DPhononSigma "
+              "from their centre, and the Hermite functions up to order %d need a reach "
+              "of %.4g. Use DPhononSigma >= %.4g.\n",
+              DPhononSigma, PHONON_PROPOSAL_REACH, nMaxAll,
+              sigmaMin * PHONON_PROPOSAL_REACH, sigmaMin);
+      return 1;
+    }
+  }
 
   if (PhDefPresent[PhDefProj]) {
     used = (unsigned char *)calloc((size_t)NElePhProj, 1);

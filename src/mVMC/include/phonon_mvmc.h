@@ -43,6 +43,7 @@ int NEPCoupling = 0;    /* number of density-displacement couplings */
 int NXiNj = 0;          /* number of measured <x_r n_i> */
 int NXiXj = 0;          /* number of measured <x_r x_r'> */
 double DPhononSigma = 4.0; /* width of the Gaussian proposal of a normal coordinate */
+#define PHONON_SIGMA_MAX 1.0e150 /* the square of a proposed coordinate must stay finite */
 
 PhononModel PhModel;
 PhononState PhTmpState; /* state of the Markov chain */
@@ -91,6 +92,7 @@ void PhononSamplerSweep(const int *eleNum);
 double PhononSamplerHopLogRatio(int from, int to);
 void PhononSamplerHopCommit(int from, int to);
 void PhononSamplerSave(int sample);
+void PhononSamplerEnd(MPI_Comm comm);
 void PhononSamplerToBurn(void);
 void PhononCalBegin(int sample, const int *eleNum, MPI_Comm comm);
 double PhononCalEnergy(const int *eleNum, MPI_Comm comm);

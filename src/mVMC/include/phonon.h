@@ -81,6 +81,13 @@ typedef struct PhononState {
   double *v;    /* [nSite] V_i = sum_r alpha_{i r} x_r */
 } PhononState;
 
+/* Largest |z| of the standard normal deviate used for the proposals. The
+ * Box-Muller transform takes a uniform number with 32 bits, whose smallest
+ * value is 2^-32, so |z| <= sqrt(-2 log 2^-32) = sqrt(64 log 2). A proposal
+ * of width sigma reaches the coordinates within PHONON_PROPOSAL_REACH*sigma
+ * of its centre and no others. */
+#define PHONON_PROPOSAL_REACH 6.6604368892615815
+
 /* status of a proposed phonon coordinate */
 enum {
   PHONON_PROPOSAL_OK = 0,
@@ -116,6 +123,8 @@ int PhononProposeMode(const PhononModel *m, const PhononState *s, int k,
 void PhononAcceptMode(const PhononModel *m, PhononState *s, int k, double qNew,
                       double polyNew, const double *hermNew);
 int PhononStateIsValid(const PhononModel *m, const PhononState *s);
+double PhononSigmaMinForOrder(int nMaxAll);
+double PhononSigmaMin(const PhononModel *m);
 
 /* phonon_calham.c */
 double PhononLocalEnergy(const PhononModel *m, const int *eleNum,

@@ -191,8 +191,11 @@ void PhononSamplerBegin(const int *eleNum, MPI_Comm comm) {
   if (redrawn) PhononStateRebuild(&PhModel, eleNum, &PhTmpState);
 }
 
-/* NVMCInterval*NPhononMode proposals of single normal coordinates. Every
- * proposal uses four random numbers whether it is accepted or not. */
+/* NVMCInterval*NPhononMode proposals of single normal coordinates. Each
+ * coordinate is proposed from a Gaussian of width DPhononSigma centred at
+ * A_k, the centre of the Gaussian part of the wave function for the current
+ * electrons. Every proposal uses four random numbers whether it is accepted
+ * or not. */
 void PhononSamplerSweep(const int *eleNum) {
   const int nStep = NVMCInterval * NPhononMode;
   double qNew, uniform, logRatio, polyNew;
@@ -203,7 +206,7 @@ void PhononSamplerSweep(const int *eleNum) {
   PhononStateRebuild(&PhModel, eleNum, &PhTmpState);
   for (step = 0; step < nStep; step++) {
     k = (int)(gen_rand32() % (unsigned int)NPhononMode);
-    qNew = DPhononSigma * PhononGaussian();
+    qNew = PhTmpState.a[k] + DPhononSigma * PhononGaussian();
     uniform = genrand_real2();
     status = PhononProposeMode(&PhModel, &PhTmpState, k, qNew, DPhononSigma,
                                &logRatio, &polyNew, PhProposalHerm);
@@ -229,6 +232,16 @@ double PhononSamplerHopLogRatio(int from, int to) {
 
 void PhononSamplerHopCommit(int from, int to) {
   PhononEleHopCommit(&PhModel, &PhTmpState, from, to);
+}
+
+/* After the sweeps of one sampling: a run in which no proposal could be
+ * evaluated has not moved the phonons at all and must not be used. */
+void PhononSamplerEnd(MPI_Comm comm) {
+  if (NPhononMode == 0) return;
+  if (PhCounter[0] > 0 && PhCounter[3] == PhCounter[0]) {
+    PhononAbort(comm, "every proposal of a phonon coordinate was non-finite; "
+                      "check DPhononSigma and the electron-phonon factors.");
+  }
 }
 
 void PhononSamplerSave(int sample) {
@@ -303,12 +316,35 @@ void PhononClearPhys(void) {
   for (i = 0; i < NXiXj; i++) PhysXiXj[i] = 0.0;
 }
 
-/* Sum over the ranks and divide by the total weight; rank 0 gets the result. */
+static void PhononRequireFinite(MPI_Comm comm, const char *name, const double *v, int n) {
+  char message[160];
+  int i;
+
+  for (i = 0; i < n; i++) {
+    if (!isfinite(v[i])) {
+      snprintf(message, sizeof(message),
+               "the measured %s[%d] is not finite (overflow of a displacement moment).",
+               name, i);
+      PhononAbort(comm, message);
+    }
+  }
+}
+
+/* Sum over the ranks and divide by the total weight; rank 0 gets the result.
+ * A non-finite average stops the run instead of being written. */
 void PhononWeightAverage(MPI_Comm comm) {
+  int rank;
+
   if (NPhononMode == 0) return;
   weightAverageReduce(NPhononMode, PhysPhX, comm);
   if (NXiNj > 0) weightAverageReduce(NXiNj, PhysXiNj, comm);
   if (NXiXj > 0) weightAverageReduce(NXiXj, PhysXiXj, comm);
+  MPI_Comm_rank(comm, &rank);
+  if (rank == 0) {
+    PhononRequireFinite(comm, "phonon_x", PhysPhX, NPhononMode);
+    PhononRequireFinite(comm, "xinj", PhysXiNj, NXiNj);
+    PhononRequireFinite(comm, "xixj", PhysXiXj, NXiXj);
+  }
 }
 
 void PhononReduceCounter(MPI_Comm comm) {

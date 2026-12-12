@@ -27,14 +27,19 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 
 #include "phonon.h"
 
-/* Propose q_k -> qNew, where qNew was drawn from a Gaussian of mean 0 and
+/* Propose q_k -> qNew, where qNew was drawn from a Gaussian of mean A_k and
  * standard deviation sigma, independently of the current coordinate.
  *
+ * For the current electron configuration |Psi|^2 depends on q_k as
+ * P_k(q)^2 exp(-(q - A_k)^2), so the proposal is centred where the Gaussian
+ * part of the wave function is. A_k does not depend on q, hence the proposal
+ * density g is the same for the move and its reverse.
+ *
+ * With d = (qNew - A_k)^2 - (q - A_k)^2,
  * logRatio = log( |Psi(qNew)/Psi(q)|^2 g(q)/g(qNew) )
- *          = 2 log|P(qNew)/P(q)| - (qNew^2 - q^2) + 2 A_k (qNew - q)
- *            + (qNew^2 - q^2)/(2 sigma^2)
- * where g is the proposal density. The move is accepted when
- * log(uniform) < logRatio.
+ *          = 2 log|P(qNew)/P(q)| - d + d/(2 sigma^2).
+ * The move is accepted when log(uniform) < logRatio. A pure Gaussian
+ * (P constant) with sigma^2 = 1/2 is always accepted.
  *
  * polyNew and hermNew [nMax[k]+1] receive the values at qNew, for use by
  * PhononAcceptMode(). Returns one of PHONON_PROPOSAL_*. */
@@ -43,7 +48,9 @@ int PhononProposeMode(const PhononModel *m, const PhononState *s, int k,
                       double *polyNew, double *hermNew) {
   const double qOld = s->q[k];
   const int offset = m->coeffOffset[k];
-  const double dq2 = qNew * qNew - qOld * qOld;
+  const double uNew = qNew - s->a[k];
+  const double uOld = qOld - s->a[k];
+  const double d = (uNew - uOld) * (uNew + uOld);
   double p, lr;
 
   *logRatio = -HUGE_VAL;
@@ -56,8 +63,8 @@ int PhononProposeMode(const PhononModel *m, const PhononState *s, int k,
   if (!isfinite(p)) return PHONON_PROPOSAL_NONFINITE;
   if (p == 0.0) return PHONON_PROPOSAL_NODE;
 
-  lr = 2.0 * (log(fabs(p)) - log(fabs(s->poly[k]))) - dq2 +
-       2.0 * s->a[k] * (qNew - qOld) + dq2 / (2.0 * sigma * sigma);
+  lr = 2.0 * (log(fabs(p)) - log(fabs(s->poly[k]))) - d +
+       d / (2.0 * sigma * sigma);
   if (isnan(lr)) return PHONON_PROPOSAL_NONFINITE;
   *logRatio = lr;
   return PHONON_PROPOSAL_OK;
@@ -75,6 +82,25 @@ void PhononAcceptMode(const PhononModel *m, PhononState *s, int k, double qNew,
   s->q[k] = qNew;
   s->poly[k] = polyNew;
   for (n = 0; n <= m->nMax[k]; n++) s->herm[offset + n] = hermNew[n];
+}
+
+/* Smallest proposal width that reaches the support of every mode.
+ * Ht_n(q) exp(-q^2/2) extends to the classical turning point sqrt(2n+1) and
+ * decays like a Gaussian beyond it; three more units leave a weight below
+ * 1e-9 outside. The proposals reach PHONON_PROPOSAL_REACH*sigma from the
+ * centre. The bound is above 1/sqrt(2), the width of |Psi|^2 for a Gaussian,
+ * so the tails of the proposal are never narrower than those of the target. */
+double PhononSigmaMinForOrder(int nMaxAll) {
+  return (sqrt(2.0 * (double)nMaxAll + 1.0) + 3.0) / PHONON_PROPOSAL_REACH;
+}
+
+double PhononSigmaMin(const PhononModel *m) {
+  int k, nMaxAll = 1;
+
+  for (k = 0; k < m->nMode; k++) {
+    if (m->nMax[k] > nMaxAll) nMaxAll = m->nMax[k];
+  }
+  return PhononSigmaMinForOrder(nMaxAll);
 }
 
 /* 1 when every coordinate is finite and the wave function is finite and
