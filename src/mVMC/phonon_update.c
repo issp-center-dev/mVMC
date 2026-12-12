@@ -1,0 +1,92 @@
+/*
+mVMC - A numerical solver package for a wide range of quantum lattice models based on many-variable Variational Monte Carlo method
+Copyright (C) 2016 The University of Tokyo, All rights reserved.
+
+This program is developed based on the mVMC-mini program
+(https://github.com/fiber-miniapp/mVMC-mini)
+which follows "The BSD 3-Clause License".
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see http://www.gnu.org/licenses/.
+*/
+/*-------------------------------------------------------------
+ * Variational Monte Carlo
+ * Electron-phonon coupling: Monte Carlo update of a normal coordinate
+ *-------------------------------------------------------------*/
+#include <math.h>
+
+#include "phonon.h"
+
+/* Propose q_k -> qNew, where qNew was drawn from a Gaussian of mean 0 and
+ * standard deviation sigma, independently of the current coordinate.
+ *
+ * logRatio = log( |Psi(qNew)/Psi(q)|^2 g(q)/g(qNew) )
+ *          = 2 log|P(qNew)/P(q)| - (qNew^2 - q^2) + 2 A_k (qNew - q)
+ *            + (qNew^2 - q^2)/(2 sigma^2)
+ * where g is the proposal density. The move is accepted when
+ * log(uniform) < logRatio.
+ *
+ * polyNew and hermNew [nMax[k]+1] receive the values at qNew, for use by
+ * PhononAcceptMode(). Returns one of PHONON_PROPOSAL_*. */
+int PhononProposeMode(const PhononModel *m, const PhononState *s, int k,
+                      double qNew, double sigma, double *logRatio,
+                      double *polyNew, double *hermNew) {
+  const double qOld = s->q[k];
+  const int offset = m->coeffOffset[k];
+  const double dq2 = qNew * qNew - qOld * qOld;
+  double p, lr;
+
+  *logRatio = -HUGE_VAL;
+  *polyNew = 0.0;
+  if (!isfinite(qNew)) return PHONON_PROPOSAL_NONFINITE;
+
+  PhononHermite(qNew, m->nMax[k], hermNew);
+  p = PhononPoly(m->coeff + offset, hermNew, m->nMax[k]);
+  *polyNew = p;
+  if (!isfinite(p)) return PHONON_PROPOSAL_NONFINITE;
+  if (p == 0.0) return PHONON_PROPOSAL_NODE;
+
+  lr = 2.0 * (log(fabs(p)) - log(fabs(s->poly[k]))) - dq2 +
+       2.0 * s->a[k] * (qNew - qOld) + dq2 / (2.0 * sigma * sigma);
+  if (isnan(lr)) return PHONON_PROPOSAL_NONFINITE;
+  *logRatio = lr;
+  return PHONON_PROPOSAL_OK;
+}
+
+/* Accept the proposal. Only q, P and the Hermite values of mode k change
+ * here; A_k does not depend on q. The displacements x and the site
+ * potentials v are left for PhononStateRefreshCoordinates(), which must be
+ * called before the next electron update or measurement. */
+void PhononAcceptMode(const PhononModel *m, PhononState *s, int k, double qNew,
+                      double polyNew, const double *hermNew) {
+  const int offset = m->coeffOffset[k];
+  int n;
+
+  s->q[k] = qNew;
+  s->poly[k] = polyNew;
+  for (n = 0; n <= m->nMax[k]; n++) s->herm[offset + n] = hermNew[n];
+}
+
+/* 1 when every coordinate is finite and the wave function is finite and
+ * nonzero, 0 otherwise. */
+int PhononStateIsValid(const PhononModel *m, const PhononState *s) {
+  int k;
+
+  for (k = 0; k < m->nMode; k++) {
+    if (!isfinite(s->q[k]) || !isfinite(s->poly[k]) || s->poly[k] == 0.0 ||
+        !isfinite(s->a[k])) {
+      return 0;
+    }
+  }
+  return 1;
+}
