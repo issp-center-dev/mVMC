@@ -121,6 +121,17 @@ endif()
 enable_language(CXX)
 set(CMAKE_CXX_STANDARD 11)
 include(cmake/gc_refinement.cmake)
+
+# Compensated sums and nonfinite checks in the C kernels require the same
+# arithmetic in vmc.out and in tests that compile those sources separately.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  set(MVMC_C_FP_OPTIONS -fno-fast-math -ffp-contract=off)
+elseif(CMAKE_C_COMPILER_ID STREQUAL "IntelLLVM")
+  set(MVMC_C_FP_OPTIONS -fp-model=precise -ffp-contract=off)
+elseif(CMAKE_C_COMPILER_ID STREQUAL "Intel")
+  set(MVMC_C_FP_OPTIONS -fp-model precise -no-fma)
+endif()
+
 # testing setup
 # enable_testing() must be called in the top-level CMakeLists.txt before any add_subdirectory() is called.
 option(Testing "Enable testing" ON)
