@@ -200,5 +200,20 @@ add_subdirectory(src/ltl2inv)
   if(Require_BLIS)
     add_dependencies(ltl2inv blis_include)
   endif(Require_BLIS)
+
+# A tiny complex pivot can have a finite reciprocal even when its squared
+# magnitude underflows. Both the factorization and the inverse divide by it.
+function(mvmc_preserve_complex_range target lang)
+  if(CMAKE_${lang}_COMPILER_ID STREQUAL "IntelLLVM")
+    target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:${lang}>:-fp-model=precise>)
+  elseif(CMAKE_${lang}_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(${target} PRIVATE
+      $<$<COMPILE_LANGUAGE:${lang}>:-fno-fast-math>
+      $<$<COMPILE_LANGUAGE:${lang}>:-fno-cx-limited-range>)
+  endif()
+endfunction()
+mvmc_preserve_complex_range(pfapack Fortran)
+mvmc_preserve_complex_range(ltl2inv CXX)
+
 add_subdirectory(src/mVMC)
 add_subdirectory(tool)

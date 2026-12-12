@@ -18,11 +18,15 @@ typedef int MPI_Comm;
 #include "blas_externs.h"
 
 static int fault, inversions, last_info, failures, cases, rank_id, rank_count=1;
+static int factorizations, pfaffians, finite_factors;
 static int snapshot;
 static void spy_dsktrf(const char *u,const char *m,const int *n,double *a,
     const int *lda,int *p,double *w,const int *lw,int *info) {
   M_DSKTRF(u,m,n,a,lda,p,w,lw,info);
   last_info=*info;
+  ++factorizations;
+  for(int j=1;j<*n;j++) for(int i=0;i<j;i++)
+    if(!isfinite(a[i+j*(*lda)])) finite_factors=0;
   if(fault==1) *info=-4;
   if(fault>=2 && fault<=4) { *info=2; a[*lda]=fault==2?0:fault==3?NAN:INFINITY; }
 }
@@ -30,6 +34,11 @@ static void spy_zsktrf(const char *u,const char *m,const int *n,double complex *
     const int *lda,int *p,double complex *w,const int *lw,int *info) {
   M_ZSKTRF(u,m,n,a,lda,p,w,lw,info);
   last_info=*info;
+  ++factorizations;
+  for(int j=1;j<*n;j++) for(int i=0;i<j;i++) {
+    double complex v=a[i+j*(*lda)];
+    if(!isfinite(creal(v)) || !isfinite(cimag(v))) finite_factors=0;
+  }
   if(fault==1) *info=-4;
   if(fault>=2 && fault<=4) { *info=2; a[*lda]=fault==2?0:fault==3?NAN:INFINITY; }
   if(fault==8) {
@@ -45,9 +54,11 @@ static void spy_inv_z(int n,double complex *a,int ld,int *p,double complex *v,do
   if(fault==5) a[0]=INFINITY;
 }
 static void spy_pf_d(int n,double *a,int ld,int *p,double *pf) {
+  ++pfaffians;
   utu2pfa_d(n,a,ld,p,pf); if(fault==6) *pf=INFINITY;
 }
 static void spy_pf_z(int n,double complex *a,int ld,int *p,double complex *pf) {
+  ++pfaffians;
   utu2pfa_z(n,a,ld,p,pf);
   if(fault==6) *pf=INFINITY;
   if(fault==7) *pf=DBL_MAX+I*DBL_MAX;
@@ -133,12 +144,19 @@ static void run_case_phase(int n,int kind,int cx,int fsz,double scale,int expect
   }
   for(int i=0;i<3;i++) PfM[i]=PfM_real[i]=1234567;
   for(int i=0;i<3*nsq;i++) InvM[i]=InvM_real[i]=7654321;
-  inversions=0;last_info=0;
+  factorizations=pfaffians=inversions=last_info=0;
+  finite_factors=1;
   int status=rebuild(cx,fsz,idx,spn,start,end);
   if(n==6 && !fault && (kind==0 || kind==3 || kind==4 || kind==5))
     CHECK(last_info==(kind==5?5:4),"U-order hidden singular INFO vector");
   ++cases;
   if(expect_ok) {
+    if(status!=0 || inversions!=2)
+      fprintf(stderr,"rank=%d n=%d kind=%d cx=%d fsz=%d scale=%g phase=(%g,%g) "
+              "fault=%d status=%d info=%d factorizations=%d finite_factors=%d "
+              "pfaffians=%d inversions=%d\n",
+              rank_id,n,kind,cx,fsz,scale,creal(phase),cimag(phase),fault,status,
+              last_info,factorizations,finite_factors,pfaffians,inversions);
     CHECK(status==0,"nonsingular wrapper succeeds");
     CHECK(inversions==2,"both rank-local QPs inverted");
     for(int qp=0;qp<2 && status==0;qp++) {
