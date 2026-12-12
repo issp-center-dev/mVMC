@@ -300,7 +300,9 @@ static void testRatios(void) {
       t.q[k] = qNew;
       PhononStateRebuild(&m, eleNum, &t);
       lw1 = PhononLogWave(&m, &t, NULL);
-      lr = 2.0 * (lw1 - lw0) + (qNew * qNew - qOld * qOld) / (2.0 * sigma * sigma);
+      /* proposal density centred at A_k (unchanged by the move) */
+      lr = 2.0 * (lw1 - lw0) + ((qNew - s.a[k]) * (qNew - s.a[k]) -
+                                (qOld - s.a[k]) * (qOld - s.a[k])) / (2.0 * sigma * sigma);
       snprintf(name, sizeof(name), "phonon move status trial=%d", trial);
       check(status == PHONON_PROPOSAL_OK, name, status, 0);
       snprintf(name, sizeof(name), "phonon move ratio trial=%d", trial);
@@ -331,6 +333,34 @@ static void testRatios(void) {
         checkClose(name, s.herm[i], t.herm[i], TOL_EXACT);
       }
     }
+  }
+
+  /* a Gaussian mode proposed with sigma^2 = 1/2 from its centre is always
+   * accepted: the proposal is the target */
+  {
+    const int nMaxOne[1] = {1};
+    PhononModel mg;
+    PhononState sg;
+    int eleOne[2] = {1, 1};
+    PhononModelAlloc(&mg, 1, 1, nMaxOne, 1, 1, 0);
+    PhononStateAlloc(&mg, &sg);
+    mg.omega[0] = 1.0;
+    mg.ft[0] = 1.3;
+    mg.alphaIdx[0] = 0;
+    mg.betaIdx[0] = 0;
+    mg.alpha[0] = 0.8;
+    mg.beta[0] = -5.0;
+    PhononModelRefresh(&mg);
+    for (trial = 0; trial < 10; trial++) {
+      sg.q[0] = rndSym(20.0);
+      PhononStateRebuild(&mg, eleOne, &sg);
+      status = PhononProposeMode(&mg, &sg, 0, sg.a[0] + rndSym(15.0), sqrt(0.5),
+                                 &logRatio, &polyNew, hermNew);
+      check(status == PHONON_PROPOSAL_OK, "gaussian proposal status", status, 0);
+      check(fabs(logRatio) <= 1.0e-9, "gaussian proposal always accepted", logRatio, 0.0);
+    }
+    PhononStateFree(&sg);
+    PhononModelFree(&mg);
   }
 
   /* an exchange of an up and a down electron keeps every site density:
@@ -552,6 +582,12 @@ static void testAllocGuards(void) {
         "coefficient offsets", m.nCoeff, 5);
   check(m.coeff[0] == 1.0 && m.coeff[1] == 0.0 && m.coeff[2] == 1.0,
         "default gaussian", m.coeff[0], 1.0);
+  /* minimum proposal width: reach = turning point of the highest order + 3 */
+  checkClose("sigma min nMax=2", PhononSigmaMin(&m) * PHONON_PROPOSAL_REACH,
+             sqrt(5.0) + 3.0, TOL_EXACT);
+  checkClose("proposal reach", PHONON_PROPOSAL_REACH, sqrt(64.0 * log(2.0)), TOL_EXACT);
+  check(PhononSigmaMinForOrder(1) > sqrt(0.5), "sigma min above the target width",
+        PhononSigmaMinForOrder(1), sqrt(0.5));
   PhononModelFree(&m);
 }
 

@@ -3312,6 +3312,7 @@ add_phonon_test(Phonon_Measure_case2a measure --case case2a --seed 45100001)
 add_phonon_test(Phonon_Measure_case2b measure --case case2b --seed 45100002)
 add_phonon_test(Phonon_Measure_Exchange measure --case case2a --expath 1 --seed 45100003)
 add_phonon_test(Phonon_Measure_WideProposal measure --case case2a --sigma 4.0 --seed 45100004)
+add_phonon_test(Phonon_Measure_ProposalWidth width --seed 45100006)
 foreach(phonon_projection swap singlet both)
     add_phonon_test(Phonon_Measure_Projection_${phonon_projection}
         measure --case case2a --projection ${phonon_projection} --seed 45100005)

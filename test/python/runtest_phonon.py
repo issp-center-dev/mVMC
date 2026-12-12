@@ -7,6 +7,8 @@
   single    optimizing one parameter moves that entry of the parameters only
   optimize  SR optimization, then a measurement started from the written file
   omp       the same samples evaluated with 1 and 4 OpenMP threads agree
+  width     a strongly displaced oscillator is sampled correctly for several
+            proposal widths, and a width that cannot reach it is rejected
 
 The exact values of "measure" and "sr" come from an independent evaluation of
 the same wave function (phonon_reference/). The statistical tests use many
@@ -59,6 +61,22 @@ class Context:
             shutil.rmtree(self.root, ignore_errors=True)
 
 
+def require_finite(label, values):
+    """Comparisons with NaN are false, so a non-finite value has to be an error
+    before any criterion is applied."""
+    values = np.asarray(values, dtype=float)
+    if not np.all(np.isfinite(values)):
+        raise AssertionError("{}: non-finite value(s) {}".format(
+            label, values[~np.isfinite(values)][:5]))
+
+
+def read_finite_measurement(workdir, nbin):
+    m = pc.read_measurement(workdir, nbin)
+    for key, values in m.items():
+        require_finite("{} in {}".format(key, workdir), values)
+    return m
+
+
 # ----------------------------------------------------------------------
 # exact
 # ----------------------------------------------------------------------
@@ -69,7 +87,7 @@ def check_exact(ctx, name, spec, energy, x_ref=None):
     pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=warmup,
                    interval=interval, seed=ctx.seed)
     ctx.run_ok(wd)
-    m = pc.read_measurement(wd, nbin)
+    m = read_finite_measurement(wd, nbin)
     dev = np.abs(m["E"] - energy).max()
     var = np.abs(m["E2"] - m["E"] ** 2).max()
     print("  {:22s} max |E - {:+.7f}| = {:.1e}, max |<E^2> - <E>^2| = {:.1e}".format(
@@ -190,9 +208,21 @@ INPUT_CASES = [
     ("no_ft", drop_keyword("PhononFT"), "PhononOmega requires PhononFT and PhononCoeff"),
     ("no_coeff", drop_keyword("PhononCoeff"), "PhononOmega requires PhononFT and PhononCoeff"),
     ("sigma_negative", sub("modpara.def", r"DPhononSigma\s+\S+", "DPhononSigma -1.0"),
-     "DPhononSigma must be finite and positive"),
+     "DPhononSigma must be finite, positive"),
     ("sigma_zero", sub("modpara.def", r"DPhononSigma\s+\S+", "DPhononSigma 0.0"),
-     "DPhononSigma must be finite and positive"),
+     "DPhononSigma must be finite, positive"),
+    ("sigma_huge", sub("modpara.def", r"DPhononSigma\s+\S+", "DPhononSigma 1e200"),
+     "DPhononSigma must be finite, positive and at most"),
+    ("sigma_tiny", sub("modpara.def", r"DPhononSigma\s+\S+", "DPhononSigma 1e-200"),
+     "is too small"),
+    # the proposals of width 0.1 reach 0.67 from their centre: not the whole Gaussian
+    ("sigma_too_narrow", sub("modpara.def", r"DPhononSigma\s+\S+", "DPhononSigma 0.1"),
+     "is too small"),
+    # the whole token must be a number
+    ("sigma_trailing_text", sub("modpara.def", r"DPhononSigma\s+\S+", "DPhononSigma 1.5oops"),
+     "DPhononSigma has an invalid value"),
+    ("sigma_fortran_exponent", sub("modpara.def", r"DPhononSigma\s+\S+", "DPhononSigma 1.5D-1"),
+     "DPhononSigma has an invalid value"),
     # PhononOmega
     ("omega_zero", sub("phononomega.def", r"^0 \S+", "0 0.0"), "the frequency must be positive"),
     ("omega_negative", sub("phononomega.def", r"^1 \S+", "1 -1.0"),
@@ -296,11 +326,22 @@ def test_input(ctx):
     print("  {:24s} exit {}  {}".format("zero_coefficients", code, "ok" if ok else "FAILED"))
     if not ok:
         failures.append(("zero_coefficients", "not rejected as expected", output[-800:]))
+    # a displacement scale so large that the sum of x^2 overflows: the run
+    # must stop instead of writing "inf"
+    wd = ctx.workdir("observable_overflow")
+    huge = pc.chain_spec(2, False, 0.0, 1.0, 0.0, 1)
+    huge.update(alpha=None, beta=None, T=[[1e153, 0.0], [0.0, 1e153]])
+    pc.write_input(huge, wd, mode=1, nsample=4000, nbin=1, warmup=10, seed=ctx.seed)
+    code, output = ctx.run(wd, timeout=120)
+    ok = code not in (0, None) and "is not finite" in output
+    print("  {:24s} exit {}  {}".format("observable_overflow", code, "ok" if ok else "FAILED"))
+    if not ok:
+        failures.append(("observable_overflow", "not rejected as expected", output[-800:]))
     if failures:
         for name, problem, tail in failures:
             sys.stderr.write("--- {}: {}\n{}\n".format(name, problem, tail))
         raise AssertionError("{} input case(s) failed".format(len(failures)))
-    print("  {} cases rejected as expected".format(len(INPUT_CASES) + 1))
+    print("  {} cases rejected as expected".format(len(INPUT_CASES) + 2))
 
 
 # ----------------------------------------------------------------------
@@ -311,6 +352,7 @@ class Rows:
         self.rows = []
 
     def add(self, name, data, ref):
+        require_finite(name, data)
         mean, se = pc.mean_se(data)
         if se > 0:
             z = (mean - ref) / se
@@ -364,7 +406,7 @@ def test_measure(ctx, case, expath, sigma, projection, nbin=64, nsample=20000):
                    sigma=sigma, expath=expath, green2=[tuple(e["idx"]) for e in ref["green2"]],
                    **pc.PROJECTIONS.get(projection, {}))
     ctx.run_ok(wd)
-    m = pc.read_measurement(wd, nbin)
+    m = read_finite_measurement(wd, nbin)
     rows = Rows()
     add_measurement_rows(rows, m, ref, spec)
     label = case if projection is None else "{} with projection {}".format(case, projection)
@@ -542,9 +584,12 @@ def test_optimize(ctx, case, sr_smp, sr_steps=600, sr_sample=4000, nbin=64, nsam
     pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=500, seed=ctx.seed + 1)
     shutil.copyfile(os.path.join(wd_opt, "output", "zqp_opt.dat"), os.path.join(wd, "initial.def"))
     ctx.run_ok(wd)
-    m = pc.read_measurement(wd, nbin)
+    m = read_finite_measurement(wd, nbin)
     e, se = pc.mean_se(m["E"])
     x, _ = pc.mean_se(m["x"])
+    require_finite("optimization trajectory", traj)
+    require_finite("energy after the optimization", [e, se])
+    require_finite("displacement after the optimization", x)
     print("  {} (NSROptItrSmp={}): E(first step) = {:.5f}".format(case, sr_smp, traj[0, 0]))
     print("    measured after the optimization: E = {:.6f} +- {:.6f}".format(e, se))
     print("    minimum of the trial function = {:.6f}, exact ground state = {:.6f}".format(e_min, e_ed))
@@ -585,7 +630,7 @@ def test_omp(ctx):
             pc.write_input(spec, wd, mode=1, nsample=3000, nbin=nbin, warmup=100, seed=ctx.seed,
                            green2=green2, **extra)
             ctx.run_ok(wd, extra_env={"OMP_NUM_THREADS": str(threads)})
-            results[threads] = pc.read_measurement(wd, nbin)
+            results[threads] = read_finite_measurement(wd, nbin)
         worst = max(np.abs(results[1][key] - results[4][key]).max() for key in results[1])
         print("  {:20s} measurement: max difference between 1 and 4 threads = {:.1e}".format(name, worst))
         if not worst < 1e-10:
@@ -600,6 +645,7 @@ def test_omp(ctx):
                        opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"])
         ctx.run_ok(wd, extra_env={"OMP_NUM_THREADS": str(threads)})
         traj[threads] = np.loadtxt(os.path.join(wd, "output", "zvo_var_001.dat"))
+        require_finite("parameters with {} threads".format(threads), traj[threads])
     worst = np.abs(traj[1] - traj[4]).max()
     print("  {:20s} 20 SR steps: max difference of energies and parameters = {:.1e}".format(
         "two_sites", worst))
@@ -607,12 +653,54 @@ def test_omp(ctx):
         raise AssertionError("the optimization depends on the number of threads")
 
 
+# ----------------------------------------------------------------------
+# width
+# ----------------------------------------------------------------------
+def test_width(ctx, nbin=64, nsample=4000):
+    """One mode with x = q, shifted by s = 1, in a Gaussian centred at B through
+    the auxiliary factor beta = B. The trial state is not an eigenstate:
+      |Psi|^2 ~ exp(-(q - B)^2),  <q> = B,  <q^2> = B^2 + 1/2,
+      E_loc = -2 - B^2/2 + (B - 1) q,  <E> = -2 + B^2/2 - B
+    (the electrons contribute -2). With B = 12 the centre lies beyond what a
+    proposal of width 0.8 or 1.5 around the origin can reach, so this fails
+    unless the proposal follows the centre of the Gaussian."""
+    B = 12.0
+    spec = pc.chain_spec(2, False, 0.0, 1.0, 0.0, 1)
+    spec.update(omega=[1.0], T=[[1.0]], g=[[0.0, 0.0]], s=[1.0], c=[[1.0, 0.0]],
+                alpha=None, beta=[B])
+    e_ref = -2.0 + 0.5 * B * B - B
+    for sigma in (0.8, 1.5, 4.0):
+        wd = ctx.workdir("sigma{}".format(sigma))
+        pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=300,
+                       seed=ctx.seed, sigma=sigma)
+        ctx.run_ok(wd)
+        m = read_finite_measurement(wd, nbin)
+        acceptance = np.mean([row[0] for row in pc.read_phonon_counters(wd)])
+        rows = Rows()
+        rows.add("E", m["E"], e_ref)
+        rows.add("x", m["x"][:, 0], B)
+        rows.add("xx", m["xx"][:, 0], B * B + 0.5)
+        rows.add("xn0", m["xn"][:, 0], B)
+        rows.add("xn1", m["xn"][:, 1], B)
+        rows.judge("width {} (acceptance {:.2f})".format(sigma, acceptance), ctx.zmax,
+                   show=("E", "x", "xx"))
+        if not acceptance > 0.05:
+            raise AssertionError("the phonon acceptance is too low for width {}".format(sigma))
+    # the Gaussian has width 1/sqrt(2); proposals of width 0.1 reach only 0.67
+    wd = ctx.workdir("sigma0.1")
+    pc.write_input(spec, wd, mode=1, nsample=100, nbin=1, warmup=10, seed=ctx.seed, sigma=0.1)
+    code, output = ctx.run(wd, timeout=60)
+    if code in (0, None) or "is too small" not in output:
+        raise AssertionError("a proposal width of 0.1 was not rejected:\n" + output[-800:])
+    print("  width 0.1: rejected at input")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("binary")
     parser.add_argument("test", choices=("exact", "input", "measure", "sr", "single", "optimize",
-                                         "omp"))
+                                         "omp", "width"))
     parser.add_argument("--mpi", action="store_true")
     parser.add_argument("--ranks", type=int, default=2)
     parser.add_argument("--case", default=None)
@@ -645,6 +733,8 @@ def main():
             test_optimize(ctx, args.case or "n2_nmax1", args.srsmp)
         elif args.test == "omp":
             test_omp(ctx)
+        elif args.test == "width":
+            test_width(ctx)
     except AssertionError as error:
         print("FAILED: {}".format(error))
         print("working directory kept: {}".format(ctx.root))
