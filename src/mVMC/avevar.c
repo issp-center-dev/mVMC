@@ -270,6 +270,7 @@ void OutputOptData() {
 			  NOptTrans, NOptTrans, count_i, n);
       count_i += NOptTrans;
     }
+    PhononOutputOptData(fp, n);
   }
   fprintf(fp, "\n");
   fclose(fp);

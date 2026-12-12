@@ -57,7 +57,10 @@ static char cKWListOfFileNameList[][D_CharTmpReadDef]={
   "InterAll", "NBodyInterAll", "OptTrans", "InOptTrans",
   "LsTrans", "LsInterAll",
   "BF", "BFRange",
-  "AnomalousTerm", "AnomalousG"
+  "AnomalousTerm", "AnomalousG",
+  /* electron-phonon coupling */
+  "PhononOmega", "PhononFT", "PhononCoeff", "EPCoupling", "PhononShift",
+  "ElePhProj", "ElePhProjAux", "XiNj", "XiXj"
 };
 
 /**
@@ -91,6 +94,9 @@ enum KWIdxInt{
   KWLsTrans, KWLsInterAll,
   KWBF, KWBFRange,
   KWAnomalousTerm, KWAnomalousG,
+  /* electron-phonon coupling */
+  KWPhononOmega, KWPhononFT, KWPhononCoeff, KWEPCoupling, KWPhononShift,
+  KWElePhProj, KWElePhProjAux, KWXiNj, KWXiXj,
   KWIdxInt_end
 };
 

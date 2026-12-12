@@ -161,6 +161,7 @@ void VMCMakeSample_real(MPI_Comm comm) {
   SamplerRepairRequireCurrent(logIpOld, recomputeInfo, "abort-initial");
   StopTimer(30);
   SamplerRepairRecompute();
+  PhononSamplerBegin(TmpEleNum, comm);
 
   nOutStep = (BurnFlag == 0) ? NVMCWarmUp + NVMCSample : NVMCSample + 1;
   nInStep = NVMCInterval * Nsite;
@@ -168,6 +169,8 @@ void VMCMakeSample_real(MPI_Comm comm) {
   for (i = 0; i < Counter_max; i++) Counter[i] = 0;  /* reset counter */
 
   for (outStep = 0; outStep < nOutStep; outStep++) {
+    /* phonon coordinates first, then the electrons at fixed coordinates */
+    PhononSamplerSweep(TmpEleNum);
     for (inStep = 0; inStep < nInStep; inStep++) {
 
       updateType = getUpdateType(NExUpdatePath);
@@ -223,10 +226,18 @@ void VMCMakeSample_real(MPI_Comm comm) {
         if (FlagRBM) {
           x += creal(LogRBMRatio(rbmCntNew, TmpRBMCnt));
         }
+        if (NPhononMode > 0) x += PhononSamplerHopLogRatio(ri, rj);
         w = exp(2.0 * (x + (logIpNew - logIpOld)));
         uniform = genrand_real2();
-        accepted = Sr.enabled ? SamplerRepairLogAccept(logIpOld, logIpNew, x, uniform)
-                              : (isfinite(w) && w > uniform);
+        if (NPhononMode > 0) {
+          /* Compare in log space: a large finite ratio is accepted even
+           * when exp() overflows. */
+          const double logW = 2.0 * (x + (logIpNew - logIpOld));
+          accepted = isfinite(logW) && log(uniform) < logW;
+        } else {
+          accepted = Sr.enabled ? SamplerRepairLogAccept(logIpOld, logIpNew, x, uniform)
+                                : (isfinite(w) && w > uniform);
+        }
         SamplerRepairProposal(outStep, inStep, 1, logIpOld, logIpNew, x, w, accepted);
 
         if (accepted) { /* provisional accept; commit counts only after recovery */
@@ -263,6 +274,7 @@ void VMCMakeSample_real(MPI_Comm comm) {
             }
             logIpOld = logIpNew;
             if (!rebuiltAccepted) nAccept++;
+            if (NPhononMode > 0) PhononSamplerHopCommit(ri, rj);
             if (Sr.logging) Sr.accepts++;
             Counter[1]++;
           }
@@ -487,6 +499,7 @@ void VMCMakeSample_real(MPI_Comm comm) {
       sample = outStep - (nOutStep - NVMCSample);
       saveEleConfig(sample, logIpOld, TmpEleIdx, TmpEleCfg, TmpEleNum, TmpEleProjCnt);
       if (FlagRBM) saveRBMCnt(sample, TmpRBMCnt);
+      PhononSamplerSave(sample);
     }
     StopTimer(35);
 
@@ -494,6 +507,7 @@ void VMCMakeSample_real(MPI_Comm comm) {
 
   copyToBurnSample(TmpEleIdx, TmpEleCfg, TmpEleNum, TmpEleProjCnt);
   if (FlagRBM) copyToBurnSampleRBM(TmpRBMCnt);
+  PhononSamplerToBurn();
   BurnFlag = 1;
 
 #ifdef _pf_block_update

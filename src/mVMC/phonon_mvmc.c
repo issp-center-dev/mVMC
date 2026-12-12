@@ -1,0 +1,433 @@
+/*
+mVMC - A numerical solver package for a wide range of quantum lattice models based on many-variable Variational Monte Carlo method
+Copyright (C) 2016 The University of Tokyo, All rights reserved.
+
+This program is developed based on the mVMC-mini program
+(https://github.com/fiber-miniapp/mVMC-mini)
+which follows "The BSD 3-Clause License".
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see http://www.gnu.org/licenses/.
+*/
+/*-------------------------------------------------------------
+ * Variational Monte Carlo
+ * Electron-phonon coupling: connection of phonon*.c to the sampler,
+ * the measurement, the variational parameters and the output.
+ *-------------------------------------------------------------
+ * Variational parameters: the phonon parameters are the last NPhononPara
+ * entries of Para, in the order CoeffPh [NPhononCoeff], ElePhProj
+ * [NElePhProj], ElePhProjAux [NElePhProjAux]. They are real.
+ *
+ * Stored samples keep the normal coordinates q only. Everything else is
+ * rebuilt from q, the electron configuration and the current parameters.
+ *-------------------------------------------------------------*/
+#ifndef _SRC_PHONON_MVMC
+#define _SRC_PHONON_MVMC
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "global.h"
+#include "phonon_mvmc.h"
+
+static double *PhDerivWork = NULL; /* [NPhononPara] */
+
+static void PhononAbort(MPI_Comm comm, const char *message) {
+  fprintf(stderr, "Error: electron-phonon coupling: %s\n", message);
+  fflush(stderr);
+  MPI_Abort(comm, EXIT_FAILURE);
+}
+
+/*-----------------------------------------------------------------
+ * memory
+ *-----------------------------------------------------------------*/
+void PhononAllocRuntime(MPI_Comm comm) {
+  int k, nMaxAll = 1;
+
+  if (NPhononMode == 0) return;
+  for (k = 0; k < NPhononMode; k++) {
+    if (PhModel.nMax[k] > nMaxAll) nMaxAll = PhModel.nMax[k];
+  }
+  PhSampleQ = (double *)calloc((size_t)NVMCSample * (size_t)NPhononMode, sizeof(double));
+  PhBurnQ = (double *)calloc((size_t)NPhononMode, sizeof(double));
+  PhProposalHerm = (double *)calloc((size_t)nMaxAll + 1, sizeof(double));
+  PhDerivWork = (double *)calloc((size_t)NPhononPara, sizeof(double));
+  PhysPhX = (double *)calloc((size_t)NPhononMode, sizeof(double));
+  PhysXiNj = (double *)calloc((size_t)(NXiNj > 0 ? NXiNj : 1), sizeof(double));
+  PhysXiXj = (double *)calloc((size_t)(NXiXj > 0 ? NXiXj : 1), sizeof(double));
+  if (PhononStateAlloc(&PhModel, &PhTmpState) != 0 ||
+      PhononStateAlloc(&PhModel, &PhCalState) != 0 || PhSampleQ == NULL ||
+      PhBurnQ == NULL || PhProposalHerm == NULL || PhDerivWork == NULL ||
+      PhysPhX == NULL || PhysXiNj == NULL || PhysXiXj == NULL) {
+    PhononAbort(comm, "memory allocation failed.");
+  }
+  PhBurnFlag = 0;
+}
+
+void PhononFreeRuntime(void) {
+  if (NPhononMode == 0) return;
+  PhononStateFree(&PhTmpState);
+  PhononStateFree(&PhCalState);
+  free(PhSampleQ); PhSampleQ = NULL;
+  free(PhBurnQ); PhBurnQ = NULL;
+  free(PhProposalHerm); PhProposalHerm = NULL;
+  free(PhDerivWork); PhDerivWork = NULL;
+  free(PhysPhX); PhysPhX = NULL;
+  free(PhysXiNj); PhysXiNj = NULL;
+  free(PhysXiXj); PhysXiXj = NULL;
+  free(XiNjIdx); XiNjIdx = NULL;
+  free(XiXjIdx); XiXjIdx = NULL;
+  PhononModelFree(&PhModel);
+  PhGreenV = NULL;
+}
+
+/*-----------------------------------------------------------------
+ * variational parameters
+ *-----------------------------------------------------------------*/
+/* Initial values: the Gaussian ground state of every mode (c_0 = 1) and no
+ * electron-phonon correlation. No random number is used. */
+void PhononInitParameter(void) {
+  double complex *para;
+  int i, k;
+
+  if (NPhononMode == 0) return;
+  para = Para + (NPara - NPhononPara);
+  for (i = 0; i < NPhononPara; i++) para[i] = 0.0;
+  for (k = 0; k < NPhononMode; k++) para[PhModel.coeffOffset[k]] = 1.0;
+}
+
+/* Copy the phonon parameters from Para to the model and rebuild its
+ * tables. Called on every rank after Para has been synchronized. */
+void PhononSyncParameter(MPI_Comm comm) {
+  const double complex *para;
+  char message[256];
+  int i, k, n, nonzero;
+
+  if (NPhononMode == 0) return;
+  para = Para + (NPara - NPhononPara);
+  for (i = 0; i < NPhononPara; i++) {
+    if (!isfinite(creal(para[i])) || cimag(para[i]) != 0.0) {
+      snprintf(message, sizeof(message),
+               "phonon parameter %d is not a finite real number (% .6e, % .6e).",
+               i, creal(para[i]), cimag(para[i]));
+      PhononAbort(comm, message);
+    }
+  }
+  for (i = 0; i < NPhononCoeff; i++) PhModel.coeff[i] = creal(para[i]);
+  for (i = 0; i < NElePhProj; i++) PhModel.alpha[i] = creal(para[NPhononCoeff + i]);
+  for (i = 0; i < NElePhProjAux; i++) {
+    PhModel.beta[i] = creal(para[NPhononCoeff + NElePhProj + i]);
+  }
+  for (k = 0; k < NPhononMode; k++) {
+    nonzero = 0;
+    for (n = 0; n <= PhModel.nMax[k]; n++) {
+      if (PhModel.coeff[PhModel.coeffOffset[k] + n] != 0.0) nonzero = 1;
+    }
+    if (!nonzero) {
+      snprintf(message, sizeof(message),
+               "all Hermite coefficients of mode %d are zero.", k);
+      PhononAbort(comm, message);
+    }
+  }
+  PhononModelRefresh(&PhModel);
+}
+
+/*-----------------------------------------------------------------
+ * sampling
+ *-----------------------------------------------------------------*/
+/* standard normal deviate (Box-Muller); 1-u keeps the logarithm finite */
+static double PhononGaussian(void) {
+  const double u1 = 1.0 - genrand_real2();
+  const double u2 = genrand_real2();
+  return sqrt(-2.0 * log(u1)) * sin(2.0 * M_PI * u2);
+}
+
+/* Prepare the phonon coordinates of the Markov chain: continue from the
+ * coordinates kept at the end of the previous sampling when the electron
+ * configuration is continued as well, otherwise start from q = 0.
+ * A coordinate on a node of the wave function is drawn again. */
+void PhononSamplerBegin(const int *eleNum, MPI_Comm comm) {
+  char message[256];
+  int k, tries, redrawn = 0;
+
+  if (NPhononMode == 0) return;
+  for (k = 0; k < PH_COUNTER_SIZE; k++) PhCounter[k] = 0;
+  if (BurnFlag != 0 && PhBurnFlag != 0) {
+    for (k = 0; k < NPhononMode; k++) PhTmpState.q[k] = PhBurnQ[k];
+  } else {
+    for (k = 0; k < NPhononMode; k++) PhTmpState.q[k] = 0.0;
+  }
+  PhononStateRebuild(&PhModel, eleNum, &PhTmpState);
+  for (k = 0; k < NPhononMode; k++) {
+    tries = 0;
+    while (!isfinite(PhTmpState.q[k]) || !isfinite(PhTmpState.poly[k]) ||
+           PhTmpState.poly[k] == 0.0) {
+      if (++tries > 100) {
+        snprintf(message, sizeof(message),
+                 "no coordinate with a finite nonzero wave function was "
+                 "found for mode %d.", k);
+        PhononAbort(comm, message);
+      }
+      PhTmpState.q[k] = PhononGaussian();
+      PhononHermite(PhTmpState.q[k], PhModel.nMax[k],
+                    PhTmpState.herm + PhModel.coeffOffset[k]);
+      PhTmpState.poly[k] = PhononPoly(PhModel.coeff + PhModel.coeffOffset[k],
+                                      PhTmpState.herm + PhModel.coeffOffset[k],
+                                      PhModel.nMax[k]);
+      redrawn = 1;
+    }
+  }
+  if (redrawn) PhononStateRebuild(&PhModel, eleNum, &PhTmpState);
+}
+
+/* NVMCInterval*NPhononMode proposals of single normal coordinates. Every
+ * proposal uses four random numbers whether it is accepted or not. */
+void PhononSamplerSweep(const int *eleNum) {
+  const int nStep = NVMCInterval * NPhononMode;
+  double qNew, uniform, logRatio, polyNew;
+  int step, k, status;
+
+  if (NPhononMode == 0) return;
+  /* A_k follows the current electron configuration */
+  PhononStateRebuild(&PhModel, eleNum, &PhTmpState);
+  for (step = 0; step < nStep; step++) {
+    k = (int)(gen_rand32() % (unsigned int)NPhononMode);
+    qNew = DPhononSigma * PhononGaussian();
+    uniform = genrand_real2();
+    status = PhononProposeMode(&PhModel, &PhTmpState, k, qNew, DPhononSigma,
+                               &logRatio, &polyNew, PhProposalHerm);
+    PhCounter[0]++;
+    if (status == PHONON_PROPOSAL_NODE) {
+      PhCounter[2]++;
+    } else if (status == PHONON_PROPOSAL_NONFINITE) {
+      PhCounter[3]++;
+    } else if (log(uniform) < logRatio) {
+      PhononAcceptMode(&PhModel, &PhTmpState, k, qNew, polyNew, PhProposalHerm);
+      PhCounter[1]++;
+    }
+  }
+  /* displacements and site potentials for the electron updates */
+  PhononStateRefreshCoordinates(&PhModel, &PhTmpState);
+}
+
+/* log of the ratio of the electron-phonon factor for an electron moving
+ * from site `from` to site `to` */
+double PhononSamplerHopLogRatio(int from, int to) {
+  return PhononEleHopLogRatio(&PhTmpState, from, to);
+}
+
+void PhononSamplerHopCommit(int from, int to) {
+  PhononEleHopCommit(&PhModel, &PhTmpState, from, to);
+}
+
+void PhononSamplerSave(int sample) {
+  if (NPhononMode == 0) return;
+  memcpy(PhSampleQ + (size_t)sample * (size_t)NPhononMode, PhTmpState.q,
+         sizeof(double) * (size_t)NPhononMode);
+}
+
+void PhononSamplerToBurn(void) {
+  if (NPhononMode == 0) return;
+  memcpy(PhBurnQ, PhTmpState.q, sizeof(double) * (size_t)NPhononMode);
+  PhBurnFlag = 1;
+}
+
+/*-----------------------------------------------------------------
+ * measurement of a stored sample
+ *-----------------------------------------------------------------*/
+/* Rebuild the phonon state of the sample. From here to PhononCalEnd() the
+ * electron Green functions include the electron-phonon factor. */
+void PhononCalBegin(int sample, const int *eleNum, MPI_Comm comm) {
+  char message[256];
+
+  memcpy(PhCalState.q, PhSampleQ + (size_t)sample * (size_t)NPhononMode,
+         sizeof(double) * (size_t)NPhononMode);
+  PhononStateRebuild(&PhModel, eleNum, &PhCalState);
+  if (!PhononStateIsValid(&PhModel, &PhCalState)) {
+    snprintf(message, sizeof(message),
+             "the phonon wave function of sample %d is zero or not finite.",
+             sample);
+    PhononAbort(comm, message);
+  }
+  PhGreenV = PhCalState.v;
+}
+
+/* local energy of the oscillators, the coupling and the shift */
+double PhononCalEnergy(const int *eleNum, MPI_Comm comm) {
+  const double e = PhononLocalEnergy(&PhModel, eleNum, &PhCalState, NULL);
+  if (!isfinite(e)) {
+    PhononAbort(comm, "the phonon part of the local energy is not finite.");
+  }
+  return e;
+}
+
+/* Write d log Psi / d p of the phonon parameters to the SR buffer.
+ * srOptO[2*(p+1)] is the real slot of parameter p. */
+void PhononCalDerivatives(double complex *srOptO, const int *eleNum) {
+  const int paraStart = NPara - NPhononPara;
+  int i;
+
+  PhononDerivatives(&PhModel, eleNum, &PhCalState, PhDerivWork);
+  for (i = 0; i < NPhononPara; i++) {
+    srOptO[2 * (paraStart + i + 1)] = PhDerivWork[i];
+    srOptO[2 * (paraStart + i + 1) + 1] = 0.0;
+  }
+}
+
+void PhononCalMeasure(double w, const int *eleNum) {
+  PhononMeasure(&PhModel, eleNum, &PhCalState, w, PhysPhX, NXiNj, XiNjIdx,
+                PhysXiNj, NXiXj, XiXjIdx, PhysXiXj);
+}
+
+void PhononCalEnd(void) {
+  PhGreenV = NULL;
+}
+
+void PhononClearPhys(void) {
+  int i;
+
+  if (NPhononMode == 0) return;
+  for (i = 0; i < NPhononMode; i++) PhysPhX[i] = 0.0;
+  for (i = 0; i < NXiNj; i++) PhysXiNj[i] = 0.0;
+  for (i = 0; i < NXiXj; i++) PhysXiXj[i] = 0.0;
+}
+
+/* Sum over the ranks and divide by the total weight; rank 0 gets the result. */
+void PhononWeightAverage(MPI_Comm comm) {
+  if (NPhononMode == 0) return;
+  weightAverageReduce(NPhononMode, PhysPhX, comm);
+  if (NXiNj > 0) weightAverageReduce(NXiNj, PhysXiNj, comm);
+  if (NXiXj > 0) weightAverageReduce(NXiXj, PhysXiXj, comm);
+}
+
+void PhononReduceCounter(MPI_Comm comm) {
+#ifdef _mpi_use
+  long long recv[PH_COUNTER_SIZE];
+  int i, rank;
+
+  if (NPhononMode == 0) return;
+  MPI_Comm_rank(comm, &rank);
+  MPI_Allreduce(PhCounter, recv, PH_COUNTER_SIZE, MPI_LONG_LONG, MPI_SUM, comm);
+  if (rank == 0) {
+    for (i = 0; i < PH_COUNTER_SIZE; i++) PhCounter[i] = recv[i];
+  }
+#endif
+}
+
+/*-----------------------------------------------------------------
+ * output (rank 0)
+ *-----------------------------------------------------------------*/
+void PhononInitFilePhysCal(int idx) {
+  char fileName[D_FileNameMax];
+
+  if (NPhononMode == 0) return;
+  snprintf(fileName, sizeof(fileName), "%s_phonon_x_%03d.dat", CDataFileHead, idx);
+  FilePhX = fopen(fileName, "w");
+  if (NXiNj > 0) {
+    snprintf(fileName, sizeof(fileName), "%s_xinj_%03d.dat", CDataFileHead, idx);
+    FileXiNj = fopen(fileName, "w");
+  }
+  if (NXiXj > 0) {
+    snprintf(fileName, sizeof(fileName), "%s_xixj_%03d.dat", CDataFileHead, idx);
+    FileXiXj = fopen(fileName, "w");
+  }
+}
+
+void PhononCloseFilePhysCal(void) {
+  if (NPhononMode == 0) return;
+  if (FilePhX != NULL) { fclose(FilePhX); FilePhX = NULL; }
+  if (FileXiNj != NULL) { fclose(FileXiNj); FileXiNj = NULL; }
+  if (FileXiXj != NULL) { fclose(FileXiXj); FileXiXj = NULL; }
+}
+
+/* One block per bin: "disp <x>", "disp site <x n>", "disp disp <x x>". */
+void PhononOutputData(void) {
+  int i;
+
+  if (NPhononMode == 0 || NVMCCalMode != 1) return;
+  if (FilePhX != NULL) {
+    for (i = 0; i < NPhononMode; i++) {
+      fprintf(FilePhX, "%d % .18e\n", i, PhysPhX[i]);
+    }
+    fprintf(FilePhX, "\n");
+  }
+  if (FileXiNj != NULL) {
+    for (i = 0; i < NXiNj; i++) {
+      fprintf(FileXiNj, "%d %d % .18e\n", XiNjIdx[2 * i], XiNjIdx[2 * i + 1],
+              PhysXiNj[i]);
+    }
+    fprintf(FileXiNj, "\n");
+  }
+  if (FileXiXj != NULL) {
+    for (i = 0; i < NXiXj; i++) {
+      fprintf(FileXiXj, "%d %d % .18e\n", XiXjIdx[2 * i], XiXjIdx[2 * i + 1],
+              PhysXiXj[i]);
+    }
+    fprintf(FileXiXj, "\n");
+  }
+}
+
+/* Append the averaged phonon parameters to the full parameter file fp and
+ * write them to their own files. n = 2+NPara is the record length of
+ * SROptData. */
+void PhononOutputOptData(FILE *fp, int n) {
+  const int countStart = 2 + NPara - NPhononPara;
+  char fileName[D_FileNameMax];
+
+  if (NPhononMode == 0) return;
+  snprintf(fileName, sizeof(fileName), "%s_phonon_coeff_opt.dat", CParaFileHead);
+  Child_OutputOptData(fp, fileName, "NPhononCoeff", NPhononCoeff, NPhononCoeff,
+                      countStart, n);
+  if (NElePhProj + NElePhProjAux > 0) {
+    snprintf(fileName, sizeof(fileName), "%s_eleph_proj_opt.dat", CParaFileHead);
+    Child_OutputOptData(fp, fileName, "NElePhProj", NElePhProj + NElePhProjAux,
+                        NElePhProj + NElePhProjAux, countStart + NPhononCoeff, n);
+  }
+}
+
+#ifdef MVMC_ENABLE_FAULT_INJECTION
+/* Test builds only: append the averaged SR quantities of this step to the
+ * file named by MVMC_PHONON_SR_DUMP (rank 0, real parameters).
+ *   E <H>
+ *   P p <O_p> <H O_p>            for every parameter p
+ *   OO p q <O_p O_q>             for p <= q
+ * They are compared with the direct evaluation of the same wave function. */
+void PhononDumpSROpt(int step, int rank) {
+  const char *path = getenv("MVMC_PHONON_SR_DUMP");
+  FILE *fp;
+  int p, q;
+
+  if (NPhononMode == 0 || rank != 0 || path == NULL || *path == '\0') return;
+  if (AllComplexFlag != 0 || NSRCG != 0) return;
+  fp = fopen(path, "a");
+  if (fp == NULL) {
+    fprintf(stderr, "Error: failed to open MVMC_PHONON_SR_DUMP '%s'.\n", path);
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
+  fprintf(fp, "STEP %d NPARA %d NPHONONPARA %d\n", step, NPara, NPhononPara);
+  fprintf(fp, "E %.17e\n", SROptHO_real[0]);
+  for (p = 0; p < NPara; p++) {
+    fprintf(fp, "P %d %.17e %.17e\n", p, SROptOO_real[p + 1], SROptHO_real[p + 1]);
+  }
+  for (p = 0; p < NPara; p++) {
+    for (q = p; q < NPara; q++) {
+      fprintf(fp, "OO %d %d %.17e\n", p, q,
+              SROptOO_real[(size_t)(p + 1) * (size_t)SROptSize + (size_t)(q + 1)]);
+    }
+  }
+  fclose(fp);
+}
+#endif /* MVMC_ENABLE_FAULT_INJECTION */
+
+#endif /* _SRC_PHONON_MVMC */

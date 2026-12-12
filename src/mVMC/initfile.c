@@ -116,6 +116,8 @@ void InitFilePhysCal(int i, int rank) {
     fwrite(&one,sizeof(int),1,FileVar);
   }
 
+  PhononInitFilePhysCal(idx);
+
   /* Green function */
   if(NCisAjs>0){
     sprintf(fileName, "%s_cisajs_%03d.dat", CDataFileHead, idx);
@@ -244,6 +246,7 @@ void CloseFilePhysCal(int rank) {
 
   fclose(FileOut);
   fclose(FileVar);
+  PhononCloseFilePhysCal();
 
   if(NCisAjs>0){
     fclose(FileCisAjs);

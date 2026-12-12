@@ -496,6 +496,9 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
         NearZeroGuideStat[NZG_MAX_RATIO] = guideRatio;
     }
 
+    /* phonon state of this sample; the Green functions below use it */
+    if (NPhononMode > 0) PhononCalBegin(sample, eleNum, comm_parent);
+
     StartTimer(41);
     /* calculate energy */
 #ifdef _DEBUG_VMCCAL
@@ -512,6 +515,7 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
 #endif
       e = CalculateHamiltonian(ip,eleIdx,eleCfg,eleNum,eleProjCnt,rbmCnt);
     }
+    if (NPhononMode > 0) e += PhononCalEnergy(eleNum, comm_parent);
     //printf("MDEBUG: %lf %lf \n",creal(e),cimag(e));
     StopTimer(41);
 
@@ -557,6 +561,8 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
       if(FlagOptTrans>0) { // this part will be not used
         calculateOptTransDiff(SROptO+2*NProj+2*FlagRBM*NRBM+2*NSlater+2, ip); //TBC
       }
+      /* phonon parameters, before the real parts are extracted */
+      if (NPhononMode > 0) PhononCalDerivatives(srOptO, eleNum);
       //[s] this part will be used for real varaibles
       if(AllComplexFlag==0){
 #pragma loop noalias
@@ -602,6 +608,7 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
       fprintf(stdout, "Debug: Start: CalcGreenFunc\n");
 #endif
       CalculateGreenFunc(w,ip,eleIdx,eleCfg,eleNum,eleProjCnt,rbmCnt);
+      if (NPhononMode > 0) PhononCalMeasure(w, eleNum);
       StopTimer(42);
 
       if(NLanczosMode>0){
@@ -874,6 +881,7 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
   }
 #endif
 
+  PhononCalEnd();
   if(lanczosOracleDump != NULL) fclose(lanczosOracleDump);
   Lanczos2StateSnapshotFree(&lanczos2StateSnapshot);
   Lanczos2HeisenbergScratchFree(&lanczos2HeisenbergScratch);
@@ -918,6 +926,7 @@ void clearPhysQuantity(){
   //Wc = Etot = Etot2 = 0.0;
   Dbtot = Dbtot2 = 0.0;
 //[e] MERGE BY TM
+  PhononClearPhys();
   if(NVMCCalMode==0) {
     /* SROptOO, SROptHO, SROptO */
     if(NSRCG!=0){
