@@ -1,8 +1,10 @@
 from __future__ import print_function
 
 import argparse
+import hashlib
+import json
 import os
-import shutil
+from pathlib import Path
 import subprocess
 import sys
 
@@ -20,6 +22,10 @@ from runtest_gc import write, write_anomalous, write_hamiltonian
 
 
 HPHI_REFERENCE_COMMIT = "481ac1075c7caebbf0173a77723f611a3252bcae"
+REFERENCE = Path(__file__).resolve().parent / "data" / "GC_HPhi_CrossCheck"
+OUTPUTS = ("Eigenvalue.dat", "zvo_phys.dat", "zvo_AnomalousG_eigen0.dat")
+MU = 0.4
+DELTA = 0.35 - 0.20j
 TOLERANCE = 1.0e-8
 
 
@@ -31,7 +37,7 @@ def match_spectrum(expected, actual, tolerance=TOLERANCE):
         index = min(range(len(unused)),
                     key=lambda candidate: abs(unused[candidate] - expected_value))
         difference = abs(unused[index] - expected_value)
-        if difference > tolerance:
+        if not difference <= tolerance:
             raise AssertionError(
                 "HPhi spectrum has no one-to-one match for {} (nearest {}, diff {})"
                 .format(expected_value, unused[index], difference))
@@ -43,7 +49,7 @@ def assert_complex_maps_close(expected, actual, tolerance=TOLERANCE):
         raise AssertionError("AnomalousG operator inventories differ")
     for key, expected_value in expected.items():
         difference = abs(actual[key] - expected_value)
-        if difference > tolerance:
+        if not difference <= tolerance:
             raise AssertionError(
                 "AnomalousG {} mismatch: actual={} expected={} diff={}"
                 .format(key, actual[key], expected_value, difference))
@@ -139,15 +145,6 @@ def write_hphi_control_files(workdir):
     write(os.path.join(workdir, "namelist.def"), "\n".join(namelist) + "\n")
 
 
-def prepare_fixture(workdir, mu, delta):
-    if os.path.exists(workdir):
-        shutil.rmtree(workdir)
-    os.makedirs(workdir)
-    write_hphi_control_files(workdir)
-    write_hamiltonian(workdir, mu)
-    write_anomalous(workdir, delta)
-
-
 def parse_hphi_spectrum(path):
     eigenvalues = []
     with open(path) as stream:
@@ -173,6 +170,8 @@ def parse_hphi_eigenvalues(path):
                 continue
             if len(columns) != 2:
                 raise AssertionError("malformed HPhi eigenvalue row: {}".format(line))
+            if int(columns[0]) != len(eigenvalues):
+                raise AssertionError("unexpected HPhi eigenvalue index: {}".format(line))
             eigenvalues.append(float(columns[1]))
     if not eigenvalues:
         raise AssertionError("HPhi high-precision spectrum is empty")
@@ -226,16 +225,83 @@ def hphi_commit(binary):
     return process.stdout.strip() if process.returncode == 0 else "unknown"
 
 
-def run_cross_check(binary, workdir):
-    mu = 0.4
-    delta = 0.35 - 0.20j
+def sha256(path):
+    # Match a checkout with LF line endings even when Git converts to CRLF.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def reference_metadata():
+    return {
+        "hphi_commit": HPHI_REFERENCE_COMMIT,
+        "nsite": NSITE,
+        "mu": MU,
+        "delta": [DELTA.real, DELTA.imag],
+    }
+
+
+def check_reference(directory):
+    manifest = json.loads((directory / "manifest.json").read_text())
+    for key, value in reference_metadata().items():
+        if manifest[key] != value:
+            raise AssertionError("HPhi reference mismatch for {}".format(key))
+    for name in OUTPUTS:
+        if sha256(directory / name) != manifest["output_sha256"][name]:
+            raise AssertionError("HPhi reference checksum mismatch: {}".format(name))
+    run_cross_check(directory)
+
+
+def regenerate(workdir):
+    binary = os.environ.get("MVMC_HPHI_BINARY")
+    if not binary:
+        raise ValueError("set MVMC_HPHI_BINARY to regenerate the reference")
+    binary = os.path.realpath(binary)
+    if not os.path.isfile(binary) or not os.access(binary, os.X_OK):
+        raise ValueError("MVMC_HPHI_BINARY is not executable: {}".format(binary))
+    commit = hphi_commit(binary)
+    if commit != HPHI_REFERENCE_COMMIT:
+        raise ValueError("expected HPhi commit {}, got {}".format(
+            HPHI_REFERENCE_COMMIT, commit))
+
+    # Keep all inputs, logs and raw outputs in a new directory for review.
+    workdir.mkdir(parents=True)
+    write_hphi_control_files(workdir)
+    write_hamiltonian(workdir, MU)
+    write_anomalous(workdir, DELTA)
+    manifest = reference_metadata()
+    manifest["input_sha256"] = {p.name: sha256(p) for p in workdir.glob("*.def")}
+    environment = os.environ.copy()
+    for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                "VECLIB_MAXIMUM_THREADS"):
+        environment[key] = "1"
+    process = subprocess.run(
+        [binary, "-e", "namelist.def"], cwd=str(workdir), env=environment,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        universal_newlines=True)
+    write(workdir / "hphi.log", process.stdout)
+    if process.returncode != 0:
+        raise AssertionError("HPhi failed:\n{}".format(process.stdout[-8000:]))
+
+    output = workdir / "output"
+    directory = workdir / "reference"
+    directory.mkdir()
+    for name in OUTPUTS:
+        # HPhi writes trailing spaces in its text output.
+        lines = (output / name).read_text().splitlines()
+        write(directory / name, "".join(line.rstrip() + "\n" for line in lines))
+    manifest["output_sha256"] = {name: sha256(directory / name) for name in OUTPUTS}
+    write(directory / "manifest.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    check_reference(directory)
+    print("Generated HPhi reference in {}".format(directory))
+
+
+def run_cross_check(output):
     odd_basis = tuple(
         state for state in range(1 << NORBITAL)
         if bin(state).count("1") % 2 == 1
     )
-    even_spectrum = even_sector_eigenvalues(mu, delta)
+    even_spectrum = even_sector_eigenvalues(MU, DELTA)
     odd_spectrum = np.linalg.eigvalsh(sector_hamiltonian(
-        odd_basis, mu, delta))
+        odd_basis, MU, DELTA))
     if even_spectrum[0] + 1.0e-6 >= odd_spectrum[0]:
         raise AssertionError(
             "HPhi fixture ground state is not robustly even parity")
@@ -245,38 +311,23 @@ def run_cross_check(binary, workdir):
         raise AssertionError(
             "HPhi fixture even-sector ground state is degenerate")
 
-    prepare_fixture(workdir, mu, delta)
-    environment = os.environ.copy()
-    environment["OMP_NUM_THREADS"] = "1"
-    environment["OPENBLAS_NUM_THREADS"] = "1"
-    environment["MKL_NUM_THREADS"] = "1"
-    process = subprocess.run(
-        [binary, "-e", "namelist.def"], cwd=workdir, env=environment,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        universal_newlines=True)
-    write(os.path.join(workdir, "hphi.log"), process.stdout)
-    if process.returncode != 0:
-        raise AssertionError("HPhi failed:\n{}".format(process.stdout[-8000:]))
-
-    output = os.path.join(workdir, "output")
     # zvo_phys.dat is the FullDiag GC contract and pins row order/inventory,
     # but HPhi formats its energy column with only six digits after the
     # decimal.  Eigenvalue.dat is produced by the same diagonalization with
     # ten digits, so use it for the requested 1e-8 numerical gate after
     # confirming that both files describe the same ordered rows.
-    hphi_phys_spectrum = parse_hphi_spectrum(
-        os.path.join(output, "zvo_phys.dat"))
-    hphi_spectrum = parse_hphi_eigenvalues(
-        os.path.join(output, "Eigenvalue.dat"))
+    hphi_phys_spectrum = parse_hphi_spectrum(output / "zvo_phys.dat")
+    hphi_spectrum = parse_hphi_eigenvalues(output / "Eigenvalue.dat")
+    if len(hphi_spectrum) != 1 << NORBITAL:
+        raise AssertionError("incomplete HPhi FullDiag spectrum")
     if len(hphi_phys_spectrum) != len(hphi_spectrum):
         raise AssertionError("HPhi physical/eigenvalue inventories differ")
     for physical, precise in zip(hphi_phys_spectrum, hphi_spectrum):
-        if abs(physical - precise) > 5.1e-7:
+        if not abs(physical - precise) <= 5.1e-7:
             raise AssertionError("HPhi physical/eigenvalue row order differs")
     match_spectrum(even_spectrum, hphi_spectrum)
-    hphi_anomalous = parse_hphi_anomalous(os.path.join(
-        output, "zvo_AnomalousG_eigen0.dat"))
-    expected_ground = ed_ground_state(mu, delta)
+    hphi_anomalous = parse_hphi_anomalous(output / "zvo_AnomalousG_eigen0.dat")
+    expected_ground = ed_ground_state(MU, DELTA)
     expected_keys = set(
         (operator_type, first, second)
         for operator_type, first, second, unused_operators
@@ -285,7 +336,7 @@ def run_cross_check(binary, workdir):
     if set(expected_ground["anomalous_g"]) != expected_keys:
         raise AssertionError("ED AnomalousG oracle inventory changed")
     assert_complex_maps_close(expected_ground["anomalous_g"], hphi_anomalous)
-    if abs(hphi_spectrum[0] - expected_ground["energy"]) > TOLERANCE:
+    if not abs(hphi_spectrum[0] - expected_ground["energy"]) <= TOLERANCE:
         raise AssertionError("HPhi and ED ground-state energies differ")
     print("HPhi cross-check passed: full={} even_matched={} E0={:.12g}"
           .format(len(hphi_spectrum), len(even_spectrum), hphi_spectrum[0]))
@@ -293,31 +344,20 @@ def run_cross_check(binary, workdir):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--self-test", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--self-test", action="store_true")
+    mode.add_argument("--regenerate", metavar="NEW_DIR", type=Path,
+                      help="run the pinned HPhi and write a fresh reference under NEW_DIR")
     arguments = parser.parse_args()
     self_test()
     if arguments.self_test:
         print("HPhi cross-check negative self-tests passed")
         return 0
 
-    binary = os.environ.get("MVMC_HPHI_BINARY")
-    if not binary:
-        print("SKIP: MVMC_HPHI_BINARY is not set")
-        return 77
-    binary = os.path.realpath(binary)
-    if not os.path.isfile(binary) or not os.access(binary, os.X_OK):
-        raise AssertionError("MVMC_HPHI_BINARY is not executable: {}".format(binary))
-    commit = hphi_commit(binary)
-    print("HPhi binary: {}".format(binary))
-    print("HPhi commit: {} (reference {})".format(
-        commit, HPHI_REFERENCE_COMMIT))
-    if commit != "unknown" and not HPHI_REFERENCE_COMMIT.startswith(commit) \
-            and not commit.startswith(HPHI_REFERENCE_COMMIT):
-        raise AssertionError("HPhi binary is not from the pinned reference commit")
-    workdir = os.environ.get(
-        "MVMC_HPHI_WORKDIR",
-        os.path.join(os.getcwd(), "work", "GC_HPhi_CrossCheck"))
-    run_cross_check(binary, os.path.realpath(workdir))
+    if arguments.regenerate is not None:
+        regenerate(arguments.regenerate)
+    else:
+        check_reference(REFERENCE)
     return 0
 
 

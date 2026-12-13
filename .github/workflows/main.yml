@@ -218,9 +218,9 @@ jobs:
           actual_disabled = {t.attrib['name'] for t in results if t.attrib.get('status') == 'disabled'}
           assert actual_disabled == disabled, 'Disabled results differ from the inventory'
           skipped = {t.attrib['name'] for t in results if t.find('skipped') is not None}
-          unexpected = skipped - disabled - {'GC_HPhi_CrossCheck'}
+          unexpected = skipped - disabled
           assert not unexpected, 'Unexpected skipped tests: {}'.format(sorted(unexpected))
-          print('Disabled:', len(actual_disabled), 'Optional skips:', sorted(skipped - disabled))
+          print('Disabled:', len(actual_disabled))
           PYCODE
 
       - name: Check optimized callers with runtime-checked PFAPACK

@@ -69,7 +69,10 @@ file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_gc_antiparallel_death.py
     ${CMAKE_CURRENT_SOURCE_DIR}/runtest_gc_antiparallel_failure_guard.py
     ${CMAKE_CURRENT_SOURCE_DIR}/gc_antiparallel_failure.py
     DESTINATION ${CMAKE_BINARY_DIR}/test/python)
-file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/compare_hphi_anomalous.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
+configure_file(compare_hphi_anomalous.py compare_hphi_anomalous.py COPYONLY)
+foreach(ref_file manifest.json Eigenvalue.dat zvo_phys.dat zvo_AnomalousG_eigen0.dat)
+    configure_file(data/GC_HPhi_CrossCheck/${ref_file} data/GC_HPhi_CrossCheck/${ref_file} COPYONLY)
+endforeach()
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/compare_gc_canonical_baseline.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_projection_parser.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_sr.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
@@ -2032,9 +2035,7 @@ endforeach()
 add_test(NAME GC_HPhi_CrossCheck
     COMMAND ${PYTHON_EXECUTABLE} compare_hphi_anomalous.py)
 set_tests_properties(GC_HPhi_CrossCheck PROPERTIES
-    ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/test/python;OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1"
-    RESOURCE_LOCK "gc_hphi_crosscheck"
-    SKIP_RETURN_CODE 77)
+    ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/test/python;OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
 
 add_test(NAME GC_OddNCond_Positive
     COMMAND ${PYTHON_EXECUTABLE} runtest_invalid_expert.py gc_invalid/base

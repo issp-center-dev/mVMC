@@ -1,0 +1,30 @@
+{
+  "delta": [
+    0.35,
+    -0.2
+  ],
+  "hphi_commit": "481ac1075c7caebbf0173a77723f611a3252bcae",
+  "input_sha256": {
+    "anomalousg.def": "d2e50ab2f4022c27903ac081d01265cac7d8b1d7a13b9936bb344461683aadaf",
+    "anomalousterm.def": "f225dc4c218d7e37161b78080314cd3f9428b1abb44aefcea540e73365dbf107",
+    "calcmod.def": "90a89d7b85164a473446d86b148bf9dc47ebb551b6d5f14c190ed15757f895f0",
+    "coulombinter.def": "9039e538c83033230d45a611dd492f715d5527f7b368d84a777101e524629a45",
+    "coulombintra.def": "da34fb9f8c94d76b37e2ecb85c012fe96d7b77364a47b2e8c7b2fddafeea239f",
+    "exchange.def": "6d901ff46a791cc1a624bf7cbc58b8f3f37b2b8a3a00dce9cef56503f04f4b2f",
+    "hund.def": "b2c4b712b3ce756a2f98a5d1a4ed1fd1b257d1c77c7c8a9c20f75068c9e065ad",
+    "interall.def": "0cbc5a546e32c5240d853221322c0cc37871173586c6ec7c56580c615d5056fd",
+    "locspn.def": "1de9dcfe8225a8372a3a275d94afb1c8d736661d9cc43a196dc493dafac7ff10",
+    "modpara.def": "88bb2fefe84982f971f1ce32d07d71fc077162f62e1c7d2e85b9d5aa776fe7da",
+    "namelist.def": "f96b52b959f18c43f486f4163b6d9eedd467969b3993f823aea5b67f0b5bcd3b",
+    "nbodyinterall.def": "d7496b95efb72c675890811251a5c8c6880423f98caaffeffeda92fd9f815982",
+    "pairhopp.def": "9b9da3b3cba79561241a9fa183750c411c3f1b4ef756f9ac856873b21762c809",
+    "trans.def": "c169ba89b7fd1a88d14b477b83d8603f822e44b8be84d5a900c2fdaf6f639a1c"
+  },
+  "mu": 0.4,
+  "nsite": 2,
+  "output_sha256": {
+    "Eigenvalue.dat": "c0b39f6eee2b504d8385585574524848405397339bbc6c68d5846619f952689f",
+    "zvo_AnomalousG_eigen0.dat": "5ad85e5fbd970068a733974c34da3ba89e3d1828365e88dfa91580ba050b4c41",
+    "zvo_phys.dat": "ce3fe7f8f9c5e58b5ee92d4bf42421878a5e38095e3508790c659686f152425e"
+  }
+}
