@@ -11,6 +11,8 @@
             proposal widths, and a width that cannot reach it is rejected
   inpara    InPhononCoeff and InElePhProj place the initial values like the
             full parameter file, and read the block files of an optimization
+  warning   a nearly frozen sampling and an SR update that loses more than
+            half of its parameters to DSROptRedCut are reported, others are not
 
 The exact values of "measure" and "sr" come from an independent evaluation of
 the same wave function (phonon_reference/). The statistical tests use many
@@ -1110,6 +1112,115 @@ def test_inpara(ctx):
 
 
 # ----------------------------------------------------------------------
+# warning
+# ----------------------------------------------------------------------
+WARNING = "warning: electron-phonon coupling:"
+WARNING_LINES = 5  # PH_WARNING_LINES of phonon_mvmc.c
+
+
+def warning_lines(output, kind):
+    return [line for line in output.splitlines() if (WARNING + " " + kind) in line]
+
+
+def warning_total(output, pattern):
+    """(count, total) of the summary line, or None."""
+    found = re.search(re.escape(WARNING) + " " + pattern, output)
+    return (int(found.group(1)), int(found.group(2))) if found else None
+
+
+def test_warning(ctx):
+    """The two warnings of the phonon code. Neither stops the run."""
+    ones = [[1.0, 1.0], [1.0, 1.0]]
+    frozen_total = r"(\d+) of (\d+) samplings were nearly frozen"
+    cut_total = r"in (\d+) of (\d+) SR updates"
+    spec, _ = pc.load_reference("case2a")
+    lay = pc.parameter_layout(spec)
+
+    def measure(name, case, nbin=3, **kwargs):
+        wd = ctx.workdir(name)
+        pc.write_input(case, wd, mode=1, nsample=20000, nbin=nbin, warmup=400,
+                       seed=ctx.seed, green1=False, **kwargs)
+        return ctx.run_ok(wd)
+
+    def check_frozen(name, output, nbin, electrons, phonons):
+        lines = warning_lines(output, "sampling")
+        text = "in {} (electrons) and {} (phonon coordinates) of {} Markov chain(s)".format(
+            electrons, phonons, ctx.chains)
+        if len(lines) != min(nbin, WARNING_LINES) or not all(text in line for line in lines):
+            raise AssertionError("{}: expected {} warning line(s) with {!r}, got\n{}".format(
+                name, min(nbin, WARNING_LINES), text, "\n".join(lines)))
+        if warning_total(output, frozen_total) != (nbin, nbin):
+            raise AssertionError("{}: the total {} is not ({}, {})".format(
+                name, warning_total(output, frozen_total), nbin, nbin))
+        print("  {:18s} {} warning line(s), total {} of {} samplings".format(
+            name, len(lines), nbin, nbin))
+
+    # 1. a regular run prints no warning
+    output = measure("regular", spec)
+    if WARNING in output:
+        raise AssertionError("a regular run printed a warning:\n{}".format(
+            "\n".join(warning_lines(output, ""))))
+    print("  regular            no warning")
+
+    # 2. electrons: with alpha_ii = 10 the coordinate of a doubly occupied site
+    #    moves to 20, and a hop away from it changes the weight by exp(-400)
+    strong = dict(nsite=2, hop=OPEN2, U=[0.0, 0.0], omega=[1.0, 1.0],
+                  T=[[1.0, 0.0], [0.0, 1.0]], g=[[0.0, 0.0], [0.0, 0.0]], s=[0.0, 0.0],
+                  c=[[1.0, 0.0], [1.0, 0.0]], alpha=[[10.0, 0.0], [0.0, 10.0]], beta=None,
+                  F=ones)
+    check_frozen("frozen electrons", measure("frozen_electrons", strong), 3, ctx.chains, 0)
+    # more samplings than warning lines: the lines stop, the total counts all
+    check_frozen("line limit", measure("line_limit", strong, nbin=WARNING_LINES + 2),
+                 WARNING_LINES + 2, ctx.chains, 0)
+    # 3. phonon coordinates: proposals of width 10^6 are never accepted
+    check_frozen("frozen phonons", measure("frozen_phonons", spec, sigma=1.0e6), 3, 0,
+                 ctx.chains)
+
+    # 4. SR updates: the warnings agree with the SRinfo file (column 2: updated,
+    #    column 4: removed by DSROptRedCut). With DSROptRedCut close to 1 every
+    #    update keeps little more than the parameter of the largest diagonal.
+    steps = WARNING_LINES + 3
+    for nsrcg in (0, 1):
+        for redcut, every_step in (("0.999", True), ("0.3", False), ("0.05", False),
+                                   ("0.001", False), ("1e-30", False)):
+            name = "sr_nsrcg{}_redcut{}".format(nsrcg, redcut)
+            wd = ctx.workdir(name)
+            pc.write_input(spec, wd, mode=0, nsample=1000, warmup=100, seed=ctx.seed + 1,
+                           sr_steps=steps, sr_smp=1, nsrcg=nsrcg,
+                           opt_orbital=[1] * lay["norbital"],
+                           opt_coeff=[0 if n == 0 else 1 for ck in spec["c"]
+                                      for n in range(len(ck))],
+                           opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"],
+                           modpara=("NSROptCGMaxIter 400",) if nsrcg else ())
+            sub("modpara.def", r"DSROptRedCut\s+\S+", "DSROptRedCut {}".format(redcut))(wd)
+            output = ctx.run_ok(wd)
+            info = np.loadtxt(os.path.join(wd, "output", "zvo_SRinfo.dat"), ndmin=2)
+            if info.shape[0] != steps:
+                raise AssertionError("{}: SRinfo has {} rows".format(name, info.shape[0]))
+            expected = int(np.sum(info[:, 3] > info[:, 1]))
+            lines = warning_lines(output, "SR update")
+            total = warning_total(output, cut_total)
+            if (len(lines) != min(expected, WARNING_LINES) or
+                    total != ((expected, steps) if expected > 0 else None)):
+                raise AssertionError(
+                    "{}: SRinfo has {} of {} updates with more than half removed, but there "
+                    "are {} warning line(s) and the total is {}".format(
+                        name, expected, steps, len(lines), total))
+            if every_step and expected != steps:
+                raise AssertionError("{}: only {} of {} updates lost more than half".format(
+                    name, expected, steps))
+            if lines:
+                first = info[info[:, 3] > info[:, 1]][0]
+                text = "removed {} of the {} optimized parameters".format(
+                    int(first[3]), int(first[3] + first[1]))
+                if text not in lines[0]:
+                    raise AssertionError("{}: the first warning does not say {!r}:\n{}".format(
+                        name, text, lines[0]))
+            print("  {:26s} {} of {} updates lost more than half; {} warning line(s)".format(
+                name, expected, steps, len(lines)))
+
+
+# ----------------------------------------------------------------------
 # srcg
 # ----------------------------------------------------------------------
 def test_srcg(ctx, nsample=4000):
@@ -1313,8 +1424,15 @@ def test_multidef(ctx):
     env = os.environ.copy()
     for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         env.setdefault(name, "1")
-    done = subprocess.run(command, cwd=multi, env=env, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, text=True, errors="replace", timeout=600)
+    # private directory for the files of the MPI library, as in pc.run_vmc()
+    session = tempfile.mkdtemp(prefix="mvmc")
+    env["TMPDIR"] = session
+    try:
+        done = subprocess.run(command, cwd=multi, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors="replace",
+                              timeout=600)
+    finally:
+        shutil.rmtree(session, ignore_errors=True)
     with open(os.path.join(multi, "vmc.log"), "w") as f:
         f.write(done.stdout)
     if done.returncode != 0 or any(marker in done.stdout for marker in BAD_OUTPUT):
@@ -1499,7 +1617,7 @@ def main():
     parser.add_argument("binary")
     parser.add_argument("test", choices=("exact", "input", "measure", "sr", "single", "optimize",
                                          "omp", "width", "io", "reweight", "srcg", "split",
-                                         "multidef", "inpara"))
+                                         "multidef", "inpara", "warning"))
     parser.add_argument("--mpi", action="store_true")
     parser.add_argument("--ranks", type=int, default=2)
     parser.add_argument("--nsplit", type=int, default=1,
@@ -1550,6 +1668,8 @@ def main():
             test_multidef(ctx)
         elif args.test == "inpara":
             test_inpara(ctx)
+        elif args.test == "warning":
+            test_warning(ctx)
     except AssertionError as error:
         print("FAILED: {}".format(error))
         print("working directory kept: {}".format(ctx.root))

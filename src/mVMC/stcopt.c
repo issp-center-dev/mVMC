@@ -127,6 +127,7 @@ int StochasticOpt(MPI_Comm comm) {
   for(si=nSmat;si<2*nPara;si++) {
     smatToParaIdx[si] = -1; // parameters that will not be optimized
   }
+  PhononCheckSRCut(cutNum, nSmat, rank);
 
 #ifdef _DEBUG_STCOPT
   printf("DEBUG in %s (%d): diagCutThreshold = %lg\n", __FILE__, __LINE__, diagCutThreshold);

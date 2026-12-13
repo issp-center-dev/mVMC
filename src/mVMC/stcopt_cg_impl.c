@@ -177,6 +177,7 @@ int fn_StochasticOptCG(MPI_Comm comm) {
   for(si=nSmat;si<nPara;si++) {
     smatToParaIdx[si] = -1;
   }
+  PhononCheckSRCut(cutNum, nSmat, rank);
 
 #ifdef _DEBUG_STCOPT_CG
   fprintf(stderr, "DEBUG in %s (%d): diagCutThreshold = %lg\n", __FILE__, __LINE__, diagCutThreshold);
