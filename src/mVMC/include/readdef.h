@@ -60,7 +60,8 @@ static char cKWListOfFileNameList[][D_CharTmpReadDef]={
   "AnomalousTerm", "AnomalousG",
   /* electron-phonon coupling */
   "PhononOmega", "PhononFT", "PhononCoeff", "EPCoupling", "PhononShift",
-  "ElePhProj", "ElePhProjAux", "XiNj", "XiXj"
+  "ElePhProj", "ElePhProjAux", "XiNj", "XiXj",
+  "InPhononCoeff", "InElePhProj"
 };
 
 /**
@@ -97,6 +98,7 @@ enum KWIdxInt{
   /* electron-phonon coupling */
   KWPhononOmega, KWPhononFT, KWPhononCoeff, KWEPCoupling, KWPhononShift,
   KWElePhProj, KWElePhProjAux, KWXiNj, KWXiXj,
+  KWInPhononCoeff, KWInElePhProj,
   KWIdxInt_end
 };
 

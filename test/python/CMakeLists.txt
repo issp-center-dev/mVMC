@@ -3337,6 +3337,8 @@ add_phonon_test(Phonon_IO io --seed 45700001)
 add_phonon_test(Phonon_Reweight reweight --seed 45800001)
 add_phonon_test(Phonon_SRCG srcg --seed 45900001)
 add_phonon_test(Phonon_Optimize_N2_SRCG optimize --case n2_nmax1 --nsrcg 2 --seed 45400004)
+# initial values of the phonon parameters from InPhononCoeff and InElePhProj
+add_phonon_test(Phonon_InPara inpara --seed 46300001)
 if(MPI_FOUND)
     add_phonon_mpi_test(Phonon_Exact_2_mpi 2 exact)
     add_phonon_mpi_test(Phonon_Input_2_mpi 2 input)
@@ -3348,6 +3350,7 @@ if(MPI_FOUND)
     add_phonon_mpi_test(Phonon_IO_2_mpi 2 io --seed 45700002)
     add_phonon_mpi_test(Phonon_Reweight_2_mpi 2 reweight --seed 45800002)
     add_phonon_mpi_test(Phonon_SRCG_2_mpi 2 srcg --seed 45900002)
+    add_phonon_mpi_test(Phonon_InPara_2_mpi 2 inpara --seed 46300002)
     # NSplitSize > 1: ranks that share one Markov chain. "split" compares with
     # the same chain on one rank; the others use two chains of two ranks.
     add_phonon_mpi_test(Phonon_Split_2_mpi 2 split --seed 46000001)
