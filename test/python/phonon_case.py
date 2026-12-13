@@ -325,11 +325,11 @@ def write_in_files(spec, workdir, keywords=None, reverse=False):
 
 
 def run_vmc(binary, workdir, ranks=1, mpi=False, extra_env=None, timeout=1800,
-            initial="initial.def", options=()):
+            initial="initial.def", options=(), namelist="namelist.def"):
     """Run vmc.out in workdir. Returns (exit code, combined output).
     A timeout is reported as exit code None. options are command-line
     options placed before -e."""
-    command = [str(binary)] + list(options) + ["-e", "namelist.def"]
+    command = [str(binary)] + list(options) + ["-e", namelist]
     if initial:
         command.append(initial)
     if mpi:

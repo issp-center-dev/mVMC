@@ -3341,6 +3341,9 @@ add_phonon_test(Phonon_Optimize_N2_SRCG optimize --case n2_nmax1 --nsrcg 2 --see
 add_phonon_test(Phonon_InPara inpara --seed 46300001)
 # warnings: nearly frozen sampling, SR update that loses most parameters
 add_phonon_test(Phonon_Warning warning --seed 46400001)
+# the sample input for users
+add_phonon_test(Phonon_Sample sample
+    --sample-dir ${CMAKE_SOURCE_DIR}/samples/ElectronPhonon/HolsteinChain)
 if(MPI_FOUND)
     add_phonon_mpi_test(Phonon_Exact_2_mpi 2 exact)
     add_phonon_mpi_test(Phonon_Input_2_mpi 2 input)
