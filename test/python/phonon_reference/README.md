@@ -2,7 +2,8 @@
 
 `case2a` and `case2b` describe a wave function of one up and one down electron
 on two sites coupled to two phonon modes (`*_spec.json`) and list its exact
-expectation values (`*_result.json`).
+expectation values (`*_result.json`). `case4e` does the same for two up and two
+down electrons on a ring of four sites.
 
 The values were obtained independently of vmc.out: the four electron
 configurations are enumerated and the normal coordinates are integrated by
@@ -14,6 +15,16 @@ the oscillator number basis. The generator is not part of this repository yet.
   expansions with nodes, asymmetric couplings and correlation factors, and a
   pair amplitude with one negative element.
 - `case2b`: identity transformation and pure Gaussians; the simplest setting.
+- `case4e`: four electrons, so that the pair amplitude enters through 2x2
+  determinants and the electrons can exchange; site-dependent U, one Gutzwiller
+  and two Jastrow factors, a non-orthogonal mode transformation and Hermite
+  expansions with nodes. The 36 electron configurations are enumerated and the
+  oscillators are treated in the number basis (32 levels per mode; 26 and 40
+  levels agree to 2e-14). The same program reproduces `case2a` and `case2b` to
+  1e-14, and its `grad` agrees with a finite difference of the energy.
+  Additional keys of the spec: `nup` (electrons per spin), `gutzwiller` and
+  `jastrow` (`idx` and `value`). The parameter order of `O`, `EO`, `OO` and
+  `grad` is c, alpha, beta, F, Gutzwiller, Jastrow. There are no `eval_points`.
 
 Keys of `*_result.json` used by the tests:
 
