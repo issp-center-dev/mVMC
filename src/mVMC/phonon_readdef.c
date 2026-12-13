@@ -398,14 +398,17 @@ int PhononCheckSupported(int rank) {
     n += PhononUnsupported(rank, "NBodyG or AnomalousG", "not connected.");
   if (NVMCCalMode != 0 && NVMCCalMode != 1)
     n += PhononUnsupported(rank, "NVMCCalMode other than 0 or 1", "not connected.");
-  if (NSplitSize > 1)
-    n += PhononUnsupported(rank, "NSplitSize > 1",
-                           "the split of the quantum projection is not yet verified with phonons.");
-  if (NSRCG != 0)
-    n += PhononUnsupported(rank, "NSRCG != 0",
-                           "SR-CG is not yet verified with phonons; use the direct SR solver.");
-  if (reweight != 0)
-    n += PhononUnsupported(rank, "reweight", "not yet verified with phonons.");
+  /* Supported without a check here:
+   * - NSplitSize > 1. The ranks that share one Markov chain start from the
+   *   same random seed and update the phonon coordinates without
+   *   communication, so they hold the same coordinates. PhononSamplerEnd()
+   *   verifies this.
+   * - SR-CG (NSRCG 1, 2). The derivatives of the phonon parameters are
+   *   written to the SR buffer before it is copied to the stored-O array that
+   *   the CG solver works on.
+   * - reweight 1. The weight stored with a sample and the weight recomputed
+   *   in the measurement both leave out the phonon factor, so their ratio is
+   *   1 up to rounding for the parameters the sample was drawn with. */
 #ifdef _pf_block_update
   n += PhononUnsupported(rank, "the blocked Pfaffian update build",
                          "the blocked update is not connected to the phonon factor.");

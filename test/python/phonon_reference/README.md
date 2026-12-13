@@ -38,3 +38,12 @@ Keys of `*_result.json` used by the tests:
 | `eval_points` | local quantities at fixed configurations (used by `test/phonon_unit.c`) |
 
 `test/phonon_reference_data.h` was generated from `eval_points`.
+
+`green1_product.json` holds, for every case and every projected variant, the
+averages of the product of two local one-body Green functions,
+`P[a][b] = <G_a G_b>` with `G_a(x) = <Psi|c+_{i s} c_{j s}|x>/<Psi|x>` (the
+electron of spin `s` moves from `j` to `i` in the sampled configuration `x`)
+and `a = (s*nsite + i)*nsite + j`. This is what `TwoBodyGEx` measures:
+the input row `i s j s k t l t` gives `P[a(s,i,j)][a(t,l,k)]`. The values were
+computed with the program of `case4e`, after it had reproduced the existing
+reference values of each case.
