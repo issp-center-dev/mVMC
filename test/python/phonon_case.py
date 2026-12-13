@@ -1,6 +1,7 @@
 """Expert-mode input for the electron-phonon tests, and readers of the results.
 
-A case is described by a dictionary ("spec") for one up and one down electron:
+A case is described by a dictionary ("spec"), by default for one up and one
+down electron:
 
   nsite          number of sites
   hop            [[i, j, h], ...]  H_el = sum_s h c^dag_{i s} c_{j s}
@@ -14,14 +15,19 @@ A case is described by a dictionary ("spec") for one up and one down electron:
   alpha          alpha[i][r]       exp[sum_{i r} alpha[i][r] n_i x_r]   (optional)
   beta           [beta_r]          exp[sum_r beta_r x_r]                (optional)
   F              F[i][j]           pair amplitude, up electron on i, down on j
+  nup            electrons per spin (optional, default 1)
+  gutzwiller     {"idx": [a_i], "value": [g_a]}       exp[sum_i g n_iu n_id]
+  jastrow        {"idx": [[a_ij]], "value": [v_a]}    exp[sum_{i<j} v (n_i-1)(n_j-1)]
+                 (both optional)
 
 The mapping to the variational parameters of vmc.out is
+  Gutzwiller, Jastrow index   as given in the spec
   Orbital index      i*nsite + j   <- F[i][j]
   PhononCoeff index  running over (k, n) with k outer
   ElePhProj index    i*nmode + r   <- alpha[i][r]
   ElePhProjAux index r             <- beta[r]
-and the parameter order in the restart file is Orbital, PhononCoeff,
-ElePhProj, ElePhProjAux. vmc.out rescales the pair amplitudes so that the
+and the parameter order in the restart file is Gutzwiller, Jastrow, Orbital,
+PhononCoeff, ElePhProj, ElePhProjAux. vmc.out rescales the pair amplitudes so that the
 largest one is 4.
 
 The energy is measured from the zero-point energy of the oscillators.
@@ -74,8 +80,11 @@ def parameter_layout(spec):
     ncoeff = sum(len(ck) for ck in spec["c"])
     nalpha = ns * nm if spec.get("alpha") is not None else 0
     nbeta = nm if spec.get("beta") is not None else 0
-    return dict(norbital=ns * ns, ncoeff=ncoeff, nalpha=nalpha, nbeta=nbeta,
-                npara=ns * ns + ncoeff + nalpha + nbeta)
+    ngutz = len(spec["gutzwiller"]["value"]) if spec.get("gutzwiller") else 0
+    njast = len(spec["jastrow"]["value"]) if spec.get("jastrow") else 0
+    return dict(ngutz=ngutz, njast=njast, nproj=ngutz + njast, norbital=ns * ns,
+                ncoeff=ncoeff, nalpha=nalpha, nbeta=nbeta,
+                npara=ngutz + njast + ns * ns + ncoeff + nalpha + nbeta)
 
 
 def write_input(spec, workdir, mode=1, nsample=2000, nbin=1, warmup=100,
@@ -83,11 +92,12 @@ def write_input(spec, workdir, mode=1, nsample=2000, nbin=1, warmup=100,
                 step_dt=0.02, expath=0, nstore=1, nsrcg=0, nsplit=1,
                 spgaussleg=1, opt_orbital=None, opt_coeff=None, opt_alpha=None,
                 opt_beta=None, green1=True, green2=None, observables=True,
-                trans_sym=None):
+                trans_sym=None, opt_proj=None):
     """Write all definition files and initial.def into workdir.
 
     mode 1 measures at the parameters of the spec, mode 0 optimizes.
-    opt_*: None (all fixed) or one 0/1 flag per parameter index.
+    opt_*: None (all fixed) or one 0/1 flag per parameter index
+    (opt_proj: Gutzwiller indices followed by Jastrow indices).
     trans_sym: None (identity only) or a list of site permutations that are
     summed with weight 1 (quantum-number projection of the pair state).
     """
@@ -124,7 +134,7 @@ NDataIdxStart  1
 NDataQtySmp    {nbin}
 --------------------
 Nsite          {ns}
-Ncond          2
+Ncond          {ncond}
 2Sz            0
 NSPGaussLeg    {spgaussleg}
 NSPStot        0
@@ -143,7 +153,8 @@ NSplitSize     {nsplit}
 NStore         {nstore}
 NSRCG          {nsrcg}
 DPhononSigma   {sigma}
-""".format(mode=mode, nbin=nbin, ns=ns, spgaussleg=spgaussleg,
+""".format(mode=mode, nbin=nbin, ns=ns, ncond=2 * spec.get("nup", 1),
+           spgaussleg=spgaussleg,
            nmptrans=len(perms), sr_steps=sr_steps, sr_smp=sr_smp,
            step_dt=step_dt, warmup=warmup, interval=interval, nsample=nsample,
            expath=expath, seed=seed, nsplit=nsplit, nstore=nstore, nsrcg=nsrcg,
@@ -156,6 +167,21 @@ DPhononSigma   {sigma}
     _write(p("trans.def"), "NTransfer", len(trans), trans)
     _write(p("coulombintra.def"), "NCoulombIntra", ns,
            [(i, _fmt(spec["U"][i])) for i in range(ns)])
+
+    flags = opt_proj if opt_proj is not None else [0] * lay["nproj"]
+    if lay["ngutz"] > 0:
+        rows = [(i, spec["gutzwiller"]["idx"][i]) for i in range(ns)]
+        rows += [(a, flags[a]) for a in range(lay["ngutz"])]
+        _write(p("gutzwilleridx.def"), "NGutzwillerIdx", lay["ngutz"], rows,
+               third_line="ComplexType 0")
+        names.append(("Gutzwiller", "gutzwilleridx.def"))
+    if lay["njast"] > 0:
+        rows = [(i, j, spec["jastrow"]["idx"][i][j]) for i in range(ns) for j in range(ns)
+                if i != j]
+        rows += [(a, flags[lay["ngutz"] + a]) for a in range(lay["njast"])]
+        _write(p("jastrowidx.def"), "NJastrowIdx", lay["njast"], rows,
+               third_line="ComplexType 0")
+        names.append(("Jastrow", "jastrowidx.def"))
 
     flags = opt_orbital if opt_orbital is not None else [0] * (ns * ns)
     orb = [(i, j, i * ns + j) for i in range(ns) for j in range(ns)]
@@ -222,7 +248,12 @@ DPhononSigma   {sigma}
         for kw, fn in names:
             f.write("{:>16}  {}\n".format(kw, fn))
 
-    para = [float(spec["F"][i][j]) for i in range(ns) for j in range(ns)]
+    para = []
+    if lay["ngutz"] > 0:
+        para += [float(v) for v in spec["gutzwiller"]["value"]]
+    if lay["njast"] > 0:
+        para += [float(v) for v in spec["jastrow"]["value"]]
+    para += [float(spec["F"][i][j]) for i in range(ns) for j in range(ns)]
     para += [float(v) for ck in c for v in ck]
     if has_alpha:
         para += [float(spec["alpha"][i][r]) for i in range(ns) for r in range(nm)]

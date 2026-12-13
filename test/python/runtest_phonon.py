@@ -462,11 +462,13 @@ def reference_sr(spec, ref):
     """Exact SR quantities in the parameter order and scale of vmc.out."""
     lay = pc.parameter_layout(spec)
     nph = lay["ncoeff"] + lay["nalpha"] + lay["nbeta"]
-    nf = lay["norbital"]
-    # reference order: c, alpha, beta, F ; vmc.out: F, c, alpha, beta
-    perm = list(range(nph, nph + nf)) + list(range(nph))
-    scale = np.ones(nf + nph)
-    scale[:nf] = max(abs(v) for row in spec["F"] for v in row) / pc.PAIR_AMPLITUDE_MAX
+    nf, npj = lay["norbital"], lay["nproj"]
+    # reference order: c, alpha, beta, F, Gutzwiller, Jastrow ;
+    # vmc.out: Gutzwiller, Jastrow, F, c, alpha, beta
+    perm = (list(range(nph + nf, nph + nf + npj)) + list(range(nph, nph + nf)) +
+            list(range(nph)))
+    scale = np.ones(npj + nf + nph)
+    scale[npj:npj + nf] = max(abs(v) for row in spec["F"] for v in row) / pc.PAIR_AMPLITUDE_MAX
     O = np.array(ref["O"])[perm] * scale
     EO = np.array(ref["EO"])[perm] * scale
     OO = np.array(ref["OO"])[np.ix_(perm, perm)] * np.outer(scale, scale)
@@ -476,27 +478,31 @@ def reference_sr(spec, ref):
 
 def parameter_labels(spec):
     ns, nm = spec["nsite"], len(spec["omega"])
-    labels = ["F[{}][{}]".format(i, j) for i in range(ns) for j in range(ns)]
+    lay = pc.parameter_layout(spec)
+    labels = ["gutzwiller[{}]".format(a) for a in range(lay["ngutz"])]
+    labels += ["jastrow[{}]".format(a) for a in range(lay["njast"])]
+    labels += ["F[{}][{}]".format(i, j) for i in range(ns) for j in range(ns)]
     labels += ["c[{}][{}]".format(k, n) for k in range(nm) for n in range(len(spec["c"][k]))]
     labels += ["alpha[{}][{}]".format(i, r) for i in range(ns) for r in range(nm)]
     labels += ["beta[{}]".format(r) for r in range(nm)]
     return labels
 
 
-def test_sr(ctx, case, nstore, projection, nrun=64, nsample=20000):
+def test_sr(ctx, case, nstore, projection, expath=0, nrun=64, nsample=20000):
     """With a projection only the phonon parameters are compared: they are
     untouched by the projection, whereas the pair amplitudes of the input are
     then combinations of those of the projected state."""
     spec, ref = pc.load_reference(case, projection)
     lay = pc.parameter_layout(spec)
     npara = lay["npara"]
-    first = lay["norbital"] if projection else 0
+    first = lay["nproj"] + lay["norbital"] if projection else 0
     refO, refEO, refOO, refG = reference_sr(spec, ref)
     Es, Os, HOs, OOs, Gs = [], [], [], [], []
     for i in range(nrun):
         wd = ctx.workdir("run{:02d}".format(i))
         pc.write_input(spec, wd, mode=0, nsample=nsample, warmup=500, seed=ctx.seed + 7919 * i,
-                       sr_steps=1, sr_smp=1, nstore=nstore,
+                       sr_steps=1, sr_smp=1, nstore=nstore, expath=expath,
+                       opt_proj=[1] * lay["nproj"],
                        opt_orbital=[1] * lay["norbital"], opt_coeff=[1] * lay["ncoeff"],
                        opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"],
                        **pc.PROJECTIONS.get(projection, {}))
@@ -527,14 +533,21 @@ def test_sr(ctx, case, nstore, projection, nrun=64, nsample=20000):
             rows.add("<OO> {} {}".format(labels[p], labels[q]), OOs[:, p, q], refOO[p, q])
     label = case if projection is None else "{} with projection {}".format(case, projection)
     rows.judge("{} SR averages, NStore={}, {} runs".format(label, nstore, nrun), ctx.zmax)
-    # the redundant directions of the parameters are exact zero modes of S
+    # The redundant directions of the parameters are exact zero modes of S.
+    # They are linear relations between the O of every single sample, so the
+    # measured eigenvalues vanish to rounding as well and one small threshold
+    # serves both spectra. (The smallest nonzero eigenvalue of case4e is
+    # 8e-5 of the largest.)
     S = OOs.mean(axis=0) - np.outer(Os.mean(axis=0), Os.mean(axis=0))
     Sref = refOO - np.outer(refO, refO)
     S, Sref = S[first:, first:], Sref[first:, first:]
     ev, evref = np.linalg.eigvalsh(S), np.linalg.eigvalsh(Sref)
-    rank = int(np.sum(ev > 1e-3 * evref[-1]))
-    rank_ref = int(np.sum(evref > 1e-6 * evref[-1]))
-    print("  rank of S: {} (exact {}) of {}".format(rank, rank_ref, npara - first))
+    rank = int(np.sum(ev > 1e-8 * evref[-1]))
+    rank_ref = int(np.sum(evref > 1e-8 * evref[-1]))
+    print("  rank of S: {} (exact {}) of {}; smallest nonzero eigenvalue / largest: "
+          "{:.1e} (exact {:.1e})".format(rank, rank_ref, npara - first,
+                                         ev[len(ev) - rank] / evref[-1] if rank else 0.0,
+                                         evref[len(evref) - rank_ref] / evref[-1]))
     if rank != rank_ref:
         raise AssertionError("the rank of the SR matrix differs from the exact one")
 
@@ -761,7 +774,7 @@ def main():
         elif args.test == "measure":
             test_measure(ctx, args.case or "case2a", args.expath, args.sigma, args.projection)
         elif args.test == "sr":
-            test_sr(ctx, args.case or "case2a", args.nstore, args.projection)
+            test_sr(ctx, args.case or "case2a", args.nstore, args.projection, args.expath)
         elif args.test == "single":
             test_single(ctx)
         elif args.test == "optimize":
