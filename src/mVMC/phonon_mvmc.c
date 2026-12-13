@@ -402,6 +402,98 @@ void PhononReduceCounter(MPI_Comm comm) {
 }
 
 /*-----------------------------------------------------------------
+ * warnings (rank 0 of the group); the run goes on
+ *-----------------------------------------------------------------*/
+/* A Markov chain in which fewer than this fraction of the updates were
+ * accepted in one sampling counts as nearly frozen. */
+#define PH_FROZEN_ACCEPTANCE 1e-3
+/* lines printed for each kind of warning; the totals follow at the end */
+#define PH_WARNING_LINES 5
+
+static long long PhSamplingCount = 0; /* samplings checked */
+static long long PhFrozenCount = 0;   /* ... with a nearly frozen chain */
+static long long PhSRStepCount = 0;   /* SR updates checked */
+static long long PhSRCutCount = 0;    /* ... with more than half removed */
+
+/* Called on every rank before the acceptance counters are summed over the
+ * chains. comm joins one rank of every Markov chain; rank is the rank in the
+ * group. With a strong electron-phonon factor an electron hop can change the
+ * weight by many orders of magnitude; the electron configuration then stops
+ * moving and the samples no longer represent the distribution, while the
+ * energy looks converged. A proposal width far from the width of the wave
+ * function does the same to the phonon coordinates. */
+void PhononCheckAcceptance(MPI_Comm comm, int rank) {
+  const long long eleTry = (long long)Counter[0] + (long long)Counter[2];
+  const long long eleAcc = (long long)Counter[1] + (long long)Counter[3];
+  long long local[2], sum[2];
+  int nChain = 1;
+
+  if (NPhononMode == 0) return;
+  local[0] = (eleTry > 0 &&
+              (double)eleAcc < PH_FROZEN_ACCEPTANCE * (double)eleTry) ? 1 : 0;
+  local[1] = (PhCounter[0] > 0 &&
+              (double)PhCounter[1] < PH_FROZEN_ACCEPTANCE * (double)PhCounter[0]) ? 1 : 0;
+  sum[0] = local[0];
+  sum[1] = local[1];
+#ifdef _mpi_use
+  MPI_Allreduce(local, sum, 2, MPI_LONG_LONG, MPI_SUM, comm);
+  MPI_Comm_size(comm, &nChain);
+#endif
+  if (rank != 0) return;
+  PhSamplingCount++;
+  if (sum[0] == 0 && sum[1] == 0) return;
+  PhFrozenCount++;
+  if (PhFrozenCount <= PH_WARNING_LINES) {
+    fprintf(stderr,
+            "warning: electron-phonon coupling: sampling %lld: fewer than %g of "
+            "the updates were accepted in %lld (electrons) and %lld (phonon "
+            "coordinates) of %d Markov chain(s). The sampling is nearly frozen; "
+            "its averages are not reliable.\n",
+            PhSamplingCount, PH_FROZEN_ACCEPTANCE, sum[0], sum[1], nChain);
+    fflush(stderr);
+  }
+}
+
+/* Called by the SR solvers after the diagonal cut: cutNum of the optimized
+ * parameters were removed by DSROptRedCut and activeNum are updated. The
+ * diagonal of the overlap matrix of a phonon parameter can be orders of
+ * magnitude larger than that of the other parameters, so the cut relative
+ * to the largest diagonal can remove most of them. */
+void PhononCheckSRCut(int cutNum, int activeNum, int rank) {
+  if (NPhononMode == 0 || rank != 0) return;
+  PhSRStepCount++;
+  if (cutNum <= activeNum) return;
+  PhSRCutCount++;
+  if (PhSRCutCount <= PH_WARNING_LINES) {
+    fprintf(stderr,
+            "warning: electron-phonon coupling: SR update %lld: DSROptRedCut = %g "
+            "removed %d of the %d optimized parameters from the update (more "
+            "than half). If the optimization stalls, use a smaller DSROptRedCut; "
+            "column 4 of the SRinfo file lists the number removed.\n",
+            PhSRStepCount, DSROptRedCut, cutNum, cutNum + activeNum);
+    fflush(stderr);
+  }
+}
+
+/* Totals of the two warnings at the end of the calculation. */
+void PhononReportWarnings(int rank) {
+  if (NPhononMode == 0 || rank != 0) return;
+  if (PhFrozenCount > 0) {
+    fprintf(stderr,
+            "warning: electron-phonon coupling: %lld of %lld samplings were "
+            "nearly frozen (acceptance below %g in a Markov chain).\n",
+            PhFrozenCount, PhSamplingCount, PH_FROZEN_ACCEPTANCE);
+  }
+  if (PhSRCutCount > 0) {
+    fprintf(stderr,
+            "warning: electron-phonon coupling: in %lld of %lld SR updates "
+            "DSROptRedCut removed more than half of the optimized parameters.\n",
+            PhSRCutCount, PhSRStepCount);
+  }
+  fflush(stderr);
+}
+
+/*-----------------------------------------------------------------
  * output (rank 0)
  *-----------------------------------------------------------------*/
 /* fileName [D_FileNameMax] = head + suffix. A name that does not fit is an

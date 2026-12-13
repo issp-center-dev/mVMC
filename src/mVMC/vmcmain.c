@@ -1405,6 +1405,7 @@ int VMCParaOpt(MPI_Comm comm_parent, MPI_Comm comm_child1, MPI_Comm comm_child2)
     PhononDumpSROpt(step, rank);
 #endif
     StopTimer(25);
+    PhononCheckAcceptance(comm_child2, rank);
     ReduceCounter(comm_child2);
     StopTimer(21);
     StartTimer(22);
@@ -1489,6 +1490,7 @@ int VMCParaOpt(MPI_Comm comm_parent, MPI_Comm comm_child1, MPI_Comm comm_child2)
   }
 
   if(rank==0) OutputTime(NSROptItrStep);
+  PhononReportWarnings(rank);
 
   /* output zqp_opt */
   if(rank==0) {
@@ -1623,6 +1625,7 @@ int VMCPhysCal(MPI_Comm comm_parent, MPI_Comm comm_child1, MPI_Comm comm_child2)
     WeightAverageWE(comm_parent);
     if(FlagLanczosGuide) WeightAverageNearZeroGuide(comm_parent);
     const size_t lanczosSampleCount = WeightAverageGreenFunc(comm_parent);
+    PhononCheckAcceptance(comm_child2, rank);
     ReduceCounter(comm_child2);
 
     StopTimer(21);
@@ -1637,6 +1640,7 @@ int VMCPhysCal(MPI_Comm comm_parent, MPI_Comm comm_child1, MPI_Comm comm_child2)
 
   SamplerRepairFinalize();
   if(rank==0) OutputTime(NDataQtySmp);
+  PhononReportWarnings(rank);
 
   return 0;
 }
