@@ -13,6 +13,8 @@
             full parameter file, and read the block files of an optimization
   warning   a nearly frozen sampling and an SR update that loses more than
             half of its parameters to DSROptRedCut are reported, others are not
+  sample    the input in samples/ElectronPhonon/HolsteinChain is the one that
+            phonon_case writes for that case, and a shortened run of it works
 
 The exact values of "measure" and "sr" come from an independent evaluation of
 the same wave function (phonon_reference/). The statistical tests use many
@@ -1221,6 +1223,69 @@ def test_warning(ctx):
 
 
 # ----------------------------------------------------------------------
+# sample
+# ----------------------------------------------------------------------
+def test_sample(ctx, sample_dir):
+    """The sample input for users. Its files must be exactly what
+    phonon_case writes for the case (so that the two cannot drift apart), and
+    the two commands of its README must run."""
+    if not sample_dir or not os.path.isdir(sample_dir):
+        raise AssertionError("--sample-dir {!r} is not a directory".format(sample_dir))
+    spec = pc.chain_spec(4, True, 0.0, 2.0, -2.0, 3, alpha0=-0.2)
+    lay = pc.parameter_layout(spec)
+    gen_opt, gen_mea = ctx.workdir("generated_optimize"), ctx.workdir("generated_measure")
+    pc.write_input(spec, gen_opt, mode=0, nsample=4000, warmup=200, seed=123456789,
+                   sr_steps=600, sr_smp=100, opt_orbital=[1] * lay["norbital"],
+                   opt_coeff=[0 if n == 0 else 1 for _ in range(4) for n in range(4)],
+                   opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"])
+    pc.write_input(spec, gen_mea, mode=1, nsample=20000, nbin=4, warmup=500, seed=123456790,
+                   data_head="zvo_measure")
+    with open(os.path.join(gen_mea, "namelist.def")) as f:
+        text = f.read().replace("modpara.def", "modpara_measure.def")
+    with open(os.path.join(gen_mea, "namelist_measure.def"), "w") as f:
+        f.write(text)
+    os.replace(os.path.join(gen_mea, "modpara.def"), os.path.join(gen_mea, "modpara_measure.def"))
+    expected = {name: gen_opt for name in os.listdir(gen_opt)}
+    expected.update({name: gen_mea for name in ("xinj.def", "xixj.def", "greenone.def",
+                                                "modpara_measure.def", "namelist_measure.def")})
+    found = set(os.listdir(sample_dir)) - {"README.md"}
+    if found != set(expected):
+        raise AssertionError("the sample has other files than expected: {}".format(
+            sorted(found ^ set(expected))))
+    for name, source in expected.items():
+        same_bytes("sample", os.path.join(sample_dir, name), os.path.join(source, name))
+    print("  {} files of the sample equal to the generated input".format(len(expected)))
+
+    # the two commands of the README, with fewer steps and samples
+    wd = ctx.workdir("run")
+    shutil.copytree(sample_dir, wd)
+    sub("modpara.def", r"NSROptItrStep\s+\d+", "NSROptItrStep  20")(wd)
+    sub("modpara.def", r"NSROptItrSmp\s+\d+", "NSROptItrSmp   5")(wd)
+    sub("modpara_measure.def", r"NVMCSample\s+\d+", "NVMCSample     2000")(wd)
+    output = ctx.run_ok(wd)
+    output += ctx.run_ok(wd, namelist="namelist_measure.def",
+                         initial=os.path.join("output", "zqp_opt.dat"))
+    if WARNING in output:
+        raise AssertionError("the sample printed a warning:\n{}".format(
+            "\n".join(warning_lines(output, ""))))
+    traj = np.loadtxt(os.path.join(wd, "output", "zvo_out_001.dat"))
+    energy = [np.loadtxt(os.path.join(wd, "output", "zvo_measure_out_{:03d}.dat".format(b)))[0]
+              for b in range(1, 5)]
+    x = np.loadtxt(os.path.join(wd, "output", "zvo_measure_phonon_x_001.dat"), ndmin=2)[:, 1]
+    require_finite("energies of the sample", list(traj[:, 0]) + energy + list(x))
+    if traj.shape[0] != 20 or not traj[-1, 0] < traj[0, 0]:
+        raise AssertionError("the optimization of the sample did not lower the energy: "
+                             "{} -> {}".format(traj[0, 0], traj[-1, 0]))
+    for name in ("zqp_opt.dat", "zqp_orbital_opt.dat", "zqp_phonon_coeff_opt.dat",
+                 "zqp_eleph_proj_opt.dat", "zvo_measure_xinj_004.dat",
+                 "zvo_measure_xixj_004.dat", "zvo_measure_cisajs_004.dat"):
+        if not os.path.exists(os.path.join(wd, "output", name)):
+            raise AssertionError("the sample did not write output/{}".format(name))
+    print("  shortened run: energy {:.3f} -> {:.3f} in 20 steps, measured {:.3f}".format(
+        traj[0, 0], traj[-1, 0], float(np.mean(energy))))
+
+
+# ----------------------------------------------------------------------
 # srcg
 # ----------------------------------------------------------------------
 def test_srcg(ctx, nsample=4000):
@@ -1617,7 +1682,7 @@ def main():
     parser.add_argument("binary")
     parser.add_argument("test", choices=("exact", "input", "measure", "sr", "single", "optimize",
                                          "omp", "width", "io", "reweight", "srcg", "split",
-                                         "multidef", "inpara", "warning"))
+                                         "multidef", "inpara", "warning", "sample"))
     parser.add_argument("--mpi", action="store_true")
     parser.add_argument("--ranks", type=int, default=2)
     parser.add_argument("--nsplit", type=int, default=1,
@@ -1632,6 +1697,8 @@ def main():
     parser.add_argument("--nsrcg", type=int, default=0, help="SR solver of the optimize test")
     parser.add_argument("--projection", choices=sorted(pc.PROJECTIONS), default=None,
                         help="quantum-number projection of the pair state (case2a only)")
+    parser.add_argument("--sample-dir", default=None,
+                        help="samples/ElectronPhonon/HolsteinChain of the source tree")
     parser.add_argument("--keep", action="store_true", help="keep the working directory")
     args = parser.parse_args()
 
@@ -1670,6 +1737,8 @@ def main():
             test_inpara(ctx)
         elif args.test == "warning":
             test_warning(ctx)
+        elif args.test == "sample":
+            test_sample(ctx, args.sample_dir)
     except AssertionError as error:
         print("FAILED: {}".format(error))
         print("working directory kept: {}".format(ctx.root))
