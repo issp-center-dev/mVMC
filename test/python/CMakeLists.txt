@@ -3302,7 +3302,7 @@ function(add_phonon_mpi_test name ranks)
         COMMAND ${PYTHON_EXECUTABLE} runtest_phonon.py $<TARGET_FILE:vmc.out> ${ARGN}
                 --zmax 6 --mpi --ranks ${ranks})
     set_tests_properties(${name} PROPERTIES
-        ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/test/python;OMP_NUM_THREADS=1;MVMC_MPIEXEC=${MPIEXEC_EXECUTABLE};MVMC_MPIEXEC_NUMPROC_FLAG=${MPIEXEC_NUMPROC_FLAG}"
+        ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/test/python;OMP_NUM_THREADS=1;MVMC_MPIEXEC=${MPIEXEC_EXECUTABLE};MVMC_MPIEXEC_NUMPROC_FLAG=${MPIEXEC_NUMPROC_FLAG};OMPI_MCA_rmaps_base_oversubscribe=1"
         PROCESSORS ${ranks} LABELS "phonon;requires_mpi" TIMEOUT 1800)
 endfunction(add_phonon_mpi_test)
 
@@ -3331,6 +3331,12 @@ add_phonon_test(Phonon_Optimize_N2_Hubbard optimize --case n2_U2_nmax2 --seed 45
 add_phonon_test(Phonon_Optimize_N4 optimize --case n4_w2_nmax3 --seed 45400003)
 add_phonon_test(Phonon_OMP_Threads omp --seed 45600001)
 set_tests_properties(Phonon_OMP_Threads PROPERTIES PROCESSORS 4)
+# Binary parameter output (-b) and OutputDir; reweight; SR-CG against the
+# direct solver and an optimization with SR-CG.
+add_phonon_test(Phonon_IO io --seed 45700001)
+add_phonon_test(Phonon_Reweight reweight --seed 45800001)
+add_phonon_test(Phonon_SRCG srcg --seed 45900001)
+add_phonon_test(Phonon_Optimize_N2_SRCG optimize --case n2_nmax1 --nsrcg 2 --seed 45400004)
 if(MPI_FOUND)
     add_phonon_mpi_test(Phonon_Exact_2_mpi 2 exact)
     add_phonon_mpi_test(Phonon_Input_2_mpi 2 input)
@@ -3339,4 +3345,21 @@ if(MPI_FOUND)
     add_phonon_mpi_test(Phonon_Optimize_N4_2_mpi 2 optimize --case n4_w05_nmax3 --seed 45500003)
     add_phonon_mpi_test(Phonon_Measure_FourElectron_2_mpi 2 measure --case case4e --expath 1 --seed 45500004)
     add_phonon_mpi_test(Phonon_SR_FourElectron_2_mpi 2 sr --case case4e --expath 1 --seed 45500005)
+    add_phonon_mpi_test(Phonon_IO_2_mpi 2 io --seed 45700002)
+    add_phonon_mpi_test(Phonon_Reweight_2_mpi 2 reweight --seed 45800002)
+    add_phonon_mpi_test(Phonon_SRCG_2_mpi 2 srcg --seed 45900002)
+    # NSplitSize > 1: ranks that share one Markov chain. "split" compares with
+    # the same chain on one rank; the others use two chains of two ranks.
+    add_phonon_mpi_test(Phonon_Split_2_mpi 2 split --seed 46000001)
+    add_phonon_mpi_test(Phonon_Split_3_mpi 3 split --seed 46000002)
+    add_phonon_mpi_test(Phonon_Exact_Split_4_mpi 4 exact --nsplit 2)
+    add_phonon_mpi_test(Phonon_Measure_Projection_both_Split_4_mpi 4
+        measure --case case2a --projection both --nsplit 2 --seed 46100001)
+    add_phonon_mpi_test(Phonon_SR_Projection_swap_Split_4_mpi 4
+        sr --case case2a --projection swap --nsplit 2 --seed 46100002)
+    add_phonon_mpi_test(Phonon_Measure_FourElectron_Split_2_mpi 2
+        measure --case case4e --expath 1 --nsplit 2 --seed 46100004)
+    # vmc.out -m with three groups: phonon measurement, plain optimization,
+    # phonon optimization
+    add_phonon_mpi_test(Phonon_MultiDef_3_mpi 3 multidef --seed 46200001)
 endif()

@@ -19,7 +19,10 @@ import argparse
 import math
 import os
 import re
+import shlex
 import shutil
+import struct
+import subprocess
 import sys
 import tempfile
 
@@ -38,6 +41,11 @@ class Context:
         self.binary = os.path.abspath(args.binary)
         self.mpi = args.mpi
         self.ranks = args.ranks if args.mpi else 1
+        # ranks that share one Markov chain (NSplitSize), and the number of chains
+        self.nsplit = args.nsplit if args.mpi else 1
+        if self.ranks % self.nsplit != 0:
+            raise ValueError("--ranks must be a multiple of --nsplit")
+        self.chains = self.ranks // self.nsplit
         self.zmax = args.zmax
         self.seed = args.seed
         self.keep = args.keep
@@ -85,7 +93,7 @@ def check_exact(ctx, name, spec, energy, x_ref=None):
     nm = len(spec["omega"])
     wd = ctx.workdir(name)
     pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=warmup,
-                   interval=interval, seed=ctx.seed)
+                   interval=interval, seed=ctx.seed, nsplit=ctx.nsplit)
     ctx.run_ok(wd)
     m = read_finite_measurement(wd, nbin)
     dev = np.abs(m["E"] - energy).max()
@@ -100,8 +108,8 @@ def check_exact(ctx, name, spec, energy, x_ref=None):
             raise AssertionError("{}: <x> = {} differs from {}".format(name, x, x_ref))
     # proposals summed over the chains: interval * modes per sweep and chain
     counters = pc.read_phonon_counters(wd)
-    expected = [ctx.ranks * interval * nm * (warmup + nsample)] + \
-               [ctx.ranks * interval * nm * (nsample + 1)] * (nbin - 1)
+    expected = [ctx.chains * interval * nm * (warmup + nsample)] + \
+               [ctx.chains * interval * nm * (nsample + 1)] * (nbin - 1)
     got = [row[1] for row in counters]
     if got != expected:
         raise AssertionError("{}: phonon proposals {} != {}".format(name, got, expected))
@@ -170,8 +178,11 @@ UNSUPPORTED = "electron-phonon coupling does not support"
 # (name, mutation, expected text[, command-line options]).
 INPUT_CASES = [
     # settings that are not connected to the phonon code
-    ("sr_cg", sub("modpara.def", r"NSRCG\s+0", "NSRCG 1"), UNSUPPORTED + " NSRCG"),
-    ("split", sub("modpara.def", r"NSplitSize\s+1", "NSplitSize 2"), UNSUPPORTED + " NSplitSize"),
+    # SR-CG and the split of the projection are each supported, their
+    # combination is refused by the solver with or without phonons
+    ("sr_cg_split", both(sub("modpara.def", r"NSRCG\s+0", "NSRCG 1"),
+                         sub("modpara.def", r"NSplitSize\s+1", "NSplitSize 2")),
+     "NSplitSize > 1 cannot be combined with NSRCG"),
     ("update_path_2", sub("modpara.def", r"NExUpdatePath\s+0", "NExUpdatePath 2"),
      UNSUPPORTED + " NExUpdatePath"),
     ("lanczos", sub("modpara.def", r"NLanczosMode\s+0", "NLanczosMode 1"),
@@ -185,7 +196,6 @@ INPUT_CASES = [
     ("inter_all", add_file("InterAll", "interall.def", "NInterAll", 1,
                            [(0, 0, 0, 0, 1, 1, 1, 1, 0.5, 0.0)]), UNSUPPORTED + " Exchange"),
     ("spin_flip_trans", sub("trans.def", r"^0 0 1 0 ", "0 0 1 1 "), "flips the spin"),
-    ("reweight", sub("modpara.def", r"NStore", "reweight 1\nNStore"), UNSUPPORTED + " reweight"),
     ("orbital_general", sub("namelist.def", r"Orbital  orbitalidx.def",
                             "OrbitalGeneral  orbitalidx.def"), UNSUPPORTED + " OrbitalGeneral"),
     ("rbm", add_file("ChargeRBM_HiddenLayer", "rbm.def", "NChargeRBM_HiddenLayer", 1,
@@ -417,16 +427,39 @@ def add_measurement_rows(rows, m, ref, spec):
         rows.add("G2" + str(entry["idx"]), m["g2"][:, k], entry["value"])
 
 
+def green2ex_entries(ns):
+    """Pairs of one-body Green functions for TwoBodyGEx: all of them on two
+    sites, every 11th of the 1024 on four sites. Returns (i, j, s, k, l, t)
+    and the indices (a, b) into the reference <G_a G_b>."""
+    def decode(a):
+        return a // (ns * ns), (a // ns) % ns, a % ns   # spin, creation, annihilation
+    pairs = [(a, b) for a in range(2 * ns * ns) for b in range(2 * ns * ns)]
+    if ns > 2:
+        pairs = pairs[::11]
+    entries = []
+    for a, b in pairs:
+        s, i, j = decode(a)
+        t, l, k = decode(b)
+        entries.append((i, j, s, k, l, t))
+    return entries, pairs
+
+
 def test_measure(ctx, case, expath, sigma, projection, nbin=64, nsample=20000):
     spec, ref = pc.load_reference(case, projection)
+    product = pc.load_green1_product(case, projection)
+    entries, pairs = green2ex_entries(spec["nsite"])
     wd = ctx.workdir("measure")
     pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=500, seed=ctx.seed,
                    sigma=sigma, expath=expath, green2=[tuple(e["idx"]) for e in ref["green2"]],
-                   **pc.PROJECTIONS.get(projection, {}))
+                   green2ex=entries, nsplit=ctx.nsplit, **pc.PROJECTIONS.get(projection, {}))
     ctx.run_ok(wd)
     m = read_finite_measurement(wd, nbin)
     rows = Rows()
     add_measurement_rows(rows, m, ref, spec)
+    if np.abs(m["g2ex_imag"]).max() != 0.0:
+        raise AssertionError("TwoBodyGEx has an imaginary part in a real calculation")
+    for n, (a, b) in enumerate(pairs):
+        rows.add("G2ex{}".format(entries[n]), m["g2ex"][:, n], product[a, b])
     label = case if projection is None else "{} with projection {}".format(case, projection)
     rows.judge("{} measurement, {} bins".format(label, nbin), ctx.zmax, show=("E", "x[0]", "x[1]"))
 
@@ -502,7 +535,7 @@ def test_sr(ctx, case, nstore, projection, expath=0, nrun=64, nsample=20000):
         wd = ctx.workdir("run{:02d}".format(i))
         pc.write_input(spec, wd, mode=0, nsample=nsample, warmup=500, seed=ctx.seed + 7919 * i,
                        sr_steps=1, sr_smp=1, nstore=nstore, expath=expath,
-                       opt_proj=[1] * lay["nproj"],
+                       nsplit=ctx.nsplit, opt_proj=[1] * lay["nproj"],
                        opt_orbital=[1] * lay["norbital"], opt_coeff=[1] * lay["ncoeff"],
                        opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"],
                        **pc.PROJECTIONS.get(projection, {}))
@@ -599,8 +632,8 @@ OPTIMIZE_CASES = {
 }
 
 
-def test_optimize(ctx, case, sr_smp, sr_steps=600, sr_sample=4000, nbin=64, nsample=20000,
-                  tolerance=0.005):
+def test_optimize(ctx, case, sr_smp, nsrcg=0, sr_steps=600, sr_sample=4000, nbin=64,
+                  nsample=20000, tolerance=0.005):
     ns, periodic, U, omega, g, nmax, e_min, e_ed = OPTIMIZE_CASES[case]
     spec = pc.chain_spec(ns, periodic, U, omega, g, nmax, alpha0=-0.2)
     lay = pc.parameter_layout(spec)
@@ -608,7 +641,8 @@ def test_optimize(ctx, case, sr_smp, sr_steps=600, sr_sample=4000, nbin=64, nsam
     opt_coeff = [0 if n == 0 else 1 for _ in range(ns) for n in range(nmax + 1)]
     wd_opt = ctx.workdir("optimize")
     pc.write_input(spec, wd_opt, mode=0, nsample=sr_sample, warmup=200, seed=ctx.seed,
-                   sr_steps=sr_steps, sr_smp=sr_smp, opt_orbital=[1] * lay["norbital"],
+                   sr_steps=sr_steps, sr_smp=sr_smp, nsrcg=nsrcg,
+                   opt_orbital=[1] * lay["norbital"],
                    opt_coeff=opt_coeff, opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"])
     ctx.run_ok(wd_opt)
     traj = np.loadtxt(os.path.join(wd_opt, "output", "zvo_out_001.dat"))
@@ -622,7 +656,8 @@ def test_optimize(ctx, case, sr_smp, sr_steps=600, sr_sample=4000, nbin=64, nsam
     require_finite("optimization trajectory", traj)
     require_finite("energy after the optimization", [e, se])
     require_finite("displacement after the optimization", x)
-    print("  {} (NSROptItrSmp={}): E(first step) = {:.5f}".format(case, sr_smp, traj[0, 0]))
+    print("  {} (NSROptItrSmp={}, NSRCG={}): E(first step) = {:.5f}".format(
+        case, sr_smp, nsrcg, traj[0, 0]))
     print("    measured after the optimization: E = {:.6f} +- {:.6f}".format(e, se))
     print("    minimum of the trial function = {:.6f}, exact ground state = {:.6f}".format(e_min, e_ed))
     print("    E - E_exact = {:+.6f} ({:+.1f} SE), E - E_minimum = {:+.6f} ({:+.1f} SE)".format(
@@ -636,6 +671,377 @@ def test_optimize(ctx, case, sr_smp, sr_steps=600, sr_sample=4000, nbin=64, nsam
     density = 2.0 / ns
     if np.abs(x + g * density / omega).max() > 0.03:
         raise AssertionError("<x> violates the force balance at the optimum")
+
+
+# ----------------------------------------------------------------------
+# io
+# ----------------------------------------------------------------------
+def same_bytes(label, path_a, path_b):
+    for path in (path_a, path_b):
+        if not os.path.exists(path):
+            raise AssertionError("{}: {} is missing".format(label, path))
+    with open(path_a, "rb") as fa, open(path_b, "rb") as fb:
+        if fa.read() != fb.read():
+            raise AssertionError("{}: {} and {} differ".format(label, path_a, path_b))
+
+
+def test_io(ctx):
+    """The binary parameter output (-b) and a custom output directory with
+    custom file heads hold the same numbers as the default text output of a
+    run with the same seed."""
+    spec, _ = pc.load_reference("case2a")
+    lay = pc.parameter_layout(spec)
+    steps, smp, nbin = 6, 3, 2
+    opt_coeff = [0 if n == 0 else 1 for ck in spec["c"] for n in range(len(ck))]
+
+    def optimize(name, options=(), **kwargs):
+        wd = ctx.workdir(name)
+        pc.write_input(spec, wd, mode=0, nsample=2000, warmup=100, seed=ctx.seed,
+                       sr_steps=steps, sr_smp=smp, opt_orbital=[1] * lay["norbital"],
+                       opt_coeff=opt_coeff, opt_alpha=[1] * lay["nalpha"],
+                       opt_beta=[1] * lay["nbeta"], **kwargs)
+        ctx.run_ok(wd, options=options)
+        return wd
+
+    def measure(name, initial, **kwargs):
+        wd = ctx.workdir(name)
+        pc.write_input(spec, wd, mode=1, nsample=1000, nbin=nbin, warmup=100,
+                       seed=ctx.seed + 1, **kwargs)
+        ctx.run_ok(wd, initial=initial)
+        return wd
+
+    # reference: text output in the default place
+    wd_text = optimize("text")
+    out_text = os.path.join(wd_text, "output")
+    var = np.loadtxt(os.path.join(out_text, "zvo_var_001.dat"))
+    require_finite("parameters of the text output", var)
+    para_text = var[:, 6::3] + 1j * var[:, 7::3]
+    if para_text.shape != (steps, lay["npara"]):
+        raise AssertionError("zvo_var has shape {}".format(para_text.shape))
+
+    # -b: two int (NPara, steps), then NPara complex numbers per step
+    wd_bin = optimize("binary", options=("-b",))
+    with open(os.path.join(wd_bin, "output", "zvo_varbin_001.dat"), "rb") as f:
+        raw = f.read()
+    npara, nstep = struct.unpack("ii", raw[:8])
+    if (npara, nstep) != (lay["npara"], steps) or len(raw) != 8 + 16 * npara * steps:
+        raise AssertionError("binary header ({}, {}) or length {} is wrong; NPara = {}".format(
+            npara, nstep, len(raw), lay["npara"]))
+    para_bin = np.frombuffer(raw[8:], dtype=np.complex128).reshape(steps, npara)
+    if not np.array_equal(para_bin, para_text):
+        raise AssertionError("binary and text parameters differ by {:.1e}".format(
+            np.abs(para_bin - para_text).max()))
+    if os.path.exists(os.path.join(wd_bin, "output", "zvo_var_001.dat")):
+        raise AssertionError("-b also wrote the text file")
+    same_bytes("-b", os.path.join(out_text, "zqp_opt.dat"),
+               os.path.join(wd_bin, "output", "zqp_opt.dat"))
+    print("  -b: {} steps x {} parameters equal to the text output; the phonon "
+          "parameters are the last {}".format(nstep, npara, lay["npara"] - lay["norbital"]))
+
+    # OutputDir and both file heads
+    custom = dict(data_head="dat", para_head="par", modpara=("OutputDir custom/out",))
+    wd_dir = optimize("outdir", **custom)
+    out_dir = os.path.join(wd_dir, "custom", "out")
+    if os.path.exists(os.path.join(wd_dir, "output")):
+        raise AssertionError("files were written to the default directory")
+    pairs = [("zvo_out_001.dat", "dat_out_001.dat"), ("zvo_var_001.dat", "dat_var_001.dat"),
+             ("zqp_opt.dat", "par_opt.dat"), ("zqp_orbital_opt.dat", "par_orbital_opt.dat"),
+             ("zqp_phonon_coeff_opt.dat", "par_phonon_coeff_opt.dat"),
+             ("zqp_eleph_proj_opt.dat", "par_eleph_proj_opt.dat")]
+    for a, b in pairs:
+        same_bytes("OutputDir", os.path.join(out_text, a), os.path.join(out_dir, b))
+
+    # measurement that reads the parameters back from the custom directory
+    wd_m0 = measure("measure_default", os.path.join("..", "text", "output", "zqp_opt.dat"))
+    wd_m1 = measure("measure_outdir", os.path.join("..", "outdir", "custom", "out", "par_opt.dat"),
+                    **custom)
+    names = ["out", "phonon_x", "xinj", "xixj", "cisajs"]
+    for b in range(1, nbin + 1):
+        for name in names:
+            same_bytes("measurement in OutputDir",
+                       os.path.join(wd_m0, "output", "zvo_{}_{:03d}.dat".format(name, b)),
+                       os.path.join(wd_m1, "custom", "out", "dat_{}_{:03d}.dat".format(name, b)))
+    print("  OutputDir: {} optimization files and {} measurement files equal to the "
+          "default output".format(len(pairs), len(names) * nbin))
+
+
+# ----------------------------------------------------------------------
+# srcg
+# ----------------------------------------------------------------------
+def test_srcg(ctx, nsample=4000):
+    """SR-CG against the direct solver on the same samples.
+
+    The averages that enter the equations have to agree to rounding. The
+    parameter update agrees as far as the CG iteration is converged; the
+    residual is small against DSROptCGTol = 1e-10 times the number of
+    parameters, which left differences between 1e-14 and 1e-7 of the update
+    in the cases tried. The default limit of the iteration is the number of
+    parameters. With the few parameters of these cases, whose scales differ
+    widely and which have redundant directions, the iteration reaches the
+    tolerance only at about that number of steps or later (vmc.out then stops
+    with "did not converge"), so NSROptCGMaxIter is raised here."""
+    for case, expath in (("case2a", 0), ("case4e", 1)):
+        spec, _ = pc.load_reference(case)
+        lay = pc.parameter_layout(spec)
+        # c_{k0} stays fixed (the scale of each mode is redundant)
+        opt_coeff = [0 if n == 0 else 1 for ck in spec["c"] for n in range(len(ck))]
+        results = {}
+        for name, nsrcg, extra in (("direct", 0, ()), ("CG", 1, ("NSROptCGMaxIter 200",)),
+                                   ("CG with diagonal scaling", 2, ("NSROptCGMaxIter 200",))):
+            wd = ctx.workdir("{}_{}".format(case, nsrcg))
+            pc.write_input(spec, wd, mode=0, nsample=nsample, warmup=200, seed=ctx.seed,
+                           sr_steps=2, sr_smp=1, nstore=1, nsrcg=nsrcg, expath=expath,
+                           modpara=extra, opt_proj=[1] * lay["nproj"],
+                           opt_orbital=[1] * lay["norbital"], opt_coeff=opt_coeff,
+                           opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"])
+            ctx.run_ok(wd, extra_env={"MVMC_PHONON_SR_DUMP": "sr_dump.dat"})
+            dump = os.path.join(wd, "sr_dump.dat")
+            if not os.path.exists(dump):
+                raise AssertionError("no SR dump; this test needs a Testing=ON build")
+            e, O, HO, OO = read_sr_dump(dump)
+            var = np.loadtxt(os.path.join(wd, "output", "zvo_var_001.dat"))[:, 6::3]
+            require_finite("{} parameters with {}".format(case, name), var)
+            with open(os.path.join(wd, "output", "zvo_SRinfo.dat")) as f:
+                info = f.read().splitlines()[1].split()
+            results[name] = (np.concatenate(([e], O, HO, np.diag(OO))), var[1] - var[0], info)
+        avg0, step0, _ = results["direct"]
+        if not np.abs(step0).max() > 1e-3:
+            raise AssertionError("{}: the direct solver did not move the parameters".format(case))
+        for name in ("CG", "CG with diagonal scaling"):
+            avg, step, info = results[name]
+            d_avg = float(np.max(np.abs(avg - avg0) / (1.0 + np.abs(avg0))))
+            d_step = float(np.abs(step - step0).max() / np.abs(step0).max())
+            iterations = int(info[-1])
+            print("  {} {}: {} averages differ by {:.1e}; update differs by {:.1e} of its "
+                  "size; {} iterations".format(case, name, avg.size, d_avg, d_step, iterations))
+            if iterations < 0:
+                raise AssertionError("{} {}: the iteration did not converge".format(case, name))
+            if not d_avg < 1e-12:
+                raise AssertionError("{} {}: the SR averages differ from the direct solver".format(
+                    case, name))
+            if not d_step < 1e-5:
+                raise AssertionError("{} {}: the parameter update differs from the direct "
+                                     "solver".format(case, name))
+
+
+# ----------------------------------------------------------------------
+# split
+# ----------------------------------------------------------------------
+def test_split(ctx, nbin=4, nsample=4000, tolerance=1e-9):
+    """NSplitSize = number of ranks: the ranks share one Markov chain and
+    divide the sum over the quantum-number projection. The chain has the seed
+    of a run on one rank, so both runs follow the same chain and agree up to
+    the rounding of the reordered sum. vmc.out itself stops if the ranks end
+    a sampling with different phonon coordinates."""
+    if not ctx.mpi or ctx.ranks < 2:
+        raise AssertionError("the split test needs --mpi with at least two ranks")
+    worst = 0.0
+    for projection in ("singlet", "both"):
+        spec, _ = pc.load_reference("case2a", projection)
+        lay = pc.parameter_layout(spec)
+        options = pc.PROJECTIONS[projection]
+        results = []
+        for split in (False, True):
+            common = dict(seed=ctx.seed, nsplit=ctx.ranks if split else 1, **options)
+            runner = ctx.run if split else (lambda wd, **kw: pc.run_vmc(ctx.binary, wd, **kw))
+            tag = "split" if split else "one_rank"
+            wd = ctx.workdir("measure_{}_{}".format(projection, tag))
+            pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=200, **common)
+            code, output = runner(wd)
+            if code != 0:
+                raise AssertionError("vmc.out failed in {}:\n{}".format(wd, output[-2000:]))
+            m = read_finite_measurement(wd, nbin)
+            m["proposals"] = np.array(pc.read_phonon_counters(wd), dtype=float)
+            wd = ctx.workdir("sr_{}_{}".format(projection, tag))
+            pc.write_input(spec, wd, mode=0, nsample=nsample, warmup=200, sr_steps=1, sr_smp=1,
+                           opt_orbital=[1] * lay["norbital"], opt_coeff=[1] * lay["ncoeff"],
+                           opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"], **common)
+            code, output = runner(wd, extra_env={"MVMC_PHONON_SR_DUMP": "sr_dump.dat"})
+            if code != 0:
+                raise AssertionError("vmc.out failed in {}:\n{}".format(wd, output[-2000:]))
+            dump = os.path.join(wd, "sr_dump.dat")
+            if not os.path.exists(dump):
+                raise AssertionError("no SR dump; this test needs a Testing=ON build")
+            e, O, HO, OO = read_sr_dump(dump)
+            m.update(sr_E=np.array([e]), sr_O=O, sr_HO=HO, sr_OO=OO)
+            results.append(m)
+        a, b = results
+        if not np.array_equal(a["proposals"], b["proposals"]):
+            raise AssertionError("the phonon counters differ:\n{}\n{}".format(
+                a["proposals"], b["proposals"]))
+        diff = {k: float(np.max(np.abs(a[k] - b[k]) / (1.0 + np.abs(a[k])))) for k in a}
+        key = max(diff, key=diff.get)
+        print("  case2a with projection {}: {} numbers, largest relative difference between "
+              "one rank and {} ranks sharing the chain: {:.1e} ({}); phonon counters equal".format(
+                  projection, sum(np.size(v) for v in a.values()), ctx.ranks, diff[key], key))
+        worst = max(worst, diff[key])
+    if not worst < tolerance:
+        raise AssertionError("the split run differs from the run on one rank by {:.1e}".format(
+            worst))
+    # The check of the coordinates itself: a test build can shift a coordinate
+    # on one rank, and vmc.out then has to stop.
+    code, output = ctx.run(wd, extra_env={"MVMC_PHONON_CHAIN_MISMATCH": "1"}, timeout=120)
+    expected = "the ranks of one Markov chain hold different coordinates"
+    if code in (0, None) or expected not in output or \
+            any(marker in output for marker in BAD_OUTPUT):
+        raise AssertionError("coordinates that differ between the ranks of a chain were not "
+                             "reported (exit {}; a Testing=ON build is needed):\n{}".format(
+                                 code, output[-1500:]))
+    print("  a coordinate shifted on one rank stops the run: ok")
+
+
+# ----------------------------------------------------------------------
+# multidef
+# ----------------------------------------------------------------------
+PHONON_KEYWORDS = ("PhononOmega", "PhononFT", "PhononCoeff", "EPCoupling", "PhononShift",
+                   "ElePhProj", "ElePhProjAux", "XiNj", "XiXj")
+
+
+def strip_phonons(wd, spec):
+    """Turn the input in wd into the same electron model without phonons."""
+    lay = pc.parameter_layout(spec)
+    path = os.path.join(wd, "namelist.def")
+    with open(path) as f:
+        lines = [line for line in f if line.split()[0] not in PHONON_KEYWORDS]
+    with open(path, "w") as f:
+        f.writelines(lines)
+    path = os.path.join(wd, "modpara.def")
+    with open(path) as f:
+        lines = [line for line in f if not line.startswith("DPhononSigma")]
+    with open(path, "w") as f:
+        f.writelines(lines)
+    path = os.path.join(wd, "initial.def")
+    with open(path) as f:
+        numbers = f.read().split()
+    with open(path, "w") as f:
+        f.write(" ".join(numbers[:6 + 3 * (lay["nproj"] + lay["norbital"])]) + "\n")
+
+
+def output_files(wd):
+    """Result files of a run: everything in output/ but the files with times."""
+    out = os.path.join(wd, "output")
+    return sorted(name for name in os.listdir(out)
+                  if "_time_" not in name and "CalcTimer" not in name)
+
+
+def test_multidef(ctx):
+    """vmc.out -m: groups with and without phonons, optimizing and measuring,
+    in one run. Every group has to write exactly the files of a run of its
+    directory alone with the same number of ranks."""
+    if not ctx.mpi:
+        raise AssertionError("the multidef test needs --mpi")
+    spec_a, _ = pc.load_reference("case2a")
+    spec_b, _ = pc.load_reference("case2b")
+    lay_a, lay_b = pc.parameter_layout(spec_a), pc.parameter_layout(spec_b)
+
+    def measure_phonon(wd):
+        pc.write_input(spec_a, wd, mode=1, nsample=1000, nbin=2, warmup=100, seed=ctx.seed,
+                       green2=[(0, 1, 0, 1, 0, 1)])
+
+    def optimize_plain(wd):
+        pc.write_input(spec_a, wd, mode=0, nsample=1000, warmup=100, seed=ctx.seed + 10,
+                       sr_steps=4, sr_smp=2, opt_orbital=[1] * lay_a["norbital"],
+                       observables=False)
+        strip_phonons(wd, spec_a)
+
+    def optimize_phonon(wd):
+        pc.write_input(spec_b, wd, mode=0, nsample=1000, warmup=100, seed=ctx.seed + 20,
+                       sr_steps=4, sr_smp=2, opt_orbital=[1] * lay_b["norbital"],
+                       opt_coeff=[0 if n == 0 else 1 for ck in spec_b["c"] for n in range(len(ck))],
+                       opt_alpha=[1] * lay_b["nalpha"], opt_beta=[1] * lay_b["nbeta"])
+
+    groups = [("measure_phonon", measure_phonon), ("optimize_plain", optimize_plain),
+              ("optimize_phonon", optimize_phonon)]
+    if ctx.ranks % len(groups) != 0:
+        raise AssertionError("--ranks must be a multiple of {}".format(len(groups)))
+    per_group = ctx.ranks // len(groups)
+
+    multi = ctx.workdir("multi")
+    alone = ctx.workdir("alone")
+    for name, write in groups:
+        write(os.path.join(multi, name))
+        write(os.path.join(alone, name))
+    with open(os.path.join(multi, "dirs"), "w") as f:
+        f.write("".join(name + "\n" for name, _ in groups))
+    command = (shlex.split(os.environ.get("MVMC_MPIEXEC", "mpiexec")) +
+               [os.environ.get("MVMC_MPIEXEC_NUMPROC_FLAG", "-n"), str(ctx.ranks), ctx.binary,
+                "-m", str(len(groups)), "dirs", "namelist.def", "initial.def"])
+    env = os.environ.copy()
+    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        env.setdefault(name, "1")
+    done = subprocess.run(command, cwd=multi, env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors="replace", timeout=600)
+    with open(os.path.join(multi, "vmc.log"), "w") as f:
+        f.write(done.stdout)
+    if done.returncode != 0 or any(marker in done.stdout for marker in BAD_OUTPUT):
+        raise AssertionError("vmc.out -m failed (exit {}):\n{}".format(
+            done.returncode, done.stdout[-3000:]))
+
+    for name, _ in groups:
+        wd = os.path.join(alone, name)
+        code, output = pc.run_vmc(ctx.binary, wd, ranks=per_group, mpi=per_group > 1)
+        if code != 0:
+            raise AssertionError("the run of {} alone failed:\n{}".format(name, output[-2000:]))
+        files = output_files(wd)
+        if output_files(os.path.join(multi, name)) != files:
+            raise AssertionError("{}: the two runs wrote different sets of files:\n{}\n{}".format(
+                name, output_files(os.path.join(multi, name)), files))
+        for fname in files:
+            same_bytes(name, os.path.join(wd, "output", fname),
+                       os.path.join(multi, name, "output", fname))
+        phonon = sum(1 for fname in files if "phonon" in fname or "xinj" in fname
+                     or "xixj" in fname or "eleph" in fname)
+        print("  {:16s} {} rank(s): {} files equal to the run alone ({} of them phonon "
+              "files)".format(name, per_group, len(files), phonon))
+        if (phonon == 0) != (name == "optimize_plain"):
+            raise AssertionError("{}: unexpected number of phonon files".format(name))
+
+
+# ----------------------------------------------------------------------
+# reweight
+# ----------------------------------------------------------------------
+def test_reweight(ctx, nbin=4, nsample=4000, tolerance=1e-7):
+    """reweight 1 multiplies every stored sample by (weight recomputed in the
+    measurement)/(weight stored by the sampler). Neither contains the phonon
+    factor, so the ratio is 1 up to rounding and all averages have to agree
+    with reweight 0 for the same seed."""
+    worst = 0.0
+    for projection in (None, "both"):
+        spec, _ = pc.load_reference("case2a", projection)
+        lay = pc.parameter_layout(spec)
+        options = pc.PROJECTIONS.get(projection, {})
+        label = "case2a" if projection is None else "case2a with projection " + projection
+        results = []
+        for reweight in (0, 1):
+            extra = ("reweight {}".format(reweight),)
+            wd = ctx.workdir("measure_{}_{}".format(projection, reweight))
+            pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=200,
+                           seed=ctx.seed, modpara=extra, **options)
+            ctx.run_ok(wd)
+            m = read_finite_measurement(wd, nbin)
+            wd = ctx.workdir("sr_{}_{}".format(projection, reweight))
+            pc.write_input(spec, wd, mode=0, nsample=nsample, warmup=200, seed=ctx.seed + 1,
+                           sr_steps=1, sr_smp=1, modpara=extra,
+                           opt_orbital=[1] * lay["norbital"], opt_coeff=[1] * lay["ncoeff"],
+                           opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"], **options)
+            ctx.run_ok(wd, extra_env={"MVMC_PHONON_SR_DUMP": "sr_dump.dat"})
+            dump = os.path.join(wd, "sr_dump.dat")
+            if not os.path.exists(dump):
+                raise AssertionError("no SR dump; this test needs a Testing=ON build")
+            e, O, HO, OO = read_sr_dump(dump)
+            m.update(sr_E=np.array([e]), sr_O=O, sr_HO=HO, sr_OO=OO)
+            results.append(m)
+        a, b = results
+        if sorted(a) != sorted(b):
+            raise AssertionError("{}: different sets of output".format(label))
+        diff = {k: float(np.max(np.abs(a[k] - b[k]) / (1.0 + np.abs(a[k])))) for k in a}
+        key = max(diff, key=diff.get)
+        count = sum(np.size(v) for v in a.values())
+        print("  {}: {} numbers, largest relative difference between reweight 0 and 1: "
+              "{:.1e} ({})".format(label, count, diff[key], key))
+        worst = max(worst, diff[key])
+    if not worst < tolerance:
+        raise AssertionError("reweight 1 changes the results by {:.1e}".format(worst))
 
 
 # ----------------------------------------------------------------------
@@ -748,9 +1154,12 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("binary")
     parser.add_argument("test", choices=("exact", "input", "measure", "sr", "single", "optimize",
-                                         "omp", "width"))
+                                         "omp", "width", "io", "reweight", "srcg", "split",
+                                         "multidef"))
     parser.add_argument("--mpi", action="store_true")
     parser.add_argument("--ranks", type=int, default=2)
+    parser.add_argument("--nsplit", type=int, default=1,
+                        help="NSplitSize: ranks that share one Markov chain")
     parser.add_argument("--case", default=None)
     parser.add_argument("--seed", type=int, default=20261212)
     parser.add_argument("--zmax", type=float, default=5.0)
@@ -758,14 +1167,16 @@ def main():
     parser.add_argument("--expath", type=int, default=0)
     parser.add_argument("--sigma", type=float, default=1.5)
     parser.add_argument("--srsmp", type=int, default=100)
+    parser.add_argument("--nsrcg", type=int, default=0, help="SR solver of the optimize test")
     parser.add_argument("--projection", choices=sorted(pc.PROJECTIONS), default=None,
                         help="quantum-number projection of the pair state (case2a only)")
     parser.add_argument("--keep", action="store_true", help="keep the working directory")
     args = parser.parse_args()
 
     ctx = Context(args)
-    print("runtest_phonon {}{}".format(
-        args.test, " with {} MPI ranks".format(ctx.ranks) if ctx.mpi else ""))
+    print("runtest_phonon {}{}{}".format(
+        args.test, " with {} MPI ranks".format(ctx.ranks) if ctx.mpi else "",
+        ", NSplitSize {}".format(ctx.nsplit) if ctx.nsplit > 1 else ""))
     try:
         if args.test == "exact":
             test_exact(ctx)
@@ -778,11 +1189,21 @@ def main():
         elif args.test == "single":
             test_single(ctx)
         elif args.test == "optimize":
-            test_optimize(ctx, args.case or "n2_nmax1", args.srsmp)
+            test_optimize(ctx, args.case or "n2_nmax1", args.srsmp, args.nsrcg)
         elif args.test == "omp":
             test_omp(ctx)
         elif args.test == "width":
             test_width(ctx)
+        elif args.test == "io":
+            test_io(ctx)
+        elif args.test == "reweight":
+            test_reweight(ctx)
+        elif args.test == "srcg":
+            test_srcg(ctx)
+        elif args.test == "split":
+            test_split(ctx)
+        elif args.test == "multidef":
+            test_multidef(ctx)
     except AssertionError as error:
         print("FAILED: {}".format(error))
         print("working directory kept: {}".format(ctx.root))

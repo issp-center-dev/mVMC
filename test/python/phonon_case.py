@@ -92,7 +92,8 @@ def write_input(spec, workdir, mode=1, nsample=2000, nbin=1, warmup=100,
                 step_dt=0.02, expath=0, nstore=1, nsrcg=0, nsplit=1,
                 spgaussleg=1, opt_orbital=None, opt_coeff=None, opt_alpha=None,
                 opt_beta=None, green1=True, green2=None, observables=True,
-                trans_sym=None, opt_proj=None):
+                trans_sym=None, opt_proj=None, green2ex=None, data_head="zvo",
+                para_head="zqp", modpara=()):
     """Write all definition files and initial.def into workdir.
 
     mode 1 measures at the parameters of the spec, mode 0 optimizes.
@@ -100,6 +101,13 @@ def write_input(spec, workdir, mode=1, nsample=2000, nbin=1, warmup=100,
     (opt_proj: Gutzwiller indices followed by Jastrow indices).
     trans_sym: None (identity only) or a list of site permutations that are
     summed with weight 1 (quantum-number projection of the pair state).
+    green2: (i, j, s, k, l, t) for <c+_{i s} c_{j s} c+_{k t} c_{l t}> (TwoBodyG).
+    green2ex: (i, j, s, k, l, t) for the average of the product of the local
+    one-body Green functions of c+_{i s} c_{j s} and c+_{l t} c_{k t}
+    (TwoBodyGEx; vmc.out stores the second pair in reversed order).
+    data_head, para_head: CDataFileHead and CParaFileHead.
+    modpara: further lines of modpara.def, for example "OutputDir out" or
+    "reweight 1".
     """
     os.makedirs(workdir, exist_ok=True)
     ns, nm = spec["nsite"], len(spec["omega"])
@@ -124,8 +132,8 @@ Model_Parameters   0
 --------------------
 VMC_Cal_Parameters
 --------------------
-CDataFileHead  zvo
-CParaFileHead  zqp
+CDataFileHead  {data_head}
+CParaFileHead  {para_head}
 --------------------
 NVMCCalMode    {mode}
 NLanczosMode   0
@@ -153,7 +161,9 @@ NSplitSize     {nsplit}
 NStore         {nstore}
 NSRCG          {nsrcg}
 DPhononSigma   {sigma}
-""".format(mode=mode, nbin=nbin, ns=ns, ncond=2 * spec.get("nup", 1),
+{extra}""".format(mode=mode, nbin=nbin, ns=ns, ncond=2 * spec.get("nup", 1),
+           data_head=data_head, para_head=para_head,
+           extra="".join(line + "\n" for line in modpara),
            spgaussleg=spgaussleg,
            nmptrans=len(perms), sr_steps=sr_steps, sr_smp=sr_smp,
            step_dt=step_dt, warmup=warmup, interval=interval, nsample=nsample,
@@ -243,6 +253,12 @@ DPhononSigma   {sigma}
             g2 = [(i, s, j, s, k, t, l, t) for (i, j, s, k, l, t) in green2]
             _write(p("greentwo.def"), "NCisAjsCktAltDC", len(g2), g2)
             names.append(("TwoBodyG", "greentwo.def"))
+        if green2ex:
+            if not green1:
+                raise ValueError("TwoBodyGEx needs the one-body Green functions")
+            g2x = [(i, s, j, s, k, t, l, t) for (i, j, s, k, l, t) in green2ex]
+            _write(p("greentwoex.def"), "NCisAjsCktAlt", len(g2x), g2x)
+            names.append(("TwoBodyGEx", "greentwoex.def"))
 
     with open(p("namelist.def"), "w") as f:
         for kw, fn in names:
@@ -324,6 +340,11 @@ def read_measurement(workdir, nbin):
         if os.path.exists(os.path.join(workdir, "output", pattern % 1)):
             out[key] = np.array(_bins(workdir, pattern, nbin,
                                       lambda f, col=column: np.loadtxt(f, ndmin=2)[:, col]))
+    # TwoBodyGEx: one line of (real, imaginary) pairs per bin
+    pattern = "zvo_cisajscktaltex_%03d.dat"
+    if os.path.exists(os.path.join(workdir, "output", pattern % 1)):
+        raw = np.array(_bins(workdir, pattern, nbin, lambda f: np.loadtxt(f, ndmin=1)))
+        out["g2ex"], out["g2ex_imag"] = raw[:, 0::2], raw[:, 1::2]
     return out
 
 
@@ -359,3 +380,12 @@ def load_reference(name, projection=None):
     with open(os.path.join(base, result_name + "_result.json")) as f:
         result = json.load(f)
     return spec, result
+
+
+def load_green1_product(name, projection=None):
+    """P[a][b] = <G_a G_b> for the local one-body Green functions
+    G_a(x) = <Psi|c+_{i s} c_{j s}|x>/<Psi|x>, a = (s*nsite + i)*nsite + j."""
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "phonon_reference")
+    with open(os.path.join(base, "green1_product.json")) as f:
+        cases = json.load(f)["cases"]
+    return np.array(cases[name if projection is None else "{}_{}".format(name, projection)])
