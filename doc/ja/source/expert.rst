@@ -421,6 +421,8 @@
      - 出力するTwist演算子を指定します。
    * - Lattice
      - サイト番号に対するユニットセル内部座標を含めた格子ベクトルを指定します。Twist演算子計算時に使用されます。
+   * - PhononOmega, PhononFT, PhononCoeff, EPCoupling, PhononShift, ElePhProj, ElePhProjAux, XiNj, XiXj, InPhononCoeff, InElePhProj
+     - 電子–格子結合（Holstein 型）の模型、変分パラメータ、測定する物理量、初期値を指定します。書式は :ref:`electronphonon` を参照してください。
 
 ModParaファイル (modpara.def)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1390,6 +1392,13 @@ ModParaファイル (modpara.def)
    **形式 :** int型 (デフォルト値=0)
 
    **説明 :** RBMの隠れ層にあるニューロン数 :math:`N_{\rm General RBM}` を指定する整数。
+
+-  ``DPhononSigma``
+
+   **形式 :** double型 (デフォルト値=1.5)
+
+   **説明 :** 電子–格子結合の計算で、振動子の座標を更新するときの提案の幅。
+   ``PhononOmega`` を指定したときだけ使われます。詳細は :ref:`electronphonon` を参照してください。
 
 UpdateWeight指定ファイル(updateweight.def)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
