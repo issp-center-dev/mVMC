@@ -71,6 +71,9 @@ double complex GreenFunc1(const int ri, const int rj, const int s, const double 
   z = ProjRatio(projCntNew,eleProjCnt);
   }
 
+  /* electron-phonon factor: the electron moves from rj to ri */
+  if (PhGreenV != NULL) z *= exp(PhGreenV[ri] - PhGreenV[rj]);
+
   /* calculate Pfaffian */
   CalculateNewPfM(mj, s, pfMNew, eleIdx, 0, NQPFull);
   z *= CalculateIP_fcmp(pfMNew, 0, NQPFull, MPI_COMM_SELF);
@@ -174,6 +177,11 @@ double complex GreenFunc2(const int ri, const int rj, const int rk, const int rl
   z = ProjRatio(projCntNew,eleProjCnt);
   if (FlagRBM) {
     z *= RBMRatio(rbmCntNew,rbmCnt);
+  }
+
+  /* electron-phonon factor: electrons move from rl to rk and from rj to ri */
+  if (PhGreenV != NULL) {
+    z *= exp(PhGreenV[rk] - PhGreenV[rl] + PhGreenV[ri] - PhGreenV[rj]);
   }
 
   /* calculate Pfaffian */

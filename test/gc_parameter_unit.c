@@ -14,6 +14,11 @@
 void BFInitParameters(void) {}
 void BFRefreshRealLookupTables(void) {}
 
+/* parameter.c calls the phonon hooks; phonons are off in this test */
+#include "phonon_mvmc.h"
+void PhononInitParameter(void) {}
+void PhononSyncParameter(MPI_Comm comm) { (void)comm; }
+
 #include "../src/mVMC/parameter.c"
 
 #define PROJECTION_COUNT 18

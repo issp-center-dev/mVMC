@@ -93,6 +93,11 @@ void OutputTime(int step) {
       fprintf(FileTime, "%05d  %.5lf %.5lf %.5lf %-8d %-8d  %-8d: %s", step, pHop,pEx,pLSF,
               Counter[0], Counter[2],Counter[4], ctime(&tx));
     }
+    if(NPhononMode>0) {
+      fprintf(FileTime, "       phonon: acc %.5lf n %lld node %lld nonfinite %lld\n",
+              (PhCounter[0] == 0) ? 0.0 : (double)PhCounter[1] / (double)PhCounter[0],
+              PhCounter[0], PhCounter[2], PhCounter[3]);
+    }
   }
 }
 

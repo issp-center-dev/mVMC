@@ -28,6 +28,8 @@ set(SOURCES_vmcmain
         power_lanczos_independent_driver.c
         physcal_lanczos.c physcal_lanczos2.c
         lanczos2_contract.c splitloop.c near_zero_guide.c
+        phonon.c phonon_projection.c phonon_update.c phonon_calham.c
+        phonon_calgrn.c
         version.c
  )
 

@@ -345,6 +345,7 @@ size_t WeightAverageGreenFunc(MPI_Comm comm) {
   n = NCisAjs+NCisAjsCktAlt+NCisAjsCktAltDC+NTwist;
   vec = PhysCisAjs;
   weightAverageReduce_fcmp(n,vec,comm);
+  PhononWeightAverage(comm);
 
   if (NNBodyG > 0) {
     vec = PhysNBodyG;

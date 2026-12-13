@@ -1088,6 +1088,18 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
             }
             break;
 
+          case KWPhononOmega:
+          case KWPhononFT:
+          case KWPhononCoeff:
+          case KWEPCoupling:
+          case KWPhononShift:
+          case KWElePhProj:
+          case KWElePhProjAux:
+          case KWXiNj:
+          case KWXiXj:
+            cerr = PhononReadDefCount(iKWidx, fp);
+            break;
+
           default:
             cerr = "";
             break;
@@ -1563,6 +1575,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
       }
     }
 
+    if (PhononFinishCounts(bufInt[IdxNsite]) != 0) info = 1;
   }//rank 0
 
   if (rank == 0) {
@@ -1656,6 +1669,9 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
   MPI_Bcast(CDataFileHead, nBufChar, MPI_CHAR, 0, comm);
   MPI_Bcast(CParaFileHead, nBufChar, MPI_CHAR, 0, comm);
 #endif /* _mpi_use */
+  /* Also without MPI: this sets the number of phonon parameters, which
+   * enters NPara and the size of OptFlag below. */
+  PhononBcastCounts(comm);
 
   Counter_max = FlagUpdateWeight ? 8 : 6;
 
@@ -2132,7 +2148,8 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
      * long long before narrowing to int. */
     const long long nParaWide = (long long)NProj + (long long)NSlater +
                                 (long long)NOptTrans + (long long)NProjBF +
-                                (long long)NRBM * (long long)FlagRBM;
+                                (long long)NRBM * (long long)FlagRBM +
+                                (long long)NPhononPara;
     if (NProj < 0 || NSlater < 0 || NOptTrans < 0 || NProjBF < 0 ||
         nParaWide < 0 || nParaWide > (long long)(INT_MAX / 2 - 1)) {
       if (rank == 0) {
@@ -2151,6 +2168,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
                          &NQPFull) != 0) {
     MPI_Abort(comm, EXIT_FAILURE);
   }
+  if (PhononCheckSupported(rank) != 0) MPI_Abort(comm, EXIT_FAILURE);
   SROptSize = NPara + 1;
 
   {
@@ -2401,6 +2419,13 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
   char updateWeightError[512];
 
   MPI_Comm_rank(comm, &rank);
+
+  if (PhononAllocDef() != 0) {
+    if (rank == 0) {
+      fprintf(stderr, "Error: memory allocation for the phonon definitions failed.\n");
+    }
+    MPI_Abort(comm, EXIT_FAILURE);
+  }
 
   if (rank == 0) {
     for (iKWidx = KWLocSpin; iKWidx < KWIdxInt_end; iKWidx++) {
@@ -2732,12 +2757,25 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
           }
           break;
 
+        case KWPhononOmega:
+        case KWPhononFT:
+        case KWPhononCoeff:
+        case KWEPCoupling:
+        case KWPhononShift:
+        case KWElePhProj:
+        case KWElePhProjAux:
+        case KWXiNj:
+        case KWXiXj:
+          if (PhononReadDef(iKWidx, fp, defname, OptFlag, &count_idx) != 0) info = 1;
+          break;
+
         default:
           break;
       }
       fclose(fp);
     }
 
+    if (PhononFinishDef() != 0) info = 1;
     if (count_idx != NPara) {
       fprintf(stdout, "count_idx=%d, NPara=%d\n", count_idx, NPara);
       fprintf(stderr, "error: OptFlag is incomplete.\n");
@@ -2799,6 +2837,11 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
   MPI_Bcast(&info, 1, MPI_INT, 0, comm);
 #endif
   if (info != 0) return info;
+
+  if (PhononBcastDef(comm) != 0) {
+    if (rank == 0) fprintf(stderr, "Error: failed to build the phonon model.\n");
+    MPI_Abort(comm, EXIT_FAILURE);
+  }
 
   if (FlagOptTrans <= 0) { // initialization of QPOptTrans
     ParaQPOptTrans[0] = 1.0;
@@ -3813,6 +3856,13 @@ int GetInfoFromModPara(int *bufInt, double *bufDouble) {
               bufInt[IdxSROptItrSmp] = (int) dtmp;
             } else if (CheckWords(ctmp, "DLanczosGuideEps") == 0) {
               bufDouble[IdxLanczosGuideEps] = (double) dtmp;
+            } else if (CheckWords(ctmp, "DPhononSigma") == 0) {
+              /* the whole token must be a number: "1.5D-1" is not 1.5 */
+              if (valueEnd == valueText || *valueEnd != '\0') {
+                fprintf(stderr, "Error: DPhononSigma has an invalid value '%s'.\n", valueText);
+                return ReadDefFileError(defname);
+              }
+              DPhononSigma = (double) dtmp;
             } else if (CheckWords(ctmp, "DSROptRedCut") == 0) {
               bufDouble[IdxSROptRedCut] = (double) dtmp;
             } else if (CheckWords(ctmp, "DSROptStaDel") == 0) {

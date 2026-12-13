@@ -1401,6 +1401,9 @@ int VMCParaOpt(MPI_Comm comm_parent, MPI_Comm comm_child1, MPI_Comm comm_child2)
       WeightAverageSROpt(comm_parent);
     }
     DumpGCSROpt(step, rank);
+#ifdef MVMC_ENABLE_FAULT_INJECTION
+    PhononDumpSROpt(step, rank);
+#endif
     StopTimer(25);
     ReduceCounter(comm_child2);
     StopTimer(21);
@@ -1669,6 +1672,8 @@ static void outputData(size_t lanczosSampleCount) {
   }
 
   if (NVMCCalMode == 1) {
+    /* zvo_phonon_x.dat, zvo_xinj.dat, zvo_xixj.dat */
+    PhononOutputData();
     /* zvo_cisajs.dat */
     if (NCisAjs > 0) {
       for (i = 0; i < NCisAjs; i++)

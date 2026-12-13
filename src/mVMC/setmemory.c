@@ -514,6 +514,7 @@ void SetMemory(MPI_Comm comm) {
   logSqPfFullSlater = (double *)GCCheckedMalloc(
       GCCheckedMulSize(sizeof(double), nsample), "logSqPfFullSlater");
   BFAllocRuntime(comm);
+  PhononAllocRuntime(comm);
   bfWorkIntCount = BFWorkIntCount();
   nbfwork = GCNonnegativeSize(bfWorkIntCount, "BF workspace count");
   packCount = GCCheckedAddSize(nsizeMax, nsite2);
@@ -778,6 +779,7 @@ void FreeMemory() {
     free(SlaterElm_real);
   }
   BFFreeRuntime();
+  PhononFreeRuntime();
 
   free(BurnEleIdx);
   free(TmpEleIdx);

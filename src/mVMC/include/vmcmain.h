@@ -48,6 +48,7 @@ extern void omp_set_num_threads(int);
 #include "../../sfmt/SFMT.h"
 #include "version.h"
 #include "global.h"
+#include "phonon_mvmc.h"
 #include "absolute_pfaffian.h"
 #include "update_weight.h"
 #include "pfupdate_fsz.h"
@@ -123,6 +124,8 @@ extern void omp_set_num_threads(int);
 #include "../setmemory.c"
 #include "../update_weight.c"
 #include "../readdef.c"
+#include "../phonon_readdef.c"
+#include "../phonon_mvmc.c"
 #include "../initfile.c"
 
 #include "../initial_sample.c"

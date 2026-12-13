@@ -609,6 +609,7 @@ void ReduceCounter(MPI_Comm comm) {
     for(i=0;i<n;i++) Counter[i] = recv[i];
   }
   #endif
+  PhononReduceCounter(comm);
   return;
 }
 

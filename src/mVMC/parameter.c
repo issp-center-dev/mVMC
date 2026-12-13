@@ -28,6 +28,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #include <ctype.h>
 #include "parameter.h"
 #include "backflow.h"
+#include "phonon_mvmc.h"
 #ifndef _SRC_PARAMETER
 #define _SRC_PARAMETER
 
@@ -91,6 +92,8 @@ void InitParameter() {
   for(i=0;i<NOptTrans;i++){
     OptTrans[i] = ParaQPOptTrans[i];
   }
+
+  PhononInitParameter();
 
   return;
 }
@@ -248,6 +251,7 @@ void SyncModifiedParameter(MPI_Comm comm) {
   }
 
   BFRefreshRealLookupTables();
+  PhononSyncParameter(comm);
 
   return;
 }
