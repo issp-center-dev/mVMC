@@ -9,7 +9,7 @@ The values were obtained independently of vmc.out: the four electron
 configurations are enumerated and the normal coordinates are integrated by
 Gauss-Hermite quadrature (100 points per mode; 200 points change nothing above
 1e-14). The same numbers were reproduced without derivatives or quadrature in
-the oscillator number basis. The generator is not part of this repository yet.
+the oscillator number basis. The programs are in `generator/` (see its README).
 
 - `case2a`: non-orthogonal mode transformation, different frequencies, Hermite
   expansions with nodes, asymmetric couplings and correlation factors, and a
