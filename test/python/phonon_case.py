@@ -35,8 +35,10 @@ The energy is measured from the zero-point energy of the oscillators.
 import json
 import os
 import shlex
+import shutil
 import signal
 import subprocess
+import tempfile
 
 import numpy as np
 
@@ -337,18 +339,30 @@ def run_vmc(binary, workdir, ranks=1, mpi=False, extra_env=None, timeout=1800,
     env = os.environ.copy()
     for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         env.setdefault(name, "1")
+    # Open MPI keeps a session directory and the shared-memory segment of a
+    # process in the temporary directory. A run without mpiexec leaves an empty
+    # directory behind, and a segment of 16 MB when it stops in MPI_Abort, as
+    # the rejected inputs do. Every run gets its own directory, which is
+    # removed afterwards.
+    session = tempfile.mkdtemp(prefix="mvmc")
+    env["TMPDIR"] = session
+    for component in ("sm", "vader"):
+        env["OMPI_MCA_btl_{}_backing_directory".format(component)] = session
     if extra_env:
         env.update(extra_env)
-    process = subprocess.Popen(command, cwd=workdir, env=env, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, text=True, errors="replace",
-                               start_new_session=True)
     try:
-        output, _ = process.communicate(timeout=timeout)
-        code = process.returncode
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
-        output, _ = process.communicate()
-        code = None
+        process = subprocess.Popen(command, cwd=workdir, env=env, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, errors="replace",
+                                   start_new_session=True)
+        try:
+            output, _ = process.communicate(timeout=timeout)
+            code = process.returncode
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            output, _ = process.communicate()
+            code = None
+    finally:
+        shutil.rmtree(session, ignore_errors=True)
     with open(os.path.join(workdir, "vmc.log"), "w") as f:
         f.write(output)
     return code, output
