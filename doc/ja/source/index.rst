@@ -14,6 +14,7 @@
    tutorial.rst
    standard.rst
    expert.rst
+   electronphonon.rst
    output.rst
    algorithm.rst
    appendix.rst
