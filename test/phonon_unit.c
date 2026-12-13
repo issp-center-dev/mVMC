@@ -699,6 +699,77 @@ static void testReferenceCases(void) {
   }
 }
 
+/* ---------------------------------------------------------------- */
+/* T9: repeated allocation and release, smallest and large sizes     */
+/* ---------------------------------------------------------------- */
+/* Every array is filled to its last element and the state is rebuilt, so
+ * that a memory checker reports an array that is too short or not released. */
+static void testAllocRepeat(void) {
+  enum { NS = 48, NM = 40, NMAX = 30, REPEAT = 50 };
+  static int nMaxBig[NM], eleNum[2 * NS];
+  const int nMaxOne[1] = {1};
+  double sum = 0.0;
+  int rep, i, k, ok = 1;
+
+  for (k = 0; k < NM; k++) nMaxBig[k] = 1 + (k * 7) % NMAX;
+  for (i = 0; i < 2 * NS; i++) eleNum[i] = ((i * 5) % 3 == 0);
+  for (rep = 0; rep < REPEAT && ok; rep++) {
+    const int big = rep % 2;
+    const int nSite = big ? NS : 1, nMode = big ? NM : 1;
+    const int nAlpha = big ? NS * NM : 0, nBeta = big ? NM : 0;
+    const int nCoupling = big ? NS * NM : 0;
+    PhononModel m;
+    PhononState s, t;
+
+    if (PhononModelAlloc(&m, nSite, nMode, big ? nMaxBig : nMaxOne, nAlpha,
+                         nBeta, nCoupling) != 0) {
+      ok = 0;
+      break;
+    }
+    if (PhononStateAlloc(&m, &s) != 0) {
+      PhononModelFree(&m);
+      ok = 0;
+      break;
+    }
+    if (PhononStateAlloc(&m, &t) != 0) {
+      PhononStateFree(&s);
+      PhononModelFree(&m);
+      ok = 0;
+      break;
+    }
+    for (k = 0; k < nMode; k++) {
+      m.omega[k] = 1.0 + 0.01 * k;
+      m.shift[k] = 0.001 * k;
+      m.betaIdx[k] = big ? k : -1;
+      for (i = 0; i < nMode; i++) {
+        m.ft[k * nMode + i] = (i == k) ? 1.0 : 0.01 / (1 + i + k);
+      }
+    }
+    for (i = 0; i < nSite * nMode; i++) m.alphaIdx[i] = big ? i : -1;
+    for (i = 0; i < nAlpha; i++) m.alpha[i] = 1e-3 * ((i % 7) - 3);
+    for (i = 0; i < nBeta; i++) m.beta[i] = 1e-3 * i;
+    for (i = 0; i < nCoupling; i++) {
+      m.couplingDisp[i] = i % nMode;
+      m.couplingSite[i] = i / nMode;
+      m.couplingVal[i] = 0.01;
+    }
+    for (i = 0; i < m.nCoeff; i++) m.coeff[i] = 1.0 / (1 + i % 5);
+    PhononModelRefresh(&m);
+    for (k = 0; k < nMode; k++) {
+      s.q[k] = 0.1 * (k % 5) - 0.23;
+      t.q[k] = -s.q[k];
+    }
+    PhononStateRebuild(&m, eleNum, &s);
+    PhononStateRebuild(&m, eleNum, &t);
+    sum += PhononLocalEnergy(&m, eleNum, &s, NULL) + t.x[nMode - 1] +
+           t.herm[m.nCoeff - 1] + s.v[nSite - 1];
+    PhononStateFree(&t);
+    PhononStateFree(&s);
+    PhononModelFree(&m);
+  }
+  check(ok && isfinite(sum), "repeated allocation and release", sum, sum);
+}
+
 int main(void) {
   printf("phonon unit tests\n");
   testReferenceCases();
@@ -709,6 +780,7 @@ int main(void) {
   testLocalEnergyFD();
   testMeasure();
   testAllocGuards();
+  testAllocRepeat();
   printf("%d checks, %d failed\n", nCheck, nFail);
   return nFail == 0 ? 0 : 1;
 }

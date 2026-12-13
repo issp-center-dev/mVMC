@@ -9,6 +9,8 @@
   omp       the same samples evaluated with 1 and 4 OpenMP threads agree
   width     a strongly displaced oscillator is sampled correctly for several
             proposal widths, and a width that cannot reach it is rejected
+  inpara    InPhononCoeff and InElePhProj place the initial values like the
+            full parameter file, and read the block files of an optimization
 
 The exact values of "measure" and "sr" come from an independent evaluation of
 the same wave function (phonon_reference/). The statistical tests use many
@@ -88,13 +90,18 @@ def read_finite_measurement(workdir, nbin):
 # ----------------------------------------------------------------------
 # exact
 # ----------------------------------------------------------------------
-def check_exact(ctx, name, spec, energy, x_ref=None):
+def check_exact(ctx, name, spec, energy, x_ref=None, in_files=False):
+    """in_files: give the parameters by In* files (rows in decreasing order of
+    the index) instead of the full parameter file."""
     nsample, nbin, warmup, interval = 400, 3, 40, 1
     nm = len(spec["omega"])
     wd = ctx.workdir(name)
     pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=warmup,
                    interval=interval, seed=ctx.seed, nsplit=ctx.nsplit)
-    ctx.run_ok(wd)
+    if in_files:
+        os.remove(os.path.join(wd, "initial.def"))
+        pc.write_in_files(spec, wd, reverse=True)
+    ctx.run_ok(wd, initial=None if in_files else "initial.def")
     m = read_finite_measurement(wd, nbin)
     dev = np.abs(m["E"] - energy).max()
     var = np.abs(m["E2"] - m["E"] ** 2).max()
@@ -173,6 +180,55 @@ def both(*mutators):
     return mutate
 
 
+def add_keyword(keyword, filename):
+    def mutate(wd):
+        with open(os.path.join(wd, "namelist.def"), "a") as f:
+            f.write("{:>16}  {}\n".format(keyword, filename))
+    return mutate
+
+
+def text_file(keyword, filename, text):
+    """A file with the given content, listed under the keyword."""
+    def mutate(wd):
+        with open(os.path.join(wd, filename), "w") as f:
+            f.write(text)
+        add_keyword(keyword, filename)(wd)
+    return mutate
+
+
+def in_file(keyword, rows, count=None):
+    """An In* file with the given data rows; count is the number in the header
+    (default: the number of rows)."""
+    filename, label = pc.IN_FILES[keyword]
+
+    def mutate(wd):
+        pc._write(os.path.join(wd, filename), label, len(rows) if count is None else count,
+                  [(row,) for row in rows])
+        add_keyword(keyword, filename)(wd)
+    return mutate
+
+
+def keep_fields(filename, count):
+    """Keep the first count whitespace-separated fields of a one-record file."""
+    def mutate(wd):
+        path = os.path.join(wd, filename)
+        with open(path) as f:
+            fields = f.read().split()
+        with open(path, "w") as f:
+            f.write(" ".join(fields[:count]) + "\n")
+    return mutate
+
+
+def remove_file(filename):
+    return lambda wd: os.remove(os.path.join(wd, filename))
+
+
+FIVE_LINES = "====\n{} {}\n====\n====\n====\n"
+# valid rows for case2b: 2 modes with 2 coefficients each, 4 alpha and 2 beta
+COEFF_ROWS = ["0 1.0 0.0", "1 0.2 0.0", "2 1.0 0.0", "3 -0.1 0.0"]
+PROJ_ROWS = ["{} {} 0.0".format(i, 0.05 * (i + 1)) for i in range(6)]
+
+
 UNSUPPORTED = "electron-phonon coupling does not support"
 
 # (name, mutation, expected text[, command-line options]).
@@ -213,6 +269,17 @@ INPUT_CASES = [
      "NGrandCanonical=1 requires complex variational parameters"),
     ("ls_trans", add_file("LsTrans", "lstrans.def", "NLsTrans", 1, [(0, 0, 1, 0, 1.0, 0.0)]),
      "LsTrans/LsInterAll requires"),
+    ("anomalous_g", text_file("AnomalousG", "anomalousg.def",
+                              "====\nNAnomalousG 1\n====\n====\n====\n0 0 1 1\n"),
+     "AnomalousTerm/AnomalousG requires NGrandCanonical=1"),
+    ("anomalous_term", text_file("AnomalousTerm", "anomalousterm.def",
+                                 "====\nNAnomalousTerm 1\n====\n====\n====\n0 0 1 1 0.5 0.0\n"),
+     "AnomalousTerm/AnomalousG requires NGrandCanonical=1"),
+    # with complex parameters the grand-canonical input reaches the phonon check
+    ("grand_canonical_complex", both(sub("modpara.def", r"NLanczosMode   0",
+                                         "NLanczosMode   0\nNGrandCanonical 1"),
+                                     sub("orbitalidx.def", r"ComplexType 0", "ComplexType 1")),
+     UNSUPPORTED + " NGrandCanonical"),
     # required files and ModPara
     ("no_omega", drop_keyword("PhononOmega"), "is given without PhononOmega"),
     ("no_ft", drop_keyword("PhononFT"), "PhononOmega requires PhononFT and PhononCoeff"),
@@ -298,6 +365,111 @@ INPUT_CASES = [
      "is not a finite real number"),
     ("initial_truncated", sub("initial.def", r" \S+ 0\.0 0\.0\n\Z", "\n"),
      "incomplete restart record"),
+    # the full parameter file of the same model without phonons (4 orbital parameters)
+    ("initial_electron_only", keep_fields("initial.def", 6 + 3 * 4), "incomplete restart record"),
+    ("initial_extra", sub("initial.def", r"\n\Z", " 0.0 0.0 0.0\n"),
+     "extra fields after a complete restart record"),
+    ("initial_nan", sub("initial.def", r"\S+ 0\.0 0\.0\n\Z", "nan 0.0 0.0\n"),
+     "nonfinite value"),
+    ("initial_no_file", remove_file("initial.def"), "No such file or directory"),
+    # InPhononCoeff: missing, cut short, wrong count
+    ("in_coeff_no_file", add_keyword("InPhononCoeff", "missing.def"), "Broken file or Not exist"),
+    ("in_coeff_empty_file", text_file("InPhononCoeff", "inphononcoeff.def", ""),
+     "Broken file or Not exist"),
+    ("in_coeff_short_header", text_file("InPhononCoeff", "inphononcoeff.def",
+                                        "====\nNPhononCoeff 4\n"), "Broken file or Not exist"),
+    ("in_coeff_truncated", in_file("InPhononCoeff", COEFF_ROWS[:3], count=4),
+     "the file ended before this row"),
+    ("in_coeff_cut_row", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["3 -0.1"]),
+     "expected 1 integer and 2 real"),
+    ("in_coeff_count_small", in_file("InPhononCoeff", COEFF_ROWS[:3]),
+     "InPhononCoeff must list all 4 coefficients"),
+    ("in_coeff_count_large", in_file("InPhononCoeff", COEFF_ROWS + ["4 0.0 0.0"]),
+     "InPhononCoeff must list all 4 coefficients"),
+    ("in_coeff_count_negative", in_file("InPhononCoeff", COEFF_ROWS, count=-4),
+     "the count of InPhononCoeff must not be negative"),
+    ("in_coeff_extra_row", in_file("InPhononCoeff", COEFF_ROWS + ["0 1.0 0.0"], count=4),
+     "rows after the last expected one"),
+    # InPhononCoeff: rows
+    ("in_coeff_index_range", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["4 -0.1 0.0"]),
+     "the parameter index is out of range"),
+    ("in_coeff_index_negative", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["-1 -0.1 0.0"]),
+     "the parameter index is out of range"),
+    ("in_coeff_index_twice", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["2 -0.1 0.0"]),
+     "the parameter index is given twice"),
+    ("in_coeff_index_fraction", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["3.0 -0.1 0.0"]),
+     "expected 1 integer and 2 real"),
+    ("in_coeff_imaginary", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["3 -0.1 0.5"]),
+     "the imaginary part must be zero"),
+    ("in_coeff_nan", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["3 nan 0.0"]),
+     "expected 1 integer and 2 real"),
+    ("in_coeff_inf", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["3 -inf 0.0"]),
+     "expected 1 integer and 2 real"),
+    ("in_coeff_overflow", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["3 1e999 0.0"]),
+     "expected 1 integer and 2 real"),
+    ("in_coeff_text", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["3 abc 0.0"]),
+     "expected 1 integer and 2 real"),
+    ("in_coeff_extra_column", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["3 -0.1 0.0 0.0"]),
+     "expected 1 integer and 2 real"),
+    ("in_coeff_long_line", in_file("InPhononCoeff", COEFF_ROWS[:3] + ["3 -0.1 0.0" + " " * 600]),
+     "the line is too long"),
+    ("in_coeff_zero_mode", in_file("InPhononCoeff", COEFF_ROWS[:2] + ["2 0.0 0.0", "3 0.0 0.0"]),
+     "all Hermite coefficients of mode 1 are zero"),
+    ("in_coeff_without_phonons", both(drop_keyword("PhononOmega"),
+                                      in_file("InPhononCoeff", COEFF_ROWS)),
+     "InPhononCoeff is given without PhononOmega"),
+    # InElePhProj
+    ("in_proj_no_file", add_keyword("InElePhProj", "missing.def"), "Broken file or Not exist"),
+    ("in_proj_count", in_file("InElePhProj", PROJ_ROWS[:4]),
+     "InElePhProj must list all 6 parameters"),
+    ("in_proj_without_proj", both(drop_keyword("ElePhProj"), drop_keyword("ElePhProjAux"),
+                                  in_file("InElePhProj", PROJ_ROWS)),
+     "neither ElePhProj nor ElePhProjAux"),
+    ("in_proj_truncated", in_file("InElePhProj", PROJ_ROWS[:5], count=6),
+     "the file ended before this row"),
+    ("in_proj_index_twice", in_file("InElePhProj", PROJ_ROWS[:5] + ["0 0.3 0.0"]),
+     "the parameter index is given twice"),
+    ("in_proj_imaginary", in_file("InElePhProj", PROJ_ROWS[:5] + ["5 0.3 1e-300"]),
+     "the imaginary part must be zero"),
+    ("in_proj_nan", in_file("InElePhProj", PROJ_ROWS[:5] + ["5 nan 0.0"]),
+     "expected 1 integer and 2 real"),
+    # further settings outside the supported range; nbody_interall, update_weight,
+    # ls_interall and lanczos_guide are stopped by checks that exist without phonons
+    ("twist", both(text_file("Lattice", "lattice.def",
+                             "----\nNLattice 2 1 1 1\n----\ni_x_y_z_orb\n----\n"
+                             "0 0 0 0 0\n1 1 0 0 0\n"),
+                   text_file("Twist", "twist.def",
+                             "----\nNTwist 1\n----\nidx_site_s_x_y_z\n----\n"
+                             "0 0 0 0.5 0.0 0.0\n0 1 0 0.5 0.0 0.0\n")),
+     UNSUPPORTED + " Twist"),
+    ("nbody_interall", text_file("NBodyInterAll", "nbodyinterall.def",
+                                 FIVE_LINES.format("NNBodyInterAll", 1) + "1 0 0 0 0 0.5 0.0\n"),
+     "NBodyInterAll requires complex variational parameters"),
+    ("nbody_g", text_file("NBodyG", "nbodyg.def",
+                          FIVE_LINES.format("NNBodyG", 1) + "1 0 0 0 0\n"),
+     UNSUPPORTED + " NBodyG"),
+    ("update_weight", text_file("InUpdateWeight", "updateweight.def",
+                                FIVE_LINES.format("NUpdateWeight", 3) +
+                                "Exchange 1.0\nLocalSpinFlip 1.0\nPairSpinFlip 1.0\n"),
+     "InUpdateWeight currently requires NExUpdatePath=2"),
+    ("ls_interall", add_file("LsInterAll", "lsinterall.def", "NLsInterAll", 1,
+                             [(0, 0, 0, 0, 1, 1, 1, 1, 0.5, 0.0)]), "LsTrans/LsInterAll requires"),
+    ("lanczos_guide", sub("modpara.def", r"NLanczosMode   0",
+                          "NLanczosMode   0\nDLanczosGuideEps 0.1"), "DLanczosGuideEps > 0 requires"),
+    ("cal_mode_2", sub("modpara.def", r"NVMCCalMode\s+1", "NVMCCalMode 2"),
+     UNSUPPORTED + " NVMCCalMode"),
+    ("interval_overflow", sub("modpara.def", r"NVMCInterval\s+\d+", "NVMCInterval 2000000000"),
+     "NVMCInterval times the number of modes overflows"),
+    ("complex_trans", sub("trans.def", r"^(0 0 1 0 \S+) \S+", r"\1 0.5"),
+     "has an imaginary coefficient"),
+    ("omega_count_huge", sub("phononomega.def", r"NPhononMode 2", "NPhononMode 40000"),
+     "the number of phonon modes"),
+    ("omega_missing_column", sub("phononomega.def", r"^0 \S+", "0"),
+     "expected 1 integer and 1 real"),
+    # keywords of the old code that are not implemented
+    ("keyword_offdiag", add_keyword("OffDiagEPCoupling", "epcoupling.def"),
+     "Wrong keywords 'OffDiagEPCoupling'"),
+    ("keyword_proj2", add_keyword("ElePhProj2", "elephproj.def"), "Wrong keywords 'ElePhProj2'"),
 ]
 
 
@@ -305,6 +477,11 @@ def test_input(ctx):
     spec, _ = pc.load_reference("case2b")
     wd = ctx.workdir("baseline")
     pc.write_input(spec, wd, mode=1, nsample=100, nbin=1, warmup=10, seed=ctx.seed)
+    ctx.run_ok(wd, timeout=120)
+    # the In* rows that the cases below modify are accepted as they are
+    wd = ctx.workdir("baseline_in")
+    pc.write_input(spec, wd, mode=1, nsample=100, nbin=1, warmup=10, seed=ctx.seed)
+    both(in_file("InPhononCoeff", COEFF_ROWS), in_file("InElePhProj", PROJ_ROWS))(wd)
     ctx.run_ok(wd, timeout=120)
     failures = []
     for case in INPUT_CASES:
@@ -766,6 +943,173 @@ def test_io(ctx):
 
 
 # ----------------------------------------------------------------------
+# inpara
+# ----------------------------------------------------------------------
+def same_outputs(label, wd_a, wd_b):
+    """Both runs wrote the same result files with the same bytes."""
+    files = output_files(wd_a)
+    if output_files(wd_b) != files:
+        raise AssertionError("{}: the two runs wrote different sets of files:\n{}\n{}".format(
+            label, files, output_files(wd_b)))
+    for name in files:
+        same_bytes(label, os.path.join(wd_a, "output", name), os.path.join(wd_b, "output", name))
+    return len(files)
+
+
+def test_inpara(ctx):
+    """InPhononCoeff and InElePhProj: initial values of the phonon parameters
+    in the format of the block files that an optimization writes."""
+    nbin = 2
+    ones = [[1.0, 1.0], [1.0, 1.0]]
+
+    # 1. Eigenstates whose parameters are given by In* files only. The default
+    #    parameters (c_0 = 1, alpha = beta = 0) give another energy or no
+    #    eigenstate, and so does a value stored at a wrong index.
+    spec = dict(nsite=2, hop=OPEN2, U=[0.0, 0.0], omega=[0.7, 1.3],
+                T=[[0.8, -0.5], [0.3, 1.1]], g=[[0.0, 0.0], [0.0, 0.0]], s=[0.0, 0.0],
+                c=[[0.0, 1.0], [0.0, 0.0, 1.0]], alpha=None, beta=None, F=ones)
+    check_exact(ctx, "in_excited_oscillators", spec, -2.0 + 0.7 + 2.0 * 1.3, in_files=True)
+    # one mode, x = 1.5 q, force 0.15 on q: T (2 alpha + beta) = -0.15/omega
+    base = dict(nsite=2, hop=OPEN2, U=[0.0, 0.0], omega=[0.8], T=[[1.5]],
+                g=[[0.3, 0.3]], s=[0.5], c=[[1.0, 0.0]], F=ones)
+    for name, alpha, beta in (("in_alpha_and_beta", [[-0.2], [-0.2]], [0.275]),
+                              ("in_alpha_only", [[-0.0625], [-0.0625]], None),
+                              ("in_beta_only", None, [-0.125])):
+        check_exact(ctx, name, dict(base, alpha=alpha, beta=beta), -2.0 - 0.15 ** 2 / 1.6,
+                    x_ref=[-1.5 * 0.15 / 0.8], in_files=True)
+
+    # 2. The same measurement with the parameters from the full file, from In*
+    #    files for all blocks, and from the full file with one phonon block
+    #    replaced by its In* file.
+    for case, extra in (("case2a", {}), ("case4e", dict(expath=1))):
+        spec, _ = pc.load_reference(case)
+        ns, nm = spec["nsite"], len(spec["omega"])
+        wrong_c = dict(spec, c=[[1.0] + [0.25] * (len(ck) - 1) for ck in spec["c"]])
+        wrong_p = dict(spec, alpha=[[0.05 * (i + r + 1) for r in range(nm)] for i in range(ns)],
+                       beta=[-0.07 * (r + 1) for r in range(nm)])
+
+        def measure(name, prepare=None, initial="initial.def"):
+            wd = ctx.workdir("{}_{}".format(case, name))
+            pc.write_input(spec, wd, mode=1, nsample=1000, nbin=nbin, warmup=100,
+                           seed=ctx.seed, **extra)
+            if prepare is not None:
+                prepare(wd)
+            ctx.run_ok(wd, initial=initial)
+            return wd
+
+        def coeff_only(wd):
+            pc.write_initial(wrong_c, os.path.join(wd, "initial.def"))
+            pc.write_in_files(spec, wd, keywords=["InPhononCoeff"], reverse=True)
+
+        def proj_only(wd):
+            pc.write_initial(wrong_p, os.path.join(wd, "initial.def"))
+            pc.write_in_files(spec, wd, keywords=["InElePhProj"])
+
+        whole = measure("whole")
+        count = same_outputs(case, whole, measure(
+            "blocks", lambda wd: pc.write_in_files(spec, wd, reverse=True), initial=None))
+        same_outputs(case, whole, measure("coeff_only", coeff_only))
+        same_outputs(case, whole, measure("proj_only", proj_only))
+        # the replaced values matter: without the In* file the result changes
+        for name, wrong in (("wrong_coeff", wrong_c), ("wrong_proj", wrong_p)):
+            wd = measure(name, lambda wd, w=wrong: pc.write_initial(w, os.path.join(wd, "initial.def")))
+            with open(os.path.join(wd, "output", "zvo_out_001.dat"), "rb") as fa, \
+                    open(os.path.join(whole, "output", "zvo_out_001.dat"), "rb") as fb:
+                if fa.read() == fb.read():
+                    raise AssertionError("{} {}: the changed parameters had no effect".format(
+                        case, name))
+        print("  {:8s} {} result files equal for the full file, In* files for all blocks, "
+              "and a single In* phonon block over the full file".format(case, count))
+
+    # 3. Round trip: the block files of an optimization, read as In* files,
+    #    give the same measurement as its full parameter file. Without alpha and
+    #    beta no file of the electron-phonon factor is written.
+    for case, extra, with_proj in (("case4e", dict(expath=1), True), ("case2a", {}, False)):
+        spec, _ = pc.load_reference(case)
+        if not with_proj:
+            spec = dict(spec, alpha=None, beta=None)
+        lay = pc.parameter_layout(spec)
+        wd_opt = ctx.workdir("{}_optimize".format(case))
+        pc.write_input(spec, wd_opt, mode=0, nsample=1000, warmup=100, seed=ctx.seed + 1,
+                       sr_steps=3, sr_smp=3, opt_proj=[1] * lay["nproj"],
+                       opt_orbital=[1] * lay["norbital"],
+                       opt_coeff=[0 if n == 0 else 1 for ck in spec["c"] for n in range(len(ck))],
+                       opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"], **extra)
+        ctx.run_ok(wd_opt)
+        blocks = [("InOrbital", "zqp_orbital_opt.dat"), ("InPhononCoeff", "zqp_phonon_coeff_opt.dat")]
+        if lay["ngutz"] > 0:
+            blocks.append(("InGutzwiller", "zqp_gutzwiller_opt.dat"))
+        if lay["njast"] > 0:
+            blocks.append(("InJastrow", "zqp_jastrow_opt.dat"))
+        proj_file = os.path.join(wd_opt, "output", "zqp_eleph_proj_opt.dat")
+        if with_proj:
+            blocks.append(("InElePhProj", "zqp_eleph_proj_opt.dat"))
+        elif os.path.exists(proj_file):
+            raise AssertionError("{} was written without ElePhProj and ElePhProjAux".format(
+                proj_file))
+        source = os.path.join("..", "{}_optimize".format(case), "output")
+
+        def measure(name, in_blocks, initial):
+            wd = ctx.workdir("{}_{}".format(case, name))
+            pc.write_input(spec, wd, mode=1, nsample=1000, nbin=nbin, warmup=100,
+                           seed=ctx.seed + 2, **extra)
+            for keyword, filename in in_blocks:
+                add_keyword(keyword, os.path.join(source, filename))(wd)
+            ctx.run_ok(wd, initial=initial)
+            return wd
+
+        count = same_outputs(case + " round trip",
+                             measure("from_full", [], os.path.join(source, "zqp_opt.dat")),
+                             measure("from_blocks", blocks, None))
+        print("  {:8s} round trip: {} result files equal for zqp_opt.dat and the {} block "
+              "files ({})".format(case, count, len(blocks),
+                                  "with alpha and beta" if with_proj else "without alpha and beta"))
+
+    # 4. Start from an optimization of the same electrons without phonons: its
+    #    orbital file as InOrbital, the phonon parameters at their defaults
+    #    (c_0 = 1, alpha = beta = 0). The full file of that run cannot be used.
+    spec, _ = pc.load_reference("case2a")
+    lay = pc.parameter_layout(spec)
+    wd_el = ctx.workdir("electron_only")
+    pc.write_input(spec, wd_el, mode=0, nsample=1000, warmup=100, seed=ctx.seed + 3,
+                   sr_steps=3, sr_smp=3, opt_orbital=[1] * lay["norbital"], observables=False)
+    strip_phonons(wd_el, spec)
+    ctx.run_ok(wd_el)
+    source = os.path.join("..", "electron_only", "output")
+    with open(os.path.join(wd_el, "output", "zqp_opt.dat")) as f:
+        fields = f.read().split()
+    if len(fields) != 6 + 3 * lay["norbital"]:
+        raise AssertionError("the electron-only zqp_opt.dat has {} fields".format(len(fields)))
+    defaults = [v for ck in spec["c"] for v in [1.0] + [0.0] * (len(ck) - 1)]
+    defaults += [0.0] * (lay["nalpha"] + lay["nbeta"])
+
+    def measure(name, prepare, initial):
+        wd = ctx.workdir("migrate_{}".format(name))
+        pc.write_input(spec, wd, mode=1, nsample=1000, nbin=nbin, warmup=100, seed=ctx.seed + 4)
+        prepare(wd)
+        return wd, ctx.run(wd, initial=initial, timeout=300)
+
+    def full_with_defaults(wd):
+        with open(os.path.join(wd, "initial.def"), "w") as f:
+            f.write(" ".join(fields + ["{:.17e} 0.0 0.0".format(v) for v in defaults]) + "\n")
+
+    wd_a, (code_a, out_a) = measure(
+        "in_orbital", add_keyword("InOrbital", os.path.join(source, "zqp_orbital_opt.dat")), None)
+    wd_b, (code_b, out_b) = measure("full_file", full_with_defaults, "initial.def")
+    if code_a != 0 or code_b != 0:
+        raise AssertionError("the runs from the electron-only parameters failed:\n{}\n{}".format(
+            out_a[-1500:], out_b[-1500:]))
+    count = same_outputs("electron-only start", wd_a, wd_b)
+    _, (code, output) = measure("electron_file", lambda wd: None,
+                                os.path.join(source, "zqp_opt.dat"))
+    if code in (0, None) or "incomplete restart record" not in output:
+        raise AssertionError("the electron-only zqp_opt.dat was not rejected (exit {}):\n{}".format(
+            code, output[-1500:]))
+    print("  start from an electron-only optimization: InOrbital with default phonon "
+          "parameters gives {} equal result files; its zqp_opt.dat is rejected".format(count))
+
+
+# ----------------------------------------------------------------------
 # srcg
 # ----------------------------------------------------------------------
 def test_srcg(ctx, nsample=4000):
@@ -1155,7 +1499,7 @@ def main():
     parser.add_argument("binary")
     parser.add_argument("test", choices=("exact", "input", "measure", "sr", "single", "optimize",
                                          "omp", "width", "io", "reweight", "srcg", "split",
-                                         "multidef"))
+                                         "multidef", "inpara"))
     parser.add_argument("--mpi", action="store_true")
     parser.add_argument("--ranks", type=int, default=2)
     parser.add_argument("--nsplit", type=int, default=1,
@@ -1204,6 +1548,8 @@ def main():
             test_split(ctx)
         elif args.test == "multidef":
             test_multidef(ctx)
+        elif args.test == "inpara":
+            test_inpara(ctx)
     except AssertionError as error:
         print("FAILED: {}".format(error))
         print("working directory kept: {}".format(ctx.root))

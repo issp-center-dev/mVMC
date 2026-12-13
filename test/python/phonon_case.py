@@ -264,22 +264,62 @@ DPhononSigma   {sigma}
         for kw, fn in names:
             f.write("{:>16}  {}\n".format(kw, fn))
 
-    para = []
-    if lay["ngutz"] > 0:
-        para += [float(v) for v in spec["gutzwiller"]["value"]]
-    if lay["njast"] > 0:
-        para += [float(v) for v in spec["jastrow"]["value"]]
-    para += [float(spec["F"][i][j]) for i in range(ns) for j in range(ns)]
-    para += [float(v) for ck in c for v in ck]
-    if has_alpha:
-        para += [float(spec["alpha"][i][r]) for i in range(ns) for r in range(nm)]
-    if has_beta:
-        para += [float(spec["beta"][r]) for r in range(nm)]
-    with open(p("initial.def"), "w") as f:
-        # two energy triplets, then (real, imaginary, uncertainty) per parameter
+    write_initial(spec, p("initial.def"))
+    return lay
+
+
+# In* keyword of each parameter block: (file name, label of the header)
+IN_FILES = {"InGutzwiller": ("ingutzwiller.def", "NGutzwillerIdx"),
+            "InJastrow": ("injastrow.def", "NJastrowIdx"),
+            "InOrbital": ("inorbital.def", "NOrbitalIdx"),
+            "InPhononCoeff": ("inphononcoeff.def", "NPhononCoeff"),
+            "InElePhProj": ("inelephproj.def", "NElePhProj")}
+
+
+def block_values(spec):
+    """Values of the variational parameters per block, in the order of the
+    restart file. The keys are the In* keywords; InElePhProj holds the
+    ElePhProj parameters followed by the ElePhProjAux parameters."""
+    ns, nm = spec["nsite"], len(spec["omega"])
+    blocks = {}
+    if spec.get("gutzwiller"):
+        blocks["InGutzwiller"] = [float(v) for v in spec["gutzwiller"]["value"]]
+    if spec.get("jastrow"):
+        blocks["InJastrow"] = [float(v) for v in spec["jastrow"]["value"]]
+    blocks["InOrbital"] = [float(spec["F"][i][j]) for i in range(ns) for j in range(ns)]
+    blocks["InPhononCoeff"] = [float(v) for ck in spec["c"] for v in ck]
+    proj = []
+    if spec.get("alpha") is not None:
+        proj += [float(spec["alpha"][i][r]) for i in range(ns) for r in range(nm)]
+    if spec.get("beta") is not None:
+        proj += [float(spec["beta"][r]) for r in range(nm)]
+    if proj:
+        blocks["InElePhProj"] = proj
+    return blocks
+
+
+def write_initial(spec, path):
+    """Full parameter file: two energy triplets, then (real, imaginary,
+    uncertainty) per parameter."""
+    para = [v for values in block_values(spec).values() for v in values]
+    with open(path, "w") as f:
         f.write("0.0 0.0 0.0 0.0 0.0 0.0 ")
         f.write(" ".join("{:.17e} 0.0 0.0".format(v) for v in para) + "\n")
-    return lay
+
+
+def write_in_files(spec, workdir, keywords=None, reverse=False):
+    """Write the parameters of the spec as "idx real imag" files and add
+    their In* keywords to namelist.def. keywords: the blocks to write
+    (default: all blocks of the spec). reverse: rows in decreasing order of
+    the index."""
+    blocks = block_values(spec)
+    for keyword in (keywords if keywords is not None else list(blocks)):
+        filename, label = IN_FILES[keyword]
+        rows = [(i, "{:.17e}".format(v), "0.0") for i, v in enumerate(blocks[keyword])]
+        _write(os.path.join(workdir, filename), label, len(rows),
+               rows[::-1] if reverse else rows)
+        with open(os.path.join(workdir, "namelist.def"), "a") as f:
+            f.write("{:>16}  {}\n".format(keyword, filename))
 
 
 def run_vmc(binary, workdir, ranks=1, mpi=False, extra_env=None, timeout=1800,

@@ -85,6 +85,7 @@ int PhononReadDef(int iKWidx, FILE *fp, const char *defname, int *optFlag,
                   int *countIdx);
 int PhononFinishDef(void);
 int PhononBcastDef(MPI_Comm comm);
+int PhononReadInput(int iKWidx, FILE *fp, const char *defname, int headerCount);
 
 /* phonon_mvmc.c */
 void PhononAllocRuntime(MPI_Comm comm);
