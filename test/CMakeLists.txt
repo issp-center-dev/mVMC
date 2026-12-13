@@ -26,6 +26,18 @@ add_executable(backflow_acceptance_unit backflow_acceptance_unit.c)
 target_link_libraries(backflow_acceptance_unit m)
 add_test(NAME BackFlow_Log_Acceptance_Unit COMMAND backflow_acceptance_unit)
 
+# Electron-phonon numerical functions; they do not use the mVMC globals.
+add_executable(phonon_unit phonon_unit.c
+    ${CMAKE_SOURCE_DIR}/src/mVMC/phonon.c
+    ${CMAKE_SOURCE_DIR}/src/mVMC/phonon_projection.c
+    ${CMAKE_SOURCE_DIR}/src/mVMC/phonon_update.c
+    ${CMAKE_SOURCE_DIR}/src/mVMC/phonon_calham.c
+    ${CMAKE_SOURCE_DIR}/src/mVMC/phonon_calgrn.c)
+target_include_directories(phonon_unit PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/mVMC/include)
+target_link_libraries(phonon_unit m)
+add_test(NAME Phonon_Unit COMMAND phonon_unit)
+
 foreach(datafile ${DATA_FILES})
     configure_file(${datafile} ${CMAKE_BINARY_DIR}/test/ COPYONLY)
 endforeach()
