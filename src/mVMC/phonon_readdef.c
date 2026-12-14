@@ -418,7 +418,9 @@ int PhononCheckSupported(int rank) {
     /* setmemory.c sizes the SR buffers with int arithmetic; the phonon
      * parameters bring NPara closer to the limit. */
     const long long size = (long long)NPara + 1;
-    if ((2 * size) * (2 * size + 2) > INT_MAX || size * (long long)NVMCSample > INT_MAX ||
+    if ((NSRCG == 0 && 2 * size > INT_MAX / (2 * size + 2)) ||
+        (NSRCG != 0 && 8 * size > INT_MAX) ||
+        ((NSRCG != 0 || NStoreO != 0) && size * NVMCSample > INT_MAX) ||
         (long long)NSROptItrSmp * ((long long)NPara + 2) > INT_MAX) {
       n += PhononUnsupported(rank, "this number of variational parameters and samples",
                              "the size of an SR buffer does not fit in an int.");
@@ -751,9 +753,9 @@ int PhononFinishDef(void) {
     sigmaMin = PhononSigmaMinForOrder(nMaxAll);
     if (DPhononSigma < sigmaMin) {
       fprintf(stderr,
-              "Error: DPhononSigma = %g is too small. Proposals reach %.4g*DPhononSigma "
+              "Error: DPhononSigma = %.17g is too small. Proposals reach %.4g*DPhononSigma "
               "from their centre, and the Hermite functions up to order %d need a reach "
-              "of %.4g. Set DPhononSigma >= %.4g in the ModPara file.\n",
+              "of %.4g. Set DPhononSigma >= %.17g in the ModPara file.\n",
               DPhononSigma, PHONON_PROPOSAL_REACH, nMaxAll,
               sigmaMin * PHONON_PROPOSAL_REACH, sigmaMin);
       return 1;

@@ -186,18 +186,18 @@ void WeightAverageWE(MPI_Comm comm) {
     SafeMpiAllReduce_fcmp(send,recv,n,comm);
 
     Wc     = recv[0];
-    invW   = 1.0/Wc;
-    Etot   = recv[1]*invW;
-    Etot2  = recv[2]*invW;
-    Sztot  = recv[3]*invW;
-    Sztot2 = recv[4]*invW;
-  } else {
-    invW  = 1.0/Wc;
-    Etot  *= invW;
-    Etot2 *= invW;
-    Sztot *= invW;
-    Sztot2 *= invW;
+    Etot   = recv[1];
+    Etot2  = recv[2];
+    Sztot  = recv[3];
+    Sztot2 = recv[4];
   }
+  if (NPhononMode > 0) PhononCheckMoments(comm, -1);
+  invW  = 1.0/Wc;
+  Etot  *= invW;
+  Etot2 *= invW;
+  Sztot *= invW;
+  Sztot2 *= invW;
+  if (NPhononMode > 0) PhononCheckMoments(comm, -1);
 
   return;
 }

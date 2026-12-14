@@ -102,6 +102,8 @@ void PhononCalBegin(int sample, const int *eleNum, MPI_Comm comm);
 double PhononCalEnergy(const int *eleNum, MPI_Comm comm);
 void PhononCalDerivatives(double complex *srOptO, const int *eleNum);
 void PhononCalMeasure(double w, const int *eleNum);
+void PhononMeasurementError(MPI_Comm comm, int sample, const char *quantity);
+void PhononCheckMoments(MPI_Comm comm, int sample);
 void PhononCalEnd(void);
 void PhononClearPhys(void);
 void PhononWeightAverage(MPI_Comm comm);

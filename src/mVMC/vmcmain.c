@@ -1199,6 +1199,19 @@ int main(int argc, char* argv[])
   if (rank0 == 0) {
     localInputError = (flagReadInitPara && ReadInitParameter(fileInitPara) != 0) ||
                       ReadInputParameters(fileDefList, comm0) != 0;
+    /* Validate the effective values after In* overrides, before rescaling
+     * or distributing the real wave function. */
+    if (!localInputError && NPhononMode > 0) {
+      for (int i = 0; i < NPara - NPhononPara; i++) {
+        if (!isfinite(creal(Para[i])) || cimag(Para[i]) != 0.0) {
+          fprintf(stderr, "Error: electron-phonon coupling requires a finite real "
+                  "initial value for electronic parameter %d (got %g, %g).\n",
+                  i, creal(Para[i]), cimag(Para[i]));
+          localInputError = 1;
+          break;
+        }
+      }
+    }
     free(cFileNameListFile);
   }
   /* A failed MultiDef group must stop the job before any group measures.
