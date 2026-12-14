@@ -238,6 +238,38 @@ void PhononSamplerHopCommit(int from, int to) {
   PhononEleHopCommit(&PhModel, &PhTmpState, from, to);
 }
 
+#if defined(_mpi_use) && defined(MVMC_ENABLE_FAULT_INJECTION)
+/* Compare the saved history in bounded chunks. The final state alone
+ * cannot expose a difference that disappeared on a later sweep. */
+static void PhononCheckHistory(MPI_Comm comm, int size) {
+  const char *mismatch = getenv("MVMC_PHONON_CHAIN_MISMATCH");
+  int check = getenv("MVMC_PHONON_CHAIN_CHECK") != NULL;
+  int rank;
+  MPI_Comm_rank(comm, &rank);
+  MPI_Bcast(&check, 1, MPI_INT, 0, comm);
+  if (!check) return;
+  if (rank == size - 1 && mismatch != NULL && mismatch[0] == '2')
+    PhSampleQ[0] += 1.0;
+  const size_t total = (size_t)NVMCSample * NPhononMode;
+  enum { chunk = 512 };
+  double reference[chunk];
+  for (size_t start = 0; start < total; start += chunk) {
+    const int count = total - start < chunk ? (int)(total - start) : chunk;
+    if (rank == 0) memcpy(reference, PhSampleQ + start, count * sizeof(double));
+    MPI_Bcast(reference, count, MPI_DOUBLE, 0, comm);
+    for (int i = 0; i < count; i++) {
+      if (PhSampleQ[start + i] != reference[i]) {
+        char message[160];
+        snprintf(message, sizeof(message), "different stored coordinates on rank %d "
+                 "at sample %zu, mode %zu.", rank, (start + i) / NPhononMode,
+                 (start + i) % NPhononMode);
+        PhononAbort(comm, message);
+      }
+    }
+  }
+}
+#endif
+
 /* After the sweeps of one sampling: a run in which no proposal could be
  * evaluated has not moved the phonons at all and must not be used.
  * comm joins the ranks that share this Markov chain (NSplitSize > 1). They
@@ -259,6 +291,7 @@ void PhononSamplerEnd(MPI_Comm comm) {
   if (size > 1) {
     double *qMin = PhChainWork, *qMax = PhChainWork + NPhononMode;
 #ifdef MVMC_ENABLE_FAULT_INJECTION
+    PhononCheckHistory(comm, size);
     /* Test builds only: MVMC_PHONON_CHAIN_MISMATCH=1 shifts a coordinate on
      * the last rank of the chain, so that the check below can be tested. */
     {

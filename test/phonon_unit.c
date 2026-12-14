@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "phonon.h"
+#include "srcg_workspace.h"
 
 static int nFail = 0;
 static int nCheck = 0;
@@ -770,7 +771,23 @@ static void testAllocRepeat(void) {
   check(ok && isfinite(sum), "repeated allocation and release", sum, sum);
 }
 
+/* Test both layouts at the last representable length without allocating
+ * a large matrix. The eight vectors must be included in the bound. */
+static void testSRCGWorkspace(void) {
+  const int active = 20000;
+  for (int width = 1; width <= 2; width++) {
+    const int stride = width * (active + 1);
+    const int limit = (INT_MAX - 8 * active) / stride;
+    checkClose("CG last valid sample count", SRCGWorkspaceSize(active, limit, width),
+               8 * active + limit * stride, 0.0);
+    checkClose("CG first excess sample", SRCGWorkspaceSize(active, limit + 1, width), -1, 0.0);
+    checkClose("CG large dimensions", SRCGWorkspaceSize(INT_MAX, INT_MAX, width), -1, 0.0);
+    checkClose("CG no active column", SRCGWorkspaceSize(0, 10, width), 10 * width, 0.0);
+  }
+}
+
 int main(void) {
+  testSRCGWorkspace();
   printf("phonon unit tests\n");
   testReferenceCases();
   testHermite();

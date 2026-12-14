@@ -11,7 +11,8 @@ are not run by CTest; they need NumPy and SciPy.
 | `make_case4e.py` | `case4e_spec.json`, `case4e_result.json` | the 36 electron configurations are enumerated and every oscillator is treated in the number basis (32 levels); no derivative and no quadrature |
 | `make_green1_product.py` | `green1_product.json` | averages of products of two local one-body Green functions, from `make_case4e.py` |
 | `ed_holstein.py` | exact ground-state energies quoted in `runtest_phonon.py` (`OPTIMIZE_CASES`) | exact diagonalization of the Holstein-Hubbard model with a truncated phonon number |
-| `optimize_ansatz.py` | minima of the trial wave function quoted in `runtest_phonon.py` (`OPTIMIZE_CASES`) | minimization of the exact energy of `direct_eval.py` over all variational parameters |
+| `make_unit_reference.py` | `test/phonon_reference_data.h` | conversion of the fixed evaluation points in the two-site JSON files |
+| `optimize_ansatz.py` | lowest variational energies found quoted in `runtest_phonon.py` (`OPTIMIZE_CASES`) | minimization of the exact energy of `direct_eval.py` over all variational parameters |
 
 `make_case4e.py` reproduces `case2a` and `case2b` (made by quadrature) to
 1e-14 before it writes its own case, checks that the result does not depend on
@@ -20,8 +21,8 @@ difference of the energy.
 
 ## Running them again
 
-Run in an empty directory outside the source tree; `GEN` is this directory and
-`REF` its parent.
+Run in an empty directory outside the source tree. Set `GEN` to the absolute path
+of this directory and `REF` to its parent.
 
 ```
 python $GEN/make_cases.py                       # case2a_*.json, case2b_*.json
@@ -35,3 +36,18 @@ python $GEN/ed_holstein.py --nsite 4 --periodic --t 1 --U 0 --omega 2 --gp 1.414
 The first four commands take about a minute in total and wrote files identical
 to the stored ones when these programs were added (NumPy 2.3, SciPy 1.18, macOS
 on arm64). On another platform the last digits may differ.
+
+
+To regenerate the header from the checked-in JSON files and compare it with
+the table used by the C tests, run the following commands. Use
+`--reference-dir .` to read a fresh set of JSON files from `make_cases.py`.
+
+```sh
+python "$GEN/make_unit_reference.py" --reference-dir "$REF" phonon_reference_data.h
+cmp phonon_reference_data.h "$REF/../../phonon_reference_data.h"
+```
+
+For the local basis in `ed_holstein.py`, the eigenvector contains at most
+`M` phonons in total. The calculation of `xx` includes intermediate states
+with `M+1` phonons. This gives the vacuum value 1/2 on the diagonal even at
+`M=0`.

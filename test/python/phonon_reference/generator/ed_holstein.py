@@ -187,13 +187,16 @@ def ground_state(nsite, t, u, omega, gp, nup, ndn, mmax, periodic=True, basis="l
         out["n"] = (wcfg @ occ).tolist()
         out["docc"] = float(sum(wcfg[k] for k, (a, b) in enumerate(cfgs) if a is not None and a == b))
         out["nph"] = float(np.sum(psi * psi * nph[None, :]))
-        xpsi = []
-        for i in range(nsite):
-            xop = (ops[i] + ops[i].T) / math.sqrt(2.0)
-            xpsi.append((xop @ psi.T).T)
-        out["x"] = [float(np.sum(psi * xpsi[i])) for i in range(nsite)]
-        out["xn"] = [[float(np.sum(psi * xpsi[i] * occ[:, j][:, None])) for j in range(nsite)] for i in range(nsite)]
-        out["xx"] = [[float(np.sum(xpsi[i] * xpsi[j])) for j in range(nsite)] for i in range(nsite)]
+        # The state is truncated at M, but x_i|psi> can reach M+1.
+        # Keep this shell when forming inner products, including i != j.
+        extended = phonon_states(nmode, mmax + 1)
+        xops, total = _phonon_ops(extended, mmax + 1)
+        inside = total <= mmax
+        assert np.array_equal(extended[inside], states)
+        xpsi = [((op + op.T)[:, inside] @ psi.T).T / math.sqrt(2.0) for op in xops]
+        out["x"] = [float(np.sum(psi * x[:, inside])) for x in xpsi]
+        out["xn"] = [((psi * x[:, inside]).sum(axis=1) @ occ).tolist() for x in xpsi]
+        out["xx"] = [[float(np.sum(x * y)) for y in xpsi] for x in xpsi]
         out["top_shell_weight"] = float(np.sum(psi[:, nph == mmax] ** 2))
     return out
 

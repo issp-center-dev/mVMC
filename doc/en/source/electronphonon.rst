@@ -33,10 +33,11 @@ Model and units
 
 -  :math:`q_k` is the dimensionless coordinate of normal mode :math:`k`. For an
    oscillator with mass :math:`M`, frequency :math:`\omega` and physical
-   coordinate :math:`Q`, :math:`q = \sqrt{M\omega}\,Q`; in terms of creation and
-   annihilation operators, :math:`q = (b + b^{\dagger})/\sqrt{2}`. The expression
-   in the parentheses equals :math:`\omega_k b_k^{\dagger} b_k`, so **the energy
-   does not include the zero-point energy of the oscillators**. Add
+   coordinate :math:`Q`, :math:`q = \sqrt{M\omega}\,Q`. In terms of creation and
+   annihilation operators, :math:`q = (b + b^{\dagger})/\sqrt{2}`. The oscillator
+   term, including the factor :math:`\omega_k/2`, equals
+   :math:`\omega_k b_k^{\dagger} b_k`. **The reported energy excludes the
+   zero-point energy of the oscillators.** Add
    :math:`\sum_k \omega_k/2` to compare with values that include it.
 
 -  :math:`x_r` is the displacement that enters the coupling and the measured
@@ -260,12 +261,12 @@ The ModPara file accepts the following parameter.
    new value of :math:`q_k` is drawn from a normal distribution of this width
    around the centre of the Gaussian part of the wave function for the current
    electron configuration (a value determined by :math:`\alpha` and
-   :math:`\beta`). A proposal reaches at most :math:`6.66 \times`
-   ``DPhononSigma`` from the centre. To cover the extent of the Hermite function
-   of the highest order :math:`N`, the width has to be at least
-   :math:`(\sqrt{2N+1}+3)/6.66` (0.711 for :math:`N=1`, 1.80 for
-   :math:`N=40`); a smaller value is an input error. The default satisfies
-   this condition up to the highest order 23.
+   :math:`\beta`). A proposal reaches at most about 6.66 times the width
+   from the centre. For highest Hermite order :math:`N` the lower bound on the
+   width is :math:`(\sqrt{2N+1}+3)/6.6604368892615815`. For example, use
+   0.711 for :math:`N=1`, 1.502 for :math:`N=24` or 1.81 for :math:`N=40`.
+   The default satisfies this condition through order 23. If the width is
+   too small, use the lower bound printed in the diagnostic or a larger value.
 
 The oscillator coordinates and the electrons are updated in turn. The number of
 proposals for the coordinates per sample is ``NVMCInterval`` :math:`\times`
@@ -309,7 +310,7 @@ Output files
    * - File name
      - Content
    * - xxx_out_yyy.dat
-     - Energy (without the zero-point energy) and its variance, including the oscillators and the coupling.
+     - Mean energy, second moment and relative variance. The energy includes the oscillators and coupling and excludes the zero-point energy.
    * - xxx_phonon_x_yyy.dat
      - ``r`` :math:`\langle x_r \rangle` for all displacements, in a calculation of physical quantities.
    * - xxx_xinj_yyy.dat
@@ -323,30 +324,40 @@ Output files
    * - xxx_time_zzz.dat
      - After the usual line, the acceptance ratio and the number of proposals of the oscillator coordinates.
 
-The one-body and two-body Green functions (``OneBodyG``, ``TwoBodyG``) include
-the correlation factor between the electrons and the displacements. The
-oscillator parameters also appear in ``***_opt.dat`` and ``xxx_var_zzz.dat``.
+Columns 1 and 2 of ``xxx_out_yyy.dat`` give the real and imaginary parts of
+the mean energy :math:`E`. Column 3 gives :math:`M_2=\langle |E_{\rm loc}|^2\rangle`.
+For real energies the variance is :math:`M_2-E^2`. Column 4 gives
+:math:`(M_2-E^2)/E^2`, undefined at :math:`E=0`. Columns 5 and 6 give
+:math:`\langle S_z\rangle` and :math:`\langle S_z^2\rangle`. Estimate the
+statistical error separately from independent bin averages.
+
+``OneBodyG`` and ``TwoBodyG`` include the electron-phonon correlation factor.
+``TwoBodyGEx`` averages products of one-body Green functions formed on each
+sample. Oscillator parameters also appear in ``***_opt.dat`` and ``xxx_var_zzz.dat``.
 
 Supported range
 ---------------
 
-The feature can be used under the following conditions. Settings outside them
-are reported as errors when the input is read.
+mVMC checks the following conditions when reading the input.
 
--  Real variational parameters, a fixed number of particles and conserved
-   :math:`S_z` (``Orbital`` or ``OrbitalAntiParallel``). Local spins cannot be
-   treated.
+-  Use real parameters, fixed particle number and conserved :math:`S_z`
+   (``Orbital`` or ``OrbitalAntiParallel``), with no local spins. Initial orbital
+   amplitudes must be real and finite after ``InOrbital`` or other overrides.
+   Each ``TransSym`` weight used in the projection must be real and may be negative.
 
--  Electron updates with ``NExUpdatePath`` 0 or 1.
+-  In ``OneBodyG``, ``TwoBodyG`` and ``TwoBodyGEx`` the spins must match within
+   each creation and annihilation pair. Use rows such as ``i 0 j 0 k 1 l 1``.
+   Two spin flips, as in ``i 0 j 1 k 1 l 0``, are unsupported even if they
+   conserve total :math:`S_z`.
 
--  Optimization (``NVMCCalMode = 0``) and calculation of physical quantities
-   (``NVMCCalMode = 1``). The SR method works with the direct solver (``NStore``
-   0 and 1) and with the CG solver (``NSRCG`` 1 and 2).
+-  Set ``NExUpdatePath`` to 0 or 1. Use ``NVMCCalMode = 0`` for optimization
+   or ``NVMCCalMode = 1`` for measurements.
 
--  MPI parallelization, including ``NSplitSize`` of 2 or more and the option
-   ``-m`` for several inputs in one run.
+-  Direct SR supports ``NStore`` 0 and 1. Split projection (``NSplitSize > 1``)
+   requires ``NSRCG = 0``. SR-CG (``NSRCG`` 1 and 2) requires ``NSplitSize = 1``.
+   MPI also supports multiple input groups (``-m``).
 
--  ``reweight``, the binary output of the parameters (``-b``) and ``OutputDir``.
+-  You can use ``reweight``, binary parameter output (``-b``) and ``OutputDir``.
 
 The following cannot be used.
 
@@ -366,63 +377,66 @@ The following cannot be used.
 Warnings
 --------
 
-The following warnings may appear on the standard error output. The
-calculation continues in both cases. The first five occurrences of each kind
-are printed, and the totals are printed at the end of the calculation.
+The calculation continues after either warning below. For each kind,
+mVMC prints the first five occurrences and the final count to standard error.
 
 -  ``sampling N: fewer than 0.001 of the updates were accepted ...``
 
-   In one sampling, a Markov chain accepted fewer than 0.001 of the electron
-   updates or of the updates of the oscillator coordinates. The averages of
-   that sampling are not reliable. For the electrons, a likely cause is a large
-   :math:`\alpha` with which the electron configuration can no longer move; for
-   the oscillators, a ``DPhononSigma`` far from the width of the wave function.
-   The acceptance ratios are also written to ``xxx_time_zzz.dat``.
+   At least one chain accepted fewer than 0.1% of electron or phonon
+   proposals. Check :math:`\alpha`, ``DPhononSigma`` and ``xxx_time_zzz.dat``
+   before using the averages. The test pools hops with exchanges and all
+   phonon modes with each other. It can miss a chain with only exchanges or a
+   single frozen mode. Compare densities and displacements across seeds and
+   initial states.
 
 -  ``SR update N: DSROptRedCut = ... removed A of the B optimized parameters ...``
 
-   In an update of the SR method, more than half of the optimized parameters
-   were removed from the update by ``DSROptRedCut``. The diagonal elements of
-   the overlap matrix of the oscillator parameters can differ by orders of
-   magnitude from those of the electron parameters. With the default value
-   (0.001) most parameters may then be removed, and the optimization stops
-   before it has converged. The number of removed parameters is the fourth
-   column of ``xxx_SRinfo.dat``.
+   The cut removed more than half the candidate parameters. Electronic
+   and phonon diagonal elements of the overlap matrix can differ by orders
+   of magnitude, so even the default cut (0.001) can halt optimization.
+   Columns 2 and 4 of ``xxx_SRinfo.dat`` give the active and removed counts.
+   If all parameters are fixed or removed, both solvers skip the update and
+   warn once. A skipped step does not establish convergence.
 
 Practical notes
 ---------------
 
--  **DSROptRedCut**  When the warning above persists, reduce ``DSROptRedCut``.
-   In a four-site example the energy decreased by 0.03 to 0.3 with
-   :math:`10^{-10}`. With a very small value the matrix of the SR method can
-   lose positive definiteness when the sampling is poor, and the calculation
-   stops (``StcOpt info=...``). In that case return to about :math:`10^{-6}` or
-   change the initial values.
+-  **DSROptRedCut**  If the cut warning persists, reduce ``DSROptRedCut``.
+   In a four-site example :math:`10^{-10}` lowered the energy by 0.03 to 0.3.
+   If poor sampling makes the SR matrix lose positive definiteness
+   (``StcOpt info=...``), try :math:`10^{-6}` or a different initial state.
 
--  **Strong coupling**  An optimization that starts from the state without
-   coupling can end in a different local minimum with a higher energy. Start
-   from the result of an optimization at a weaker coupling (``***_opt.dat``)
-   and increase the coupling in steps.
+-  **Strong coupling**  To avoid a higher local minimum, start from
+   ``***_opt.dat`` at weaker coupling and increase the coupling in steps.
 
--  **Iteration limit of the CG solver**  The default of ``NSROptCGMaxIter`` is
-   the number of parameters. For small systems with a few tens of parameters
-   the solver may stop without convergence at this limit; increase
-   ``NSROptCGMaxIter`` in that case.
+-  **CG iteration limit**  For ``NSROptCGMaxIter`` of zero or less, the limit
+   equals the active count after applying the optimization flags and
+   ``DSROptRedCut``. Increase the limit if CG fails to converge.
 
--  **Uniform displacement**  For a coupling of the form
-   :math:`g\sum_i x_i n_i`, the uniform displacement couples to the total
-   number of electrons only. With ``PhononShift`` set to :math:`g \times`
-   (average number of electrons per site) the coordinates stay around zero and
-   can be represented by a Hermite expansion of low order. The energy changes
-   by a constant.
+-  **Uniform displacement**  Consider :math:`L` sites with a fixed number
+   of electrons :math:`N_e`, :math:`T=I`, local coupling
+   :math:`g_{ri}=g\delta_{ri}` and the same frequency :math:`\omega` for
+   every mode. Set ``PhononShift`` to :math:`s=gN_e/L` at every site to
+   remove the uniform displacement. For corresponding states, convert
+   shifted results (subscript :math:`s`) to unshifted results (subscript 0)
+   using
 
--  **Static displacement**  A state with a static lattice distortion, such as a
-   charge order, is calculated stably when the distortion is represented by
-   :math:`\beta_r`.
+   .. math::
 
--  **Proposal width**  Do not judge by the acceptance ratio alone. Check that
-   the energy, :math:`\langle x \rangle` and :math:`\langle x^2 \rangle` do not
-   change when the width is changed.
+      E_0 = E_s - \frac{g^2 N_e^2}{2\omega L},\qquad
+      \langle x_i\rangle_0 = \langle x_i\rangle_s - \frac{s}{\omega} .
+
+   With unequal frequencies the energy difference can depend on the electron
+   configuration. Independent optimizations with a truncated Hermite expansion
+   can also give different variational errors in the two coordinate systems.
+
+-  **Static displacement**  The coefficient :math:`\beta_r` of the term
+   linear in displacement in the exponent can describe static distortions.
+   Read the mean displacement from ``xxx_phonon_x_yyy.dat``.
+
+-  **Proposal width**  Vary the width and verify that the energy,
+   :math:`\langle x\rangle` and :math:`\langle x^2\rangle` agree within
+   statistical errors. The acceptance ratio alone is insufficient.
 
 .. _electronphonon_ref:
 

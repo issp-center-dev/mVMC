@@ -440,8 +440,8 @@ int PhononCheckSupported(int rank) {
   /* Supported without a check here:
    * - NSplitSize > 1. The ranks that share one Markov chain start from the
    *   same random seed and update the phonon coordinates without
-   *   communication, so they hold the same coordinates. PhononSamplerEnd()
-   *   verifies this.
+   *   communication. PhononSamplerEnd() checks their final coordinates.
+   *   The split tests additionally compare every saved sample.
    * - SR-CG (NSRCG 1, 2). The derivatives of the phonon parameters are
    *   written to the SR buffer before it is copied to the stored-O array that
    *   the CG solver works on.

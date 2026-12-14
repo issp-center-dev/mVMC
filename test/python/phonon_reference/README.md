@@ -37,7 +37,8 @@ Keys of `*_result.json` used by the tests:
 | `O`, `EO`, `OO`, `grad` | SR averages and `dE/dp` in the order c, alpha, beta, F |
 | `eval_points` | local quantities at fixed configurations (used by `test/phonon_unit.c`) |
 
-`test/phonon_reference_data.h` was generated from `eval_points`.
+`test/phonon_reference_data.h` was generated from `eval_points`. See the
+[regeneration instructions](generator/README.md#running-them-again).
 
 `green1_product.json` holds, for every case and every projected variant, the
 averages of the product of two local one-body Green functions,

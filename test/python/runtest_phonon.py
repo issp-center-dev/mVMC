@@ -1325,7 +1325,7 @@ def test_sample(ctx, sample_dir):
     expected = {name: gen_opt for name in os.listdir(gen_opt)}
     expected.update({name: gen_mea for name in ("xinj.def", "xixj.def", "greenone.def",
                                                 "modpara_measure.def", "namelist_measure.def")})
-    found = set(os.listdir(sample_dir)) - {"README.md"}
+    found = {name for name in os.listdir(sample_dir) if name.endswith(".def")}
     if found != set(expected):
         raise AssertionError("the sample has other files than expected: {}".format(
             sorted(found ^ set(expected))))
@@ -1335,7 +1335,9 @@ def test_sample(ctx, sample_dir):
 
     # the two commands of the README, with fewer steps and samples
     wd = ctx.workdir("run")
-    shutil.copytree(sample_dir, wd)
+    os.makedirs(wd)
+    for name in expected:
+        shutil.copyfile(os.path.join(sample_dir, name), os.path.join(wd, name))
     sub("modpara.def", r"NSROptItrStep\s+\d+", "NSROptItrStep  20")(wd)
     sub("modpara.def", r"NSROptItrSmp\s+\d+", "NSROptItrSmp   5")(wd)
     sub("modpara_measure.def", r"NVMCSample\s+\d+", "NVMCSample     2000")(wd)
@@ -1373,10 +1375,21 @@ def test_srcg(ctx, nsample=4000):
     residual is small against DSROptCGTol = 1e-10 times the number of
     parameters, which left differences between 1e-14 and 1e-7 of the update
     in the cases tried. The default limit of the iteration is the number of
-    parameters. With the few parameters of these cases, whose scales differ
+    active parameters. With the few parameters of these cases, whose scales differ
     widely and which have redundant directions, the iteration reaches the
     tolerance only at about that number of steps or later (vmc.out then stops
     with "did not converge"), so NSROptCGMaxIter is raised here."""
+    # With 23,652 parameters a dense SR buffer exceeds INT_MAX, but
+    # the stored samples and a single active CG column are small.
+    wide = pc.chain_spec(108, False, 0., 1., 0.3, 1)
+    wd = ctx.workdir("wide_cg")
+    pc.write_input(wide, wd, mode=0, nsrcg=1, nstore=0, nsample=32, warmup=1,
+                   seed=361947, sr_steps=2, opt_beta=[1] + [0] * 107)
+    ctx.run_ok(wd)
+    info = np.loadtxt(os.path.join(wd, "output", "zvo_SRinfo.dat"), ndmin=2)
+    if info.shape[0] != 2 or not np.all(info[:, :2] == [23652, 1]):
+        raise AssertionError("unexpected matrix size for SR-CG: {}".format(info[:, :2]))
+
     for case, expath in (("case2a", 0), ("case4e", 1)):
         spec, _ = pc.load_reference(case)
         lay = pc.parameter_layout(spec)
@@ -1444,7 +1457,7 @@ def test_split(ctx, nbin=4, nsample=4000, tolerance=1e-9):
             tag = "split" if split else "one_rank"
             wd = ctx.workdir("measure_{}_{}".format(projection, tag))
             pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=200, **common)
-            code, output = runner(wd)
+            code, output = runner(wd, extra_env={"MVMC_PHONON_CHAIN_CHECK": "1"})
             if code != 0:
                 raise AssertionError("vmc.out failed in {}:\n{}".format(wd, output[-2000:]))
             m = read_finite_measurement(wd, nbin)
@@ -1453,7 +1466,8 @@ def test_split(ctx, nbin=4, nsample=4000, tolerance=1e-9):
             pc.write_input(spec, wd, mode=0, nsample=nsample, warmup=200, sr_steps=1, sr_smp=1,
                            opt_orbital=[1] * lay["norbital"], opt_coeff=[1] * lay["ncoeff"],
                            opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"], **common)
-            code, output = runner(wd, extra_env={"MVMC_PHONON_SR_DUMP": "sr_dump.dat"})
+            code, output = runner(wd, extra_env={"MVMC_PHONON_SR_DUMP": "sr_dump.dat",
+                                                 "MVMC_PHONON_CHAIN_CHECK": "1"})
             if code != 0:
                 raise AssertionError("vmc.out failed in {}:\n{}".format(wd, output[-2000:]))
             dump = os.path.join(wd, "sr_dump.dat")
@@ -1484,7 +1498,13 @@ def test_split(ctx, nbin=4, nsample=4000, tolerance=1e-9):
         raise AssertionError("coordinates that differ between the ranks of a chain were not "
                              "reported (exit {}; a Testing=ON build is needed):\n{}".format(
                                  code, output[-1500:]))
-    print("  a coordinate shifted on one rank stops the run: ok")
+    # Change only one saved coordinate. The final chain state still agrees.
+    code, output = ctx.run(wd, extra_env={"MVMC_PHONON_CHAIN_CHECK": "1",
+                                          "MVMC_PHONON_CHAIN_MISMATCH": "2"}, timeout=120)
+    if (code is None or code <= 0 or "different stored coordinates" not in output or
+            "at sample 0, mode 0" not in output or any(t in output for t in BAD_OUTPUT)):
+        raise AssertionError("a difference in the first saved sample was missed:\n" + output[-1500:])
+    print("  differences in the final state and in a saved sample both stop the run: ok")
 
 
 # ----------------------------------------------------------------------

@@ -51,12 +51,12 @@ every step is the first column of `output/zvo_out_001.dat`. It starts at about
 vmc.out -e namelist_measure.def output/zqp_opt.dat
 ```
 
-Four bins of 20000 samples. `modpara_measure.def` sets `NVMCCalMode 1` and the
+The run uses four bins of 20000 samples each. `modpara_measure.def` sets `NVMCCalMode 1` and the
 file head `zvo_measure`, so the files of the optimization are kept.
 
 | file | content |
 |---|---|
-| `output/zvo_measure_out_00N.dat` | energy and its square |
+| `output/zvo_measure_out_00N.dat` | columns 1–2 give the mean energy (real and imaginary parts), 3 the second moment and 4 the relative variance |
 | `output/zvo_measure_phonon_x_00N.dat` | `r  <x_r>` |
 | `output/zvo_measure_xinj_00N.dat` | `r  i  <x_r n_i>` (`xinj.def`) |
 | `output/zvo_measure_xixj_00N.dat` | `r  r'  <x_r x_r'>` (`xixj.def`) |
@@ -67,11 +67,11 @@ file head `zvo_measure`, so the files of the optimization are kept.
 | quantity | value |
 |---|---|
 | energy after the optimization | -5.831(1) |
-| minimum of this trial wave function | -5.8323 |
+| lowest variational energy found for this trial wave function | -5.8323 |
 | exact ground-state energy | -5.8607 |
 | `<x_r>` | 0.50(1) on every site (`-g <n_i>/omega = 0.5`) |
 
-The numbers in parentheses are statistical errors of the measurement; the
+The numbers in parentheses are statistical errors of the measurement. The
 result of an optimization also varies from run to run by a few times 0.001.
 The energy stays above the exact value because the trial wave function is
 restricted to Hermite order 3 and to a product over the modes.
