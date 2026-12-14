@@ -140,7 +140,18 @@ int StochasticOpt(MPI_Comm comm) {
 
   //printf("DEBUG: nSmat=%d \n",nSmat);
   /* calculate r[i]: global vector [nSmat] */
-  info = stcOptMain(r, nSmat, smatToParaIdx, comm);
+  if (nSmat > 0) {
+    info = stcOptMain(r, nSmat, smatToParaIdx, comm);
+  } else if (rank == 0) {
+    /* With no active parameters there is no system to solve. Passing a
+     * leading dimension of zero to DPOSV fails on some LAPACK builds. */
+    static int warned = 0;
+    if (!warned) {
+      fprintf(stderr, "warning: direct SR has no active parameters. "
+              "Skipping the update. Check OptFlag and DSROptRedCut.\n");
+      warned = 1;
+    }
+  }
 
   StopTimer(51);
   StartTimer(52);
@@ -148,7 +159,8 @@ int StochasticOpt(MPI_Comm comm) {
   /*** print zqp_SRinfo.dat ***/
   if(rank==0) {
     if(info!=0) fprintf(stderr, "StcOpt: DPOSV info=%d\n",info);
-    rmax = r[0]; simax=0;;
+    rmax = nSmat > 0 ? r[0] : 0.0;
+    simax = 0;
     for(si=0;si<nSmat;si++) {
       if(fabs(rmax) < fabs(r[si])) {
         rmax = r[si]; simax=si;
@@ -156,7 +168,7 @@ int StochasticOpt(MPI_Comm comm) {
     }
 
     fprintf(FileSRinfo, "%5d %5d %5d %5d % .5e % .5e % .5e %5d\n",NPara,nSmat,optNum,cutNum,
-            sDiagMax,sDiagMin,rmax,smatToParaIdx[simax]);
+            sDiagMax,sDiagMin,rmax,nSmat > 0 ? smatToParaIdx[simax] : -1);
   }
 
   /*** check inf and nan ***/

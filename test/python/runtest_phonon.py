@@ -237,6 +237,28 @@ UNSUPPORTED = "electron-phonon coupling does not support"
 
 # (name, mutation, expected text[, command-line options]).
 INPUT_CASES = [
+    # One spin per pair, including the contractions added for TwoBodyGEx.
+    ("spin_one", sub("greenone.def", r"^0 0 1 0$", "0 0 1 1"),
+     "greenone.def at data row 2: electron-phonon coupling requires equal spins"),
+    ("spin_two", add_file("TwoBodyG", "two.def", "NCisAjsCktAltDC", 1,
+                           [(0, 0, 0, 1, 1, 1, 1, 0)]),
+     "two.def at data row 1: electron-phonon coupling requires equal spins"),
+    ("spin_two_ex", add_file("TwoBodyGEx", "twoex.def", "NCisAjsCktAlt", 1,
+                              [(0, 0, 0, 0, 1, 1, 1, 0)]),
+     "twoex.def at data row 1: electron-phonon coupling requires equal spins"),
+    ("complex_weight", sub("qptransidx.def", r"^0 1\.0$", "0 1 1"),
+     "requires a real TransSym weight"),
+    ("complex_restart", sub("initial.def", r"^((?:\S+ +){7})\S+", r"\g<1>1.0"),
+     "finite real initial value for electronic parameter 0"),
+    ("complex_in_orbital", add_file("InOrbital", "inorb.def", "NOrbitalIdx", 4,
+                                    [(i, 1, int(i == 3)) for i in range(4)]),
+     "finite real initial value for electronic parameter 3"),
+    ("complex_in_anti", add_file("InOrbitalAntiParallel", "inanti.def", "NOrbitalIdx", 4,
+                                 [(i, 1, int(i == 1)) for i in range(4)]),
+     "finite real initial value for electronic parameter 1"),
+    ("in_orbital_index", add_file("InOrbital", "inorb.def", "NOrbitalIdx", 4,
+                                   [(i, 1, 0) for i in range(1, 5)]),
+     "inorb.def at data row 4: expected an orbital index"),
     # settings that are not connected to the phonon code
     # SR-CG and the split of the projection are each supported, their
     # combination is refused by the solver with or without phonons
@@ -487,6 +509,27 @@ def test_input(ctx):
     pc.write_input(spec, wd, mode=1, nsample=100, nbin=1, warmup=10, seed=ctx.seed)
     both(in_file("InPhononCoeff", COEFF_ROWS), in_file("InElePhProj", PROJ_ROWS))(wd)
     ctx.run_ok(wd, timeout=120)
+    # An InOrbital override can restore real values. A negative real
+    # projection weight is allowed, as is an unused complex weight.
+    wd = ctx.workdir("real_overrides")
+    pc.write_input(spec, wd, nsample=100, warmup=10, seed=ctx.seed, trans_sym=[[0, 1], [1, 0]])
+    sub("modpara.def", r"NMPTrans\s+2", "NMPTrans 1")(wd)
+    sub("qptransidx.def", r"^0 1\.0\n1 1\.0$", "0 -1 0\n1 0 1")(wd)
+    sub("initial.def", r"^((?:\S+ +){7})\S+", r"\g<1>1.0")(wd)
+    add_file("InOrbital", "inorb.def", "NOrbitalIdx", 4, [(i, 1, 0) for i in range(4)])(wd)
+    ctx.run_ok(wd, timeout=120)
+
+    # The minimum printed for a high Hermite order must work verbatim.
+    wd = ctx.workdir("sigma_threshold")
+    high = pc.chain_spec(2, False, 0., 1., 0., 40)
+    pc.write_input(high, wd, nsample=100, warmup=10, seed=ctx.seed, sigma=1.8)
+    code, output = ctx.run(wd, timeout=60)
+    match = re.search(r"Set DPhononSigma >= (\S+) ", output)
+    if not match or code is None or code <= 0 or any(marker in output for marker in BAD_OUTPUT):
+        raise AssertionError("missing minimum proposal width:\n" + output[-1000:])
+    sub("modpara.def", r"DPhononSigma\s+\S+", "DPhononSigma " + match.group(1))(wd)
+    ctx.run_ok(wd, timeout=120)
+
     failures = []
     for case in INPUT_CASES:
         name, mutate, expected = case[:3]
@@ -528,6 +571,22 @@ def test_input(ctx):
     print("  {:24s} exit {}  {}".format("observable_overflow", code, "ok" if ok else "FAILED"))
     if not ok:
         failures.append(("observable_overflow", "not rejected as expected", output[-800:]))
+    # Every individual local energy is finite. Its squared magnitude
+    # has a finite mean, but the unnormalized sum can exceed DBL_MAX.
+    huge = pc.chain_spec(2, False, 0., 1., 0., 1)
+    huge.update(T=[[1.]], omega=[1.], c=[[1., 0.]], alpha=None, beta=None,
+                g=[[5.e152, 5.e152]], s=[0.])
+    wd = ctx.workdir("finite_moment")
+    pc.write_input(huge, wd, nsample=100, warmup=10, seed=ctx.seed)
+    ctx.run_ok(wd)
+    require_finite("energy and second moment",
+                   np.loadtxt(os.path.join(wd, "output", "zvo_out_001.dat"))[:3])
+    wd = ctx.workdir("moment_overflow")
+    pc.write_input(huge, wd, nsample=4000, warmup=10, seed=ctx.seed)
+    code, output = ctx.run(wd, timeout=120)
+    if (code is None or code <= 0 or "second energy moment is not finite" not in output or
+            any(marker in output for marker in BAD_OUTPUT)):
+        failures.append(("moment_overflow", "missing second moment diagnostic", output[-800:]))
     # optimization: the SR buffers are sized with int arithmetic, so a number
     # of parameters or of samples whose product does not fit must be rejected
     # before any memory is allocated
@@ -550,7 +609,7 @@ def test_input(ctx):
         for name, problem, tail in failures:
             sys.stderr.write("--- {}: {}\n{}\n".format(name, problem, tail))
         raise AssertionError("{} input case(s) failed".format(len(failures)))
-    print("  {} cases rejected as expected".format(len(INPUT_CASES) + 4))
+    print("  {} cases rejected as expected".format(len(INPUT_CASES) + 6))
 
 
 # ----------------------------------------------------------------------
@@ -770,6 +829,24 @@ def test_sr(ctx, case, nstore, projection, expath=0, nrun=64, nsample=20000):
 # single
 # ----------------------------------------------------------------------
 def test_single(ctx):
+    # OptFlag can fix every parameter, or the diagonal cut can remove the
+    # only active column. Both cases must leave the parameters unchanged.
+    frozen = pc.chain_spec(2, False, 0., 1., 0., 6)
+    frozen.update(T=[[1.]], omega=[1.], c=[frozen["c"][0]], alpha=None, beta=[4.],
+                  g=[[-1.75, -1.75]], s=[0.])
+    for store in (0, 1):
+        for active in (0, 1):
+            wd = ctx.workdir("empty_sr_{}_{}".format(store, active))
+            pc.write_input(frozen, wd, mode=0, nsample=4000, seed=361947, nstore=store,
+                           sr_steps=2, sr_smp=1, opt_beta=[active])
+            output = ctx.run_ok(wd)
+            info = np.loadtxt(os.path.join(wd, "output", "zvo_SRinfo.dat"), ndmin=2)
+            beta = np.loadtxt(os.path.join(wd, "output", "zqp_opt.dat")).reshape(-1)[-3]
+            if (output.count("direct SR has no active parameters") != 1 or
+                    info.shape != (2, 8) or not np.all(info[:, [1, 3, 6, 7]] == [0, active, 0, -1])
+                    or beta != 4.):
+                raise AssertionError("unexpected empty SR update: {}, beta={}".format(info, beta))
+
     spec, ref = pc.load_reference("case2a")
     lay = pc.parameter_layout(spec)
     _, _, _, grad = reference_sr(spec, ref)

@@ -343,6 +343,29 @@ void PhononCalMeasure(double w, const int *eleNum) {
                 PhysXiNj, NXiXj, XiXjIdx, PhysXiXj);
 }
 
+void PhononMeasurementError(MPI_Comm comm, int sample, const char *quantity) {
+  char message[256];
+  int rank;
+  MPI_Comm_rank(comm, &rank);
+  if (sample >= 0) {
+    snprintf(message, sizeof(message), "rank %d, sample %d: %s.", rank, sample, quantity);
+  } else {
+    snprintf(message, sizeof(message), "rank %d, after reduction: %s.", rank, quantity);
+  }
+  PhononAbort(comm, message);
+}
+
+/* A finite local energy need not have a representable sum of squares.
+ * Also check the reduced sums before division and the resulting means. */
+void PhononCheckMoments(MPI_Comm comm, int sample) {
+  if (!isfinite(creal(Wc)) || cimag(Wc) != 0.0 || (sample < 0 && creal(Wc) <= 0.0))
+    PhononMeasurementError(comm, sample, "invalid total weight");
+  if (!isfinite(creal(Etot)) || !isfinite(cimag(Etot)))
+    PhononMeasurementError(comm, sample, "energy moment is not finite");
+  if (!isfinite(creal(Etot2)) || !isfinite(cimag(Etot2)))
+    PhononMeasurementError(comm, sample, "second energy moment is not finite");
+}
+
 void PhononCalEnd(void) {
   PhGreenV = NULL;
 }

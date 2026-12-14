@@ -3289,7 +3289,13 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
             break;
           }
           for (i = 0; i < iNTotalIdx; i++) {
-            fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp);
+            if (fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp) != 3 ||
+                idx < 0 || idx >= iNTotalIdx) {
+              fprintf(stderr, "Error in %s at data row %d: expected an orbital index "
+                      "in [0,%d) and two values.\n", defname, i + 1, iNTotalIdx);
+              info = 1;
+              break;
+            }
             Slater[idx] = tmp_real + I * tmp_comp;
           }
           break;
@@ -4608,6 +4614,12 @@ static int ReadTransSymParameters(FILE *fp, double complex *arrayPara,
       free(seen);
       return 1;
     }
+    if (NPhononMode > 0 && transform < NMPTrans && imagPart != 0.0) {
+      fprintf(stderr, "Error in %s at data row %d: electron-phonon coupling "
+              "requires a real TransSym weight (index=%d).\n", defname, row + 1, transform);
+      free(seen);
+      return 1;
+    }
     seen[transform] = 1;
     arrayPara[transform] = realPart + I * imagPart;
   }
@@ -4644,6 +4656,18 @@ static int ValidateGreenIndices(const int *indices, int pairs, int nsite,
         (indices[i + 1] != 0 && indices[i + 1] != 1)) {
       fprintf(stderr, "Error in %s: invalid site or spin at data row %d.\n", file, row + 1);
       return 1;
+    }
+  }
+  /* The real fixed-spin kernels use one spin per creation/annihilation
+   * pair. Two spin flips can conserve total Sz but still need a different
+   * contraction (including its sign). */
+  if (NPhononMode > 0) {
+    for (int i = 0; i < 2 * pairs; i += 4) {
+      if (indices[i + 1] != indices[i + 3]) {
+        fprintf(stderr, "Error in %s at data row %d: electron-phonon coupling "
+                "requires equal spins within each Green function pair.\n", file, row + 1);
+        return 1;
+      }
     }
   }
   return 0;

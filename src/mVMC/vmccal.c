@@ -479,6 +479,7 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
     printf("  Debug: sample=%d: isfinite \n",sample);
 #endif
     if(!isfinite(w) || (FlagLanczosGuide && w == 0.0)) {
+      if (NPhononMode > 0) PhononMeasurementError(comm_parent, sample, "weight is not finite");
       if(FlagLanczosGuide) {
         NearZeroGuideStat[NZG_NUMERIC_SKIPPED] += 1.0;
       } else {
@@ -523,6 +524,7 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
     printf("  Debug: sample=%d: e = %lf %lf \n",sample, creal(e), cimag(e));
 #endif
     if( !isfinite(creal(e) + cimag(e)) ) {
+      if (NPhononMode > 0) PhononMeasurementError(comm_parent, sample, "local energy is not finite");
       if(FlagLanczosGuide) {
         NearZeroGuideStat[NZG_NUMERIC_SKIPPED] += 1.0;
       } else {
@@ -536,6 +538,7 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
     Wc += w;
     Etot  += w * e;
     Etot2 += w * conj(e) * e;
+    if (NPhononMode > 0) PhononCheckMoments(comm_parent, sample);
 #ifdef _DEBUG_VMCCAL
     printf("  Debug: sample=%d: calculateOpt \n",sample);
 #endif
