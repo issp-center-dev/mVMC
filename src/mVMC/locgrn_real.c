@@ -74,6 +74,9 @@ double  GreenFunc1_real(const int ri, const int rj, const int s, const double ip
     z *= creal(RBMRatio(rbmCntNew, rbmCnt));
   }
 
+  /* electron-phonon factor: the electron moves from rj to ri */
+  if (PhGreenV != NULL) z *= exp(PhGreenV[ri] - PhGreenV[rj]);
+
   /* calculate Pfaffian */
   CalculateNewPfM_real(mj, s, pfMNew_real, eleIdx, 0, NQPFull);
   z *= CalculateIP_real(pfMNew_real, 0, NQPFull, MPI_COMM_SELF);
@@ -178,6 +181,11 @@ double GreenFunc2_real(const int ri, const int rj, const int rk, const int rl,
   z = ProjRatio(projCntNew,eleProjCnt);
   if (rbmCnt != NULL) {
     z *= creal(RBMRatio(rbmCntNew, rbmCnt));
+  }
+
+  /* electron-phonon factor: electrons move from rl to rk and from rj to ri */
+  if (PhGreenV != NULL) {
+    z *= exp(PhGreenV[rk] - PhGreenV[rl] + PhGreenV[ri] - PhGreenV[rj]);
   }
 
   /* calculate Pfaffian */

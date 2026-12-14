@@ -1,0 +1,330 @@
+"""Expert-mode input for the electron-phonon tests, and readers of the results.
+
+A case is described by a dictionary ("spec") for one up and one down electron:
+
+  nsite          number of sites
+  hop            [[i, j, h], ...]  H_el = sum_s h c^dag_{i s} c_{j s}
+                 (matrix elements of H; the Trans file gets t = -h)
+  U              [U_i]             sum_i U_i n_{i up} n_{i down}
+  omega          [omega_k]         frequency of normal mode k
+  T              T[k][r]           x_r = sum_k T[k][r] q_k
+  g              g[r][i]           sum_{r i} g[r][i] x_r n_i
+  s              [s_r]             - sum_r s_r x_r
+  c              c[k][n]           phi_k(q) = exp(-q^2/2) sum_n c[k][n] Ht_n(q)
+  alpha          alpha[i][r]       exp[sum_{i r} alpha[i][r] n_i x_r]   (optional)
+  beta           [beta_r]          exp[sum_r beta_r x_r]                (optional)
+  F              F[i][j]           pair amplitude, up electron on i, down on j
+
+The mapping to the variational parameters of vmc.out is
+  Orbital index      i*nsite + j   <- F[i][j]
+  PhononCoeff index  running over (k, n) with k outer
+  ElePhProj index    i*nmode + r   <- alpha[i][r]
+  ElePhProjAux index r             <- beta[r]
+and the parameter order in the restart file is Orbital, PhononCoeff,
+ElePhProj, ElePhProjAux. vmc.out rescales the pair amplitudes so that the
+largest one is 4.
+
+The energy is measured from the zero-point energy of the oscillators.
+"""
+import json
+import os
+import shlex
+import signal
+import subprocess
+
+import numpy as np
+
+HEADER = "=" * 30
+PAIR_AMPLITUDE_MAX = 4.0  # parameter.c rescales the orbital to this maximum
+
+
+def _write(path, label, count, rows, third_line=None):
+    with open(path, "w") as f:
+        f.write(HEADER + "\n")
+        f.write("{} {}\n".format(label, count))
+        f.write((third_line or HEADER) + "\n")
+        f.write(HEADER + "\n")
+        f.write(HEADER + "\n")
+        for row in rows:
+            f.write(" ".join(str(v) for v in row) + "\n")
+
+
+def _fmt(x):
+    return "{:.17e}".format(float(x))
+
+
+def chain_spec(nsite, periodic, U, omega, g, nmax, alpha0=0.0):
+    """Holstein chain with local coupling g x_i n_i, x = q, and uniform F."""
+    bonds = [(i, i + 1) for i in range(nsite - 1)]
+    if periodic:
+        bonds.append((nsite - 1, 0))
+    hop = [[i, j, -1.0] for i, j in bonds] + [[j, i, -1.0] for i, j in bonds]
+    eye = [[1.0 if k == r else 0.0 for r in range(nsite)] for k in range(nsite)]
+    return dict(
+        nsite=nsite, hop=hop, U=[U] * nsite, omega=[omega] * nsite, T=eye,
+        g=[[g if r == i else 0.0 for i in range(nsite)] for r in range(nsite)],
+        s=[0.0] * nsite, c=[[1.0] + [0.0] * nmax for _ in range(nsite)],
+        alpha=[[alpha0 if i == r else 0.0 for r in range(nsite)] for i in range(nsite)],
+        beta=[0.0] * nsite, F=[[1.0] * nsite for _ in range(nsite)])
+
+
+def parameter_layout(spec):
+    """Numbers of parameters in the order used by vmc.out."""
+    ns, nm = spec["nsite"], len(spec["omega"])
+    ncoeff = sum(len(ck) for ck in spec["c"])
+    nalpha = ns * nm if spec.get("alpha") is not None else 0
+    nbeta = nm if spec.get("beta") is not None else 0
+    return dict(norbital=ns * ns, ncoeff=ncoeff, nalpha=nalpha, nbeta=nbeta,
+                npara=ns * ns + ncoeff + nalpha + nbeta)
+
+
+def write_input(spec, workdir, mode=1, nsample=2000, nbin=1, warmup=100,
+                interval=1, seed=12345, sigma=1.5, sr_steps=10, sr_smp=1,
+                step_dt=0.02, expath=0, nstore=1, nsrcg=0, nsplit=1,
+                spgaussleg=1, opt_orbital=None, opt_coeff=None, opt_alpha=None,
+                opt_beta=None, green1=True, green2=None, observables=True,
+                trans_sym=None):
+    """Write all definition files and initial.def into workdir.
+
+    mode 1 measures at the parameters of the spec, mode 0 optimizes.
+    opt_*: None (all fixed) or one 0/1 flag per parameter index.
+    trans_sym: None (identity only) or a list of site permutations that are
+    summed with weight 1 (quantum-number projection of the pair state).
+    """
+    os.makedirs(workdir, exist_ok=True)
+    ns, nm = spec["nsite"], len(spec["omega"])
+    lay = parameter_layout(spec)
+    c = spec["c"]
+    has_alpha, has_beta = lay["nalpha"] > 0, lay["nbeta"] > 0
+
+    def p(name):
+        return os.path.join(workdir, name)
+
+    names = [("ModPara", "modpara.def"), ("LocSpin", "locspn.def"),
+             ("Trans", "trans.def"), ("CoulombIntra", "coulombintra.def"),
+             ("Orbital", "orbitalidx.def"), ("TransSym", "qptransidx.def"),
+             ("PhononOmega", "phononomega.def"), ("PhononFT", "phononft.def"),
+             ("PhononCoeff", "phononcoeff.def"), ("EPCoupling", "epcoupling.def"),
+             ("PhononShift", "phononshift.def")]
+
+    perms = trans_sym if trans_sym is not None else [list(range(ns))]
+    with open(p("modpara.def"), "w") as f:
+        f.write("""--------------------
+Model_Parameters   0
+--------------------
+VMC_Cal_Parameters
+--------------------
+CDataFileHead  zvo
+CParaFileHead  zqp
+--------------------
+NVMCCalMode    {mode}
+NLanczosMode   0
+--------------------
+NDataIdxStart  1
+NDataQtySmp    {nbin}
+--------------------
+Nsite          {ns}
+Ncond          2
+2Sz            0
+NSPGaussLeg    {spgaussleg}
+NSPStot        0
+NMPTrans       {nmptrans}
+NSROptItrStep  {sr_steps}
+NSROptItrSmp   {sr_smp}
+DSROptRedCut   0.0010000000
+DSROptStaDel   0.0200000000
+DSROptStepDt   {step_dt:.10f}
+NVMCWarmUp     {warmup}
+NVMCInterval   {interval}
+NVMCSample     {nsample}
+NExUpdatePath  {expath}
+RndSeed        {seed}
+NSplitSize     {nsplit}
+NStore         {nstore}
+NSRCG          {nsrcg}
+DPhononSigma   {sigma}
+""".format(mode=mode, nbin=nbin, ns=ns, spgaussleg=spgaussleg,
+           nmptrans=len(perms), sr_steps=sr_steps, sr_smp=sr_smp,
+           step_dt=step_dt, warmup=warmup, interval=interval, nsample=nsample,
+           expath=expath, seed=seed, nsplit=nsplit, nstore=nstore, nsrcg=nsrcg,
+           sigma=sigma))
+    _write(p("locspn.def"), "NlocalSpin", 0, [(i, 0) for i in range(ns)])
+    trans = []
+    for i, j, h in spec["hop"]:
+        for s in (0, 1):
+            trans.append((i, s, j, s, _fmt(-h), _fmt(0.0)))
+    _write(p("trans.def"), "NTransfer", len(trans), trans)
+    _write(p("coulombintra.def"), "NCoulombIntra", ns,
+           [(i, _fmt(spec["U"][i])) for i in range(ns)])
+
+    flags = opt_orbital if opt_orbital is not None else [0] * (ns * ns)
+    orb = [(i, j, i * ns + j) for i in range(ns) for j in range(ns)]
+    orb += [(k, flags[k]) for k in range(ns * ns)]
+    _write(p("orbitalidx.def"), "NOrbitalIdx", ns * ns, orb, third_line="ComplexType 0")
+
+    with open(p("qptransidx.def"), "w") as f:
+        f.write(HEADER + "\nNQPTrans {}\n".format(len(perms)) + HEADER + "\n" +
+                HEADER + "\n" + HEADER + "\n")
+        for t in range(len(perms)):
+            f.write("{} 1.0\n".format(t))
+        for t, perm in enumerate(perms):
+            for i in range(ns):
+                f.write("{} {} {} 1\n".format(t, i, perm[i]))
+
+    _write(p("phononomega.def"), "NPhononMode", nm,
+           [(k, _fmt(spec["omega"][k])) for k in range(nm)])
+    _write(p("phononft.def"), "NPhononFT", nm * nm,
+           [(k, r, _fmt(spec["T"][k][r])) for k in range(nm) for r in range(nm)])
+    rows, idx = [], 0
+    for k in range(nm):
+        for n in range(len(c[k])):
+            rows.append((k, n, idx))
+            idx += 1
+    flags = opt_coeff if opt_coeff is not None else [0] * lay["ncoeff"]
+    rows += [(i, flags[i]) for i in range(lay["ncoeff"])]
+    _write(p("phononcoeff.def"), "NPhononCoeff", lay["ncoeff"], rows)
+    g = spec["g"]
+    coup = [(r, i, _fmt(g[r][i])) for r in range(nm) for i in range(ns) if g[r][i] != 0.0]
+    _write(p("epcoupling.def"), "NEPCoupling", len(coup), coup)
+    _write(p("phononshift.def"), "NPhononShift", nm,
+           [(r, _fmt(spec["s"][r])) for r in range(nm)])
+    if has_alpha:
+        rows = [(i, r, i * nm + r) for i in range(ns) for r in range(nm)]
+        flags = opt_alpha if opt_alpha is not None else [0] * lay["nalpha"]
+        rows += [(i, flags[i]) for i in range(lay["nalpha"])]
+        _write(p("elephproj.def"), "NElePhProj", lay["nalpha"], rows)
+        names.append(("ElePhProj", "elephproj.def"))
+    if has_beta:
+        rows = [(r, r) for r in range(nm)]
+        flags = opt_beta if opt_beta is not None else [0] * lay["nbeta"]
+        rows += [(i, flags[i]) for i in range(lay["nbeta"])]
+        _write(p("elephprojaux.def"), "NElePhProjAux", lay["nbeta"], rows)
+        names.append(("ElePhProjAux", "elephprojaux.def"))
+
+    if mode == 1 and observables:
+        xn = [(a, r, i) for a, (r, i) in
+              enumerate((r, i) for r in range(nm) for i in range(ns))]
+        xx = [(a, r, q) for a, (r, q) in
+              enumerate((r, q) for r in range(nm) for q in range(nm))]
+        _write(p("xinj.def"), "NXiNj", len(xn), xn)
+        _write(p("xixj.def"), "NXiXj", len(xx), xx)
+        names += [("XiNj", "xinj.def"), ("XiXj", "xixj.def")]
+        if green1:
+            g1 = [(i, s, j, s) for s in (0, 1) for i in range(ns) for j in range(ns)]
+            _write(p("greenone.def"), "NCisAjs", len(g1), g1)
+            names.append(("OneBodyG", "greenone.def"))
+        if green2:
+            g2 = [(i, s, j, s, k, t, l, t) for (i, j, s, k, l, t) in green2]
+            _write(p("greentwo.def"), "NCisAjsCktAltDC", len(g2), g2)
+            names.append(("TwoBodyG", "greentwo.def"))
+
+    with open(p("namelist.def"), "w") as f:
+        for kw, fn in names:
+            f.write("{:>16}  {}\n".format(kw, fn))
+
+    para = [float(spec["F"][i][j]) for i in range(ns) for j in range(ns)]
+    para += [float(v) for ck in c for v in ck]
+    if has_alpha:
+        para += [float(spec["alpha"][i][r]) for i in range(ns) for r in range(nm)]
+    if has_beta:
+        para += [float(spec["beta"][r]) for r in range(nm)]
+    with open(p("initial.def"), "w") as f:
+        # two energy triplets, then (real, imaginary, uncertainty) per parameter
+        f.write("0.0 0.0 0.0 0.0 0.0 0.0 ")
+        f.write(" ".join("{:.17e} 0.0 0.0".format(v) for v in para) + "\n")
+    return lay
+
+
+def run_vmc(binary, workdir, ranks=1, mpi=False, extra_env=None, timeout=1800,
+            initial="initial.def", options=()):
+    """Run vmc.out in workdir. Returns (exit code, combined output).
+    A timeout is reported as exit code None. options are command-line
+    options placed before -e."""
+    command = [str(binary)] + list(options) + ["-e", "namelist.def"]
+    if initial:
+        command.append(initial)
+    if mpi:
+        command = (shlex.split(os.environ.get("MVMC_MPIEXEC", "mpiexec")) +
+                   [os.environ.get("MVMC_MPIEXEC_NUMPROC_FLAG", "-n"), str(ranks)] +
+                   command)
+    env = os.environ.copy()
+    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        env.setdefault(name, "1")
+    if extra_env:
+        env.update(extra_env)
+    process = subprocess.Popen(command, cwd=workdir, env=env, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors="replace",
+                               start_new_session=True)
+    try:
+        output, _ = process.communicate(timeout=timeout)
+        code = process.returncode
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        output, _ = process.communicate()
+        code = None
+    with open(os.path.join(workdir, "vmc.log"), "w") as f:
+        f.write(output)
+    return code, output
+
+
+def mean_se(a):
+    """Mean and standard error over the first axis."""
+    a = np.asarray(a, dtype=float)
+    return a.mean(axis=0), a.std(axis=0, ddof=1) / np.sqrt(a.shape[0])
+
+
+def _bins(workdir, pattern, nbin, loader):
+    out = os.path.join(workdir, "output")
+    return [loader(os.path.join(out, pattern % b)) for b in range(1, nbin + 1)]
+
+
+def read_measurement(workdir, nbin):
+    """Per-bin values of a measurement run; each entry is an array over bins."""
+    out = {}
+    e = _bins(workdir, "zvo_out_%03d.dat", nbin, np.loadtxt)
+    out["E"] = np.array([b[0] for b in e])
+    out["E2"] = np.array([b[2] for b in e])
+    out["x"] = np.array(_bins(workdir, "zvo_phonon_x_%03d.dat", nbin,
+                              lambda f: np.loadtxt(f, ndmin=2)[:, 1]))
+    for key, pattern, column in (("xn", "zvo_xinj_%03d.dat", 2),
+                                 ("xx", "zvo_xixj_%03d.dat", 2),
+                                 ("g1", "zvo_cisajs_%03d.dat", 4),
+                                 ("g2", "zvo_cisajscktalt_%03d.dat", 8)):
+        if os.path.exists(os.path.join(workdir, "output", pattern % 1)):
+            out[key] = np.array(_bins(workdir, pattern, nbin,
+                                      lambda f, col=column: np.loadtxt(f, ndmin=2)[:, col]))
+    return out
+
+
+def read_phonon_counters(workdir, index=1):
+    """Phonon lines of zvo_time: list of (acceptance, proposals, node, nonfinite)."""
+    rows = []
+    with open(os.path.join(workdir, "output", "zvo_time_%03d.dat" % index)) as f:
+        for line in f:
+            t = line.split()
+            if t and t[0] == "phonon:":
+                rows.append((float(t[2]), int(t[4]), int(t[6]), int(t[8])))
+    return rows
+
+
+# Quantum-number projections of the pair state used by the tests:
+# options of write_input() for each name.
+PROJECTIONS = {
+    "swap": dict(trans_sym=[[0, 1], [1, 0]]),           # sum over identity and 0 <-> 1
+    "singlet": dict(spgaussleg=4),                      # total spin S = 0
+    "both": dict(trans_sym=[[0, 1], [1, 0]], spgaussleg=4),
+}
+
+
+def load_reference(name, projection=None):
+    """Spec and exact expectation values of a reference case.
+
+    With a projection the spec is unchanged (vmc.out projects the pair state
+    itself) and the values are those of the projected state."""
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "phonon_reference")
+    with open(os.path.join(base, name + "_spec.json")) as f:
+        spec = json.load(f)
+    result_name = name if projection is None else "{}_{}".format(name, projection)
+    with open(os.path.join(base, result_name + "_result.json")) as f:
+        result = json.load(f)
+    return spec, result
