@@ -523,6 +523,67 @@ static void testLocalEnergyFD(void) {
 }
 
 /* ---------------------------------------------------------------- */
+/* Quadratic and quartic corrections in displacement coordinates.   */
+/* ---------------------------------------------------------------- */
+static void testAnharmonic(void) {
+  PhononModel m;
+  PhononState s;
+  const int nMax[] = {1, 1}, eleNum[] = {1, 1};
+  const double expected[] = {-2., -1.25, 0., -1.25, -2.};
+  double parts[3], base[3], e;
+  int t;
+  if (PhononModelAlloc(&m, 1, 2, nMax, 0, 0, 1) || PhononStateAlloc(&m, &s)) {
+    fprintf(stderr, "allocation failed in testAnharmonic\n");
+    exit(1);
+  }
+  m.omega[0] = m.omega[1] = 1.;
+  m.ft[1] = 2.;  /* x[1] = 2 q[0], x[0] = -q[1] */
+  m.ft[2] = -1.;
+  m.couplingDisp[0] = 1;
+  m.couplingVal[0] = 0.75;
+  m.shift[0] = -0.5;
+  PhononModelRefresh(&m);
+  s.q[0] = 0.5;
+  s.q[1] = 1.;
+  PhononStateRebuild(&m, eleNum, &s);
+  PhononLocalEnergy(&m, eleNum, &s, base);
+  check(!PhononAllocAnharmonic(&m, 0) && !m.anharmonic, "no corrections", 0, 0);
+  check(PhononAllocAnharmonic(&m, -1) && PhononAllocAnharmonic(&m, 3),
+        "invalid row counts", 0, 0);
+  if (PhononAllocAnharmonic(&m, 2)) exit(1);
+  check(PhononAllocAnharmonic(&m, 1) && m.nAnharmonic == 2, "repeat allocation", 0, 0);
+  m.anharmonic[0].disp = 1;
+  m.anharmonic[1].disp = 0;
+  PhononLocalEnergy(&m, eleNum, &s, parts);
+  for (t = 0; t < 3; t++) checkClose("zero correction", parts[t], base[t], 0.);
+  m.anharmonic[0].deltaA = -1.5;
+  m.anharmonic[0].b = 0.25;
+  for (t = -2; t <= 2; t++) {
+    s.q[0] = 0.5 * t;
+    PhononStateRebuild(&m, eleNum, &s);
+    e = PhononLocalEnergy(&m, eleNum, &s, parts);
+    checkClose("double well", parts[0], expected[t+2], TOL_EXACT);
+    checkClose("density coupling", parts[1], 1.5 * t, TOL_EXACT);
+    checkClose("shift", parts[2], -0.5, TOL_EXACT);
+    checkClose("total potential", e, expected[t+2] + 1.5 * t - 0.5, TOL_EXACT);
+  }
+  m.anharmonic[1].deltaA = 3.;
+  PhononLocalEnergy(&m, eleNum, &s, parts);
+  checkClose("two rows", parts[0], 1., TOL_EXACT);
+  s.x[0] = 1.e100;
+  m.anharmonic[1].b = 1.;
+  check(!isfinite(PhononLocalEnergy(&m, eleNum, &s, NULL)), "large x", 0, 0);
+  m.anharmonic[1].deltaA = m.anharmonic[1].b = 0.;
+  s.x[0] = 1.e200;
+  PhononLocalEnergy(&m, eleNum, &s, parts);
+  checkClose("zero coefficients skip powers", parts[0], -2., TOL_EXACT);
+  PhononStateFree(&s);
+  PhononModelFree(&m);
+  check(!m.anharmonic && !m.nAnharmonic, "reset corrections", 0, 0);
+  PhononModelFree(&m);
+}
+
+/* ---------------------------------------------------------------- */
 /* T6: weighted accumulation of the observables                      */
 /* ---------------------------------------------------------------- */
 static void testMeasure(void) {
@@ -865,6 +926,7 @@ int main(void) {
   testRatios();
   testDerivatives();
   testLocalEnergyFD();
+  testAnharmonic();
   testMeasure();
   testHistogram();
   testAllocGuards();

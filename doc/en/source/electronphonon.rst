@@ -6,8 +6,9 @@ Electron-phonon coupling (Holstein type)
 ========================================
 
 Models in which the electron density couples linearly to lattice displacements
-(Holstein type) can be calculated in the expert mode. The lattice is a set of
-harmonic oscillators, and the variational wave function is the product of the
+(Holstein type) can be calculated in the expert mode. The lattice consists of reference
+harmonic oscillators with optional quadratic and quartic corrections.
+The variational wave function is the product of the
 pair wave function of the electrons, a wave function for each oscillator, and a
 correlation factor between the electrons and the displacements
 :ref:`[Ohgoe-Imada 2014] <electronphonon_ref>`.
@@ -24,8 +25,11 @@ Model and units
 
    H = H_{\rm el}
      + \sum_{k} \frac{\omega_k}{2}\left(-\frac{\partial^2}{\partial q_k^2} + q_k^2 - 1\right)
-     + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r ,
+     + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r + \Delta V ,
    \qquad x_r = \sum_{k} T_{kr}\, q_k
+
+-  :math:`\Delta V=\sum_r (\delta a_r x_r^2 + b_r x_r^4)` is the potential
+   correction specified by ``PhononAnharmonic``. It defaults to zero.
 
 -  :math:`H_{\rm el}` is the Hamiltonian of the electrons. The terms that can be
    used are ``Trans`` (real and spin conserving), ``CoulombIntra``,
@@ -153,6 +157,10 @@ numbers are input errors.
      - number of rows
      - ``output index`` ``r`` ``r'``
      - :math:`\langle x_r x_{r'} \rangle` to be measured.
+   * - PhononAnharmonic
+     - number of rows
+     - ``r`` ``delta_a`` ``b``
+     - Optional potential correction, one row per selected displacement :math:`x_r`.
    * - PhononHistogram
      - number of rows
      - ``r`` ``Nbin`` ``Xmin`` ``Xmax``
@@ -254,6 +262,51 @@ elephproj.def
     1 1 0
     0 1
     1 1
+
+**Anharmonic potential**
+
+Add ``PhononAnharmonic anh.def`` to ``namelist.def``. The following
+``anh.def`` adds :math:`-1.5x_0^2+0.25x_0^4` to the potential.
+
+.. code-block:: text
+
+    ======================
+    NPhononAnharmonic 1
+    ======================
+    ======================
+    ======================
+    0 -1.5 0.25
+
+-  Supply between one row and the number of modes. Displacement indices start
+   at zero and must be unique. Omitted displacements receive no correction.
+   If the displacement has units of length, the coefficients have units of
+   energy per length squared and energy per length to the fourth power.
+-  Each correction must be bounded below. Use :math:`b_r\geq 0`, with
+   :math:`b_r>0` whenever :math:`\delta a_r<0`. The reader rejects a
+   negative quadratic correction alone even if the total potential is stable.
+-  For one oscillator with :math:`x=q/\sqrt{M\omega}`, set
+   :math:`\delta a=a-M\omega^2/2` to obtain a total potential
+   :math:`ax^2+bx^4`. Keep the reference frequency positive.
+   With :math:`M=\omega=1` the example gives :math:`-x^2+x^4/4`,
+   a double well with minima at :math:`x=\pm\sqrt{2}`.
+-  The correction enters the energy, its second moment and the energy
+   correlations used in optimization. It adds no variational parameters.
+   Specify the same file for optimization and measurement because the saved
+   parameters omit the potential. Request ``PhononHistogram`` separately
+   to measure the distribution.
+
+See ``samples/ElectronPhonon/DoubleWell`` for a working example.
+Express the minima in :math:`q` and compare their positions with the
+approximate reach :math:`\sqrt{2N+1}` of a basis of maximum order :math:`N`.
+Vary the cutoff and reference frequency, adjusting the transformation and
+quadratic correction to keep the physical potential fixed. Check convergence
+of both the energy including the zero point and the displacement distribution.
+When optimizing several higher-order coefficients together, a step size
+that worked at low order may cause oscillations or leave no active parameters.
+If the updates grow, restart from the initial state with a smaller
+``DSROptStepDt`` and check the energy and column 2 of ``xxx_SRinfo.dat``.
+
+**Displacement distribution**
 
 To measure a displacement distribution, add the following line to ``namelist.def``.
 

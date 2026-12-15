@@ -41,6 +41,7 @@ int NElePhProjAux = 0;  /* number of auxiliary linear parameters */
 int NPhononPara = 0;    /* NPhononCoeff + NElePhProj + NElePhProjAux, at the end of Para */
 int NEPCoupling = 0;    /* number of density-displacement couplings */
 int NXiNj = 0;          /* number of measured <x_r n_i> */
+int NPhononAnharmonic = 0; /* number of potential corrections */
 int NPhononHistogram = 0; /* number of displacements with a requested distribution */
 int NXiXj = 0;          /* number of measured <x_r x_r'> */
 /* Width of the Gaussian proposal of a normal coordinate (ModPara keyword

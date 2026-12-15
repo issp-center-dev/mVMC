@@ -99,7 +99,19 @@ int PhononModelAlloc(PhononModel *m, int nSite, int nMode, const int *nMax,
   return 0;
 }
 
+/* Optional sparse rows. The mode bound in PhononModelAlloc limits the
+ * number of rows to 32767. A model owns at most one such table. */
+int PhononAllocAnharmonic(PhononModel *m, int count) {
+  if (count < 0 || count > m->nMode || m->anharmonic != NULL) return 1;
+  if (count == 0) return 0;
+  m->anharmonic = calloc((size_t)count, sizeof(*m->anharmonic));
+  if (m->anharmonic == NULL) return 1;
+  m->nAnharmonic = count;
+  return 0;
+}
+
 void PhononModelFree(PhononModel *m) {
+  free(m->anharmonic);
   free(m->omega);
   free(m->ft);
   free(m->nMax);

@@ -32,12 +32,18 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  * Hamiltonian (the zero-point energy sum_k omega_k/2 is not included)
  *   H_ph+ep = sum_k omega_k/2 (-d^2/dq_k^2 + q_k^2 - 1)
  *             + sum_{r i} g_{r i} x_r n_i - sum_r s_r x_r
+ *             + sum_r (deltaA_r x_r^2 + b_r x_r^4)
  *
  * The functions declared here do not use the global variables of mVMC.
  * phonon_mvmc.c connects them to the sampler and to the measurement.
  *-------------------------------------------------------------*/
 #ifndef _PHONON_H
 #define _PHONON_H
+
+typedef struct PhononAnharmonicTerm {
+  int disp;
+  double deltaA, b;
+} PhononAnharmonicTerm;
 
 typedef struct PhononModel {
   int nSite;     /* number of electron sites */
@@ -46,6 +52,9 @@ typedef struct PhononModel {
   int nAlpha;    /* number of electron-phonon correlation parameters */
   int nBeta;     /* number of auxiliary (electron independent) parameters */
   int nCoupling; /* number of rows of the density-displacement coupling */
+
+  int nAnharmonic;
+  PhononAnharmonicTerm *anharmonic; /* [nAnharmonic] in input order */
 
   /* definitions */
   double *omega;       /* [nMode] frequency of mode k (> 0) */
@@ -98,6 +107,7 @@ enum {
 /* phonon.c */
 int PhononModelAlloc(PhononModel *m, int nSite, int nMode, const int *nMax,
                      int nAlpha, int nBeta, int nCoupling);
+int PhononAllocAnharmonic(PhononModel *m, int count);
 void PhononModelFree(PhononModel *m);
 int PhononStateAlloc(const PhononModel *m, PhononState *s);
 void PhononStateFree(PhononState *s);

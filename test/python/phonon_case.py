@@ -95,7 +95,7 @@ def write_input(spec, workdir, mode=1, nsample=2000, nbin=1, warmup=100,
                 spgaussleg=1, opt_orbital=None, opt_coeff=None, opt_alpha=None,
                 opt_beta=None, green1=True, green2=None, observables=True,
                 trans_sym=None, opt_proj=None, green2ex=None, data_head="zvo",
-                para_head="zqp", modpara=(), histogram=None):
+                para_head="zqp", modpara=(), histogram=None, anharmonic=None):
     """Write all definition files and initial.def into workdir.
 
     mode 1 measures at the parameters of the spec, mode 0 optimizes.
@@ -108,6 +108,7 @@ def write_input(spec, workdir, mode=1, nsample=2000, nbin=1, warmup=100,
     one-body Green functions of c+_{i s} c_{j s} and c+_{l t} c_{k t}
     (TwoBodyGEx; vmc.out stores the second pair in reversed order).
     data_head, para_head: CDataFileHead and CParaFileHead.
+    anharmonic: optional rows (displacement, delta_a, b).
     histogram: optional sequence of (displacement, bins, xmin, xmax).
     modpara: further lines of modpara.def, for example "OutputDir out" or
     "reweight 1".
@@ -239,6 +240,10 @@ DPhononSigma   {sigma}
         rows += [(i, flags[i]) for i in range(lay["nbeta"])]
         _write(p("elephprojaux.def"), "NElePhProjAux", lay["nbeta"], rows)
         names.append(("ElePhProjAux", "elephprojaux.def"))
+
+    if anharmonic is not None:
+        _write(p("anh.def"), "NPhononAnharmonic", len(anharmonic), anharmonic)
+        names.append(("PhononAnharmonic", "anh.def"))
 
     if histogram is not None:
         _write(p("hist.def"), "NPhononHistogram", len(histogram), histogram)

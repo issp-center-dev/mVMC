@@ -19,6 +19,7 @@ Hamiltonian (the zero-point energy of the oscillators is not included)
     H = sum_sigma sum_ij h_ij c+_{i sigma} c_{j sigma} + sum_i U_i n_iu n_id
         + sum_k omega_k/2 (-d^2/dq_k^2 + q_k^2 - 1)
         + sum_{r,i} g[r][i] x_r n_i - sum_r s[r] x_r
+        + sum_r (delta_a[r] x_r^2 + b[r] x_r^4)
 
 Method
     No division by the wave function. psit = Psi * exp(+sum q^2/2) is kept as
@@ -123,6 +124,7 @@ class Model:
             raise ValueError("U must be a scalar or a list of length nsite")
 
         self.g = np.asarray(spec["g"]) if "g" in spec else np.zeros((self.R, n))
+        self.anharmonic = spec.get("anharmonic", [])  # displacement, delta_a, b
         self.s = np.asarray(spec["s"]) if "s" in spec else np.zeros(self.R)
         self.c = [np.asarray(ck) for ck in spec["c"]]
         self.alpha = np.asarray(spec["alpha"]) if "alpha" in spec else np.zeros((n, self.R))
@@ -246,7 +248,8 @@ class Amplitudes:
 
     # ---- the terms of the Hamiltonian applied to psit ----
     def H_osc(self):
-        """sum_k omega_k/2 (-d^2/dq_k^2 + q_k^2 - 1) Psi  (x exp(+q^2/2))
+        """Oscillator terms including the potential corrections, applied to Psi
+        and multiplied by exp(+q^2/2).
 
         For f(q) = exp(-q^2/2 + A q) P(q),
         (-f'' + q^2 f - f) = exp(-q^2/2 + A q) [ (2 A q - A^2) P - 2 (A - q) P' - P'' ].
@@ -260,6 +263,8 @@ class Amplitudes:
             facs = list(self.M)
             facs[k] = qk
             out = out + 0.5 * m.omega[k] * self.Fb * self._prod(facs)
+        for r, delta_a, b in m.anharmonic:
+            out += (delta_a * self.x[r]**2 + b * self.x[r]**4) * self.psi
         return out
 
     def H_g(self):
