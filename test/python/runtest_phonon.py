@@ -2,6 +2,7 @@
 
   exact     eigenstates: the energy of every bin is exact and has no variance
   input     unsupported settings and malformed files are rejected with a message
+  histogram displacement probabilities, tails, MPI and optimization compatibility
   measure   measurement at fixed parameters against exact expectation values
   sr        SR averages <O>, <HO>, <OO> and the energy gradient against exact values
   single    optimizing one parameter moves that entry of the parameters only
@@ -1511,7 +1512,7 @@ def test_split(ctx, nbin=4, nsample=4000, tolerance=1e-9):
 # multidef
 # ----------------------------------------------------------------------
 PHONON_KEYWORDS = ("PhononOmega", "PhononFT", "PhononCoeff", "EPCoupling", "PhononShift",
-                   "ElePhProj", "ElePhProjAux", "XiNj", "XiXj")
+                   "ElePhProj", "ElePhProjAux", "XiNj", "XiXj", "PhononHistogram")
 
 
 def strip_phonons(wd, spec):
@@ -1553,7 +1554,8 @@ def test_multidef(ctx):
 
     def measure_phonon(wd):
         pc.write_input(spec_a, wd, mode=1, nsample=1000, nbin=2, warmup=100, seed=ctx.seed,
-                       green2=[(0, 1, 0, 1, 0, 1)])
+                       green2=[(0, 1, 0, 1, 0, 1)], histogram=[(0, 5, -2, 2)],
+                       modpara=("reweight 1",))
 
     def optimize_plain(wd):
         pc.write_input(spec_a, wd, mode=0, nsample=1000, warmup=100, seed=ctx.seed + 10,
@@ -1565,7 +1567,8 @@ def test_multidef(ctx):
         pc.write_input(spec_b, wd, mode=0, nsample=1000, warmup=100, seed=ctx.seed + 20,
                        sr_steps=4, sr_smp=2, opt_orbital=[1] * lay_b["norbital"],
                        opt_coeff=[0 if n == 0 else 1 for ck in spec_b["c"] for n in range(len(ck))],
-                       opt_alpha=[1] * lay_b["nalpha"], opt_beta=[1] * lay_b["nbeta"])
+                       opt_alpha=[1] * lay_b["nalpha"], opt_beta=[1] * lay_b["nbeta"],
+                       histogram=[(1, 4, -1, 2)])
 
     groups = [("measure_phonon", measure_phonon), ("optimize_plain", optimize_plain),
               ("optimize_phonon", optimize_phonon)]
@@ -1674,6 +1677,8 @@ def test_reweight(ctx, nbin=4, nsample=4000, tolerance=1e-7):
 def test_omp(ctx):
     """The sampler does not depend on the number of threads, so both runs
     visit the same samples; only the order of floating-point sums differs."""
+    from phonon_histogram import read_hist
+    histogram = [(0, 8, -2, 2), (1, 3, -1, 2)]
     spec2, ref2 = pc.load_reference("case2a")
     spec4 = pc.chain_spec(4, True, 1.0, 0.8, -0.9, 2, alpha0=-0.3)
     spec4["F"] = [[1.0 + 0.1 * ((3 * i + j) % 4) for j in range(4)] for i in range(4)]
@@ -1690,9 +1695,12 @@ def test_omp(ctx):
         for threads in (1, 4):
             wd = ctx.workdir("{}_omp{}".format(name, threads))
             pc.write_input(spec, wd, mode=1, nsample=3000, nbin=nbin, warmup=100, seed=ctx.seed,
-                           green2=green2, **extra)
+                           green2=green2, histogram=histogram, **extra)
             ctx.run_ok(wd, extra_env={"OMP_NUM_THREADS": str(threads)})
             results[threads] = read_finite_measurement(wd, nbin)
+            for block in range(1, nbin + 1):
+                prob, weight = read_hist(wd, histogram, block)
+                results[threads]["hist%d" % block] = np.r_[np.concatenate(prob), weight]
         worst = max(np.abs(results[1][key] - results[4][key]).max() for key in results[1])
         print("  {:20s} measurement: max difference between 1 and 4 threads = {:.1e}".format(name, worst))
         if not worst < 1e-10:
@@ -1779,7 +1787,7 @@ def main():
     parser.add_argument("binary")
     parser.add_argument("test", choices=("exact", "input", "measure", "sr", "single", "optimize",
                                          "omp", "width", "io", "reweight", "srcg", "split",
-                                         "multidef", "inpara", "warning", "sample"))
+                                         "multidef", "inpara", "warning", "sample", "histogram"))
     parser.add_argument("--mpi", action="store_true")
     parser.add_argument("--ranks", type=int, default=2)
     parser.add_argument("--nsplit", type=int, default=1,
@@ -1795,7 +1803,7 @@ def main():
     parser.add_argument("--projection", choices=sorted(pc.PROJECTIONS), default=None,
                         help="quantum-number projection of the pair state (case2a only)")
     parser.add_argument("--sample-dir", default=None,
-                        help="samples/ElectronPhonon/HolsteinChain of the source tree")
+                        help="sample directory under samples/ElectronPhonon")
     parser.add_argument("--keep", action="store_true", help="keep the working directory")
     args = parser.parse_args()
 
@@ -1808,6 +1816,9 @@ def main():
             test_exact(ctx)
         elif args.test == "input":
             test_input(ctx)
+        elif args.test == "histogram":
+            from phonon_histogram import test_histogram
+            test_histogram(ctx, args.case, args.sample_dir)
         elif args.test == "measure":
             test_measure(ctx, args.case or "case2a", args.expath, args.sigma, args.projection)
         elif args.test == "sr":

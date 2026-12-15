@@ -1097,6 +1097,7 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
           case KWElePhProjAux:
           case KWXiNj:
           case KWXiXj:
+          case KWPhononHistogram:
           case KWInPhononCoeff:
           case KWInElePhProj:
             cerr = PhononReadDefCount(iKWidx, fp);
@@ -2768,6 +2769,7 @@ int ReadDefFileIdxPara(char *xNameListFile, MPI_Comm comm) {
         case KWElePhProjAux:
         case KWXiNj:
         case KWXiXj:
+        case KWPhononHistogram:
           if (PhononReadDef(iKWidx, fp, defname, OptFlag, &count_idx) != 0) info = 1;
           break;
 

@@ -153,6 +153,10 @@ numbers are input errors.
      - number of rows
      - ``output index`` ``r`` ``r'``
      - :math:`\langle x_r x_{r'} \rangle` to be measured.
+   * - PhononHistogram
+     - number of rows
+     - ``r`` ``Nbin`` ``Xmin`` ``Xmax``
+     - Distribution of displacement :math:`x_r`. Optional, one row per requested displacement.
    * - InPhononCoeff
      - as PhononCoeff
      - ``idx`` ``real`` ``imaginary``
@@ -251,6 +255,30 @@ elephproj.def
     0 1
     1 1
 
+To measure a displacement distribution, add the following line to ``namelist.def``.
+
+.. code-block:: text
+
+    PhononHistogram hist.def
+
+For example, ``hist.def`` below requests eight equal intervals for displacement 0.
+
+.. code-block:: text
+
+    ======================
+    NPhononHistogram 1
+    ======================
+    ======================
+    ======================
+    0 8 -2.0 2.0
+
+Use one or more rows with distinct, zero-based displacement indices.
+Each row specifies a positive integer ``Nbin`` and finite limits ``Xmin < Xmax``.
+The sum of ``Nbin + 2`` over all rows may be at most 1,048,576.
+The edges must remain strictly increasing in double precision. The span,
+each bin width and its reciprocal must be finite. The input is checked in
+both modes. Only ``NVMCCalMode = 1`` accumulates and writes histograms.
+
 The ModPara file accepts the following parameter.
 
 -  ``DPhononSigma``
@@ -317,6 +345,10 @@ Output files
      - ``r`` ``i`` :math:`\langle x_r n_i \rangle` for the pairs given in ``XiNj``.
    * - xxx_xixj_yyy.dat
      - ``r`` ``r'`` :math:`\langle x_r x_{r'} \rangle` for the pairs given in ``XiXj``.
+   * - xxx_phonon_hist_yyy.dat
+     - ``r j lo hi p density`` for each interval of ``PhononHistogram``.
+   * - xxx_phonon_hist_tail_yyy.dat
+     - ``r p_left p_right W`` for each requested displacement.
    * - \*\*\*_phonon_coeff_opt.dat
      - Optimized :math:`c_{kn}`. Written when ``NSROptItrSmp`` is 2 or larger.
    * - \*\*\*_eleph_proj_opt.dat
@@ -334,6 +366,29 @@ statistical error separately from independent bin averages.
 ``OneBodyG`` and ``TwoBodyG`` include the electron-phonon correlation factor.
 ``TwoBodyGEx`` averages products of one-body Green functions formed on each
 sample. Oscillator parameters also appear in ``***_opt.dat`` and ``xxx_var_zzz.dat``.
+
+**Displacement distribution**
+
+With ``PhononHistogram``, each measurement block produces two text files,
+also with ``-b``. The files follow ``OutputDir``, ``CDataFileHead`` and
+``NDataIdxStart``. Rows follow the input order, then the bin number ``j``
+from 0, including empty bins. The coordinate is
+:math:`x_r=\sum_k T_{kr}q_k`. The interval ``lo <= x_r < hi`` has
+probability ``p`` equal to its sample weight divided by the total weight
+``W`` of the block. The density ``p / (hi - lo)`` has units of inverse
+displacement. The tail probabilities cover ``x_r < Xmin`` and ``x_r >= Xmax``.
+Rounding of interior bin edges can vary across platforms. For post-processing,
+use the ``lo`` and ``hi`` columns in the output. They give the exact edges used
+to assign samples to bins.
+
+.. math::
+
+   p_{\rm left}+\sum_j P_j(\mathrm{hi}_j-\mathrm{lo}_j)+p_{\rm right}=1,
+   \qquad P_j=\frac{p_j}{\mathrm{hi}_j-\mathrm{lo}_j}.
+
+To combine blocks with identical intervals, weight each probability by
+the corresponding ``W``. See ``samples/ElectronPhonon/Displacement`` for
+an example with two Gaussian distributions.
 
 Supported range
 ---------------

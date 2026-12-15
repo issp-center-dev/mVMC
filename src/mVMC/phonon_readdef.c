@@ -37,6 +37,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  *                 idx optflag
  *   XiNj          idx disp site
  *   XiXj          idx disp disp
+ *   PhononHistogram disp bins xmin xmax
  * The group root reads the files; the tables are then sent to all ranks.
  *
  * Initial values of the phonon parameters (optional), in the format of the
@@ -65,7 +66,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 
 enum {
   PhDefOmega, PhDefFT, PhDefCoeff, PhDefCoupling, PhDefShift,
-  PhDefProj, PhDefAux, PhDefXiNj, PhDefXiXj,
+  PhDefProj, PhDefAux, PhDefXiNj, PhDefXiXj, PhDefHistogram,
   /* initial values; their rows are read by PhononReadInput() */
   PhDefInCoeff, PhDefInProj, PhDefEnd
 };
@@ -74,7 +75,8 @@ enum {
 
 static const char *PhDefName[PhDefEnd] = {
   "PhononOmega", "PhononFT", "PhononCoeff", "EPCoupling", "PhononShift",
-  "ElePhProj", "ElePhProjAux", "XiNj", "XiXj", "InPhononCoeff", "InElePhProj"
+  "ElePhProj", "ElePhProjAux", "XiNj", "XiXj", "PhononHistogram",
+  "InPhononCoeff", "InElePhProj"
 };
 
 static int PhDefPresent[PhDefEnd]; /* the keyword is in the name list */
@@ -105,6 +107,7 @@ static int PhononDefSlot(int iKWidx) {
     case KWElePhProjAux: return PhDefAux;
     case KWXiNj: return PhDefXiNj;
     case KWXiXj: return PhDefXiXj;
+    case KWPhononHistogram: return PhDefHistogram;
     case KWInPhononCoeff: return PhDefInCoeff;
     case KWInElePhProj: return PhDefInProj;
     default: return -1;
@@ -318,6 +321,12 @@ int PhononFinishCounts(int nsite) {
     fprintf(stderr, "Error: XiNj or XiXj has too many rows.\n");
     info = 1;
   }
+  if (PhDefPresent[PhDefHistogram] &&
+      (PhDefCount[PhDefHistogram] < 1 || PhDefCount[PhDefHistogram] > nMode)) {
+    fprintf(stderr, "Error: PhononHistogram needs 1 to %lld rows (got %d).\n",
+            nMode, PhDefCount[PhDefHistogram]);
+    info = 1;
+  }
   if (PhDefPresent[PhDefInCoeff] &&
       PhDefCount[PhDefInCoeff] != PhDefCount[PhDefCoeff]) {
     fprintf(stderr,
@@ -357,11 +366,12 @@ int PhononFinishCounts(int nsite) {
   NEPCoupling = PhDefPresent[PhDefCoupling] ? PhDefCount[PhDefCoupling] : 0;
   NXiNj = PhDefPresent[PhDefXiNj] ? PhDefCount[PhDefXiNj] : 0;
   NXiXj = PhDefPresent[PhDefXiXj] ? PhDefCount[PhDefXiXj] : 0;
+  NPhononHistogram = PhDefPresent[PhDefHistogram] ? PhDefCount[PhDefHistogram] : 0;
   return 0;
 }
 
 void PhononBcastCounts(MPI_Comm comm) {
-  int buf[7];
+  int buf[8];
 
   buf[0] = NPhononMode;
   buf[1] = NPhononCoeff;
@@ -370,7 +380,8 @@ void PhononBcastCounts(MPI_Comm comm) {
   buf[4] = NEPCoupling;
   buf[5] = NXiNj;
   buf[6] = NXiXj;
-  MPI_Bcast(buf, 7, MPI_INT, 0, comm);
+  buf[7] = NPhononHistogram;
+  MPI_Bcast(buf, 8, MPI_INT, 0, comm);
   MPI_Bcast(PhDefPresent, PhDefEnd, MPI_INT, 0, comm);
   MPI_Bcast(&DPhononSigma, 1, MPI_DOUBLE, 0, comm);
   NPhononMode = buf[0];
@@ -380,6 +391,7 @@ void PhononBcastCounts(MPI_Comm comm) {
   NEPCoupling = buf[4];
   NXiNj = buf[5];
   NXiXj = buf[6];
+  NPhononHistogram = buf[7];
   NPhononPara = NPhononCoeff + NElePhProj + NElePhProjAux;
 }
 
@@ -498,6 +510,13 @@ int PhononAllocDef(void) {
   size_t i;
 
   if (NPhononMode == 0) return 0;
+  /* The mode limit (32767) bounds the pair counts and broadcast lengths. */
+  if (NPhononHistogram < 0 || NPhononHistogram > NPhononMode) return 1;
+  if (NPhononHistogram > 0) {
+    size_t count = 2 * (size_t)NPhononHistogram;
+    PhHistIdx = (int *)PhononStageAlloc(count, sizeof(int));
+    PhHistRange = (double *)PhononStageAlloc(count, sizeof(double));
+  }
   PhStageNMax = (int *)PhononStageAlloc(nMode, sizeof(int));
   PhStageCoupling = (int *)PhononStageAlloc(2 * (size_t)NEPCoupling, sizeof(int));
   PhStageAlphaIdx = (int *)PhononStageAlloc(nPair, sizeof(int));
@@ -514,7 +533,10 @@ int PhononAllocDef(void) {
       PhStageBetaIdx == NULL || PhStageOmega == NULL || PhStageFT == NULL ||
       PhStageCouplingVal == NULL || PhStageShift == NULL ||
       PhStageCoeffMode == NULL || PhStageCoeffN == NULL || XiNjIdx == NULL ||
-      XiXjIdx == NULL) {
+      XiXjIdx == NULL ||
+      (NPhononHistogram > 0 && (PhHistIdx == NULL || PhHistRange == NULL))) {
+    free(PhHistIdx); PhHistIdx = NULL;
+    free(PhHistRange); PhHistRange = NULL;
     PhononFreeStage();
     return 1;
   }
@@ -540,7 +562,7 @@ int PhononReadDef(int iKWidx, FILE *fp, const char *defname, int *optFlag,
   const int paraStart = NPara - NPhononPara;
   unsigned char *seen = NULL;
   int iv[3], row, info = 0;
-  double dv[1];
+  double dv[2];
 
   if (slot < 0 || slot >= PhDefTableEnd || nMode == 0) return 0;
   /* The optimization flags below are written at paraStart. A count that was
@@ -675,6 +697,33 @@ int PhononReadDef(int iKWidx, FILE *fp, const char *defname, int *optFlag,
       }
       if (info == 0) *countIdx += NElePhProjAux;
       break;
+
+    case PhDefHistogram: {
+      int length = 0;
+      seen = (unsigned char *)calloc((size_t)nMode, 1);
+      if (seen == NULL) { info = PhononDefError(defname, "memory allocation failed."); break; }
+      for (row = 0; row < NPhononHistogram && info == 0; row++) {
+        if (PhononReadRow(fp, defname, row, 2, iv, 2, dv) != 0) info = 1;
+        else if (iv[0] < 0 || iv[0] >= nMode)
+          info = PhononRowError(defname, row, "the displacement index is out of range.");
+        else if (seen[iv[0]])
+          info = PhononRowError(defname, row, "the displacement is given twice.");
+        else if ((length = PhononHistogramSize(length, iv[1])) < 0)
+          info = PhononRowError(defname, row,
+              "PhononHistogram needs positive bin counts and at most 1048576 cells including tails.");
+        else if (PhononHistogramEdges(iv[1], dv[0], dv[1], NULL) != 0)
+          info = PhononRowError(defname, row,
+              "PhononHistogram needs increasing edges with finite widths and inverse widths.");
+        else {
+          seen[iv[0]] = 1;
+          PhHistIdx[2 * row] = iv[0];
+          PhHistIdx[2 * row + 1] = iv[1];
+          PhHistRange[2 * row] = dv[0];
+          PhHistRange[2 * row + 1] = dv[1];
+        }
+      }
+      break;
+    }
 
     case PhDefXiNj:
       for (row = 0; row < NXiNj && info == 0; row++) {
@@ -855,6 +904,15 @@ int PhononBcastDef(MPI_Comm comm) {
   MPI_Bcast(PhStageBetaIdx, nMode, MPI_INT, 0, comm);
   MPI_Bcast(XiNjIdx, 2 * NXiNj, MPI_INT, 0, comm);
   MPI_Bcast(XiXjIdx, 2 * NXiXj, MPI_INT, 0, comm);
+  if (NPhononHistogram > 0) {
+    int length = 0;
+    MPI_Bcast(PhHistIdx, 2 * NPhononHistogram, MPI_INT, 0, comm);
+    MPI_Bcast(PhHistRange, 2 * NPhononHistogram, MPI_DOUBLE, 0, comm);
+    for (i = 0; i < NPhononHistogram; i++) {
+      length = PhononHistogramSize(length, PhHistIdx[2 * i + 1]);
+      if (length < 0 || PhHistIdx[2 * i] < 0 || PhHistIdx[2 * i] >= nMode) return 1;
+    }
+  }
   MPI_Bcast(PhStageOmega, nMode, MPI_DOUBLE, 0, comm);
   MPI_Bcast(PhStageFT, nMode * nMode, MPI_DOUBLE, 0, comm);
   MPI_Bcast(PhStageCouplingVal, NEPCoupling, MPI_DOUBLE, 0, comm);

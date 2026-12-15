@@ -6,6 +6,8 @@
  * differences use a looser bound that is fixed here in advance, and print
  * the errors for a sequence of step widths.
  */
+#include <float.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -568,6 +570,74 @@ static void testMeasure(void) {
 /* ---------------------------------------------------------------- */
 /* T7: allocation guards                                             */
 /* ---------------------------------------------------------------- */
+static void testHistogram(void) {
+  const int idx[] = {1, 2, 0, 1};
+  const double x[] = {-2., -1., 0., 1.};
+  const double expected[] = {0.1, 0.2, 0.3, 0.4};
+  const double bad[] = {NAN, INFINITY, -INFINITY};
+  const int cap = PHONON_HISTOGRAM_MAX;
+  PhononHistogram h = {0};
+  int i, k, status;
+
+  check(PhononHistogramSize(0, cap - 3) == cap - 1, "below limit", 0, 0);
+  check(PhononHistogramSize(3, cap - 5) == cap, "at limit", 0, 0);
+  check(PhononHistogramSize(3, cap - 4) < 0, "above limit", 0, 0);
+  check(PhononHistogramSize(1, INT_MAX) < 0, "large bin count", 0, 0);
+  check(PhononHistogramSize(0, 0) < 0, "zero bins", 0, 0);
+  check(PhononHistogramEdges(2, 1., nextafter(1., 2.), NULL) != 0,
+        "rounded boundary", 0, 0);
+  check(PhononHistogramEdges(1, 0., nextafter(0., 1.), NULL) != 0,
+        "non-finite inverse width", 0, 0);
+  check(PhononHistogramEdges(2, -DBL_MAX, DBL_MAX, NULL) != 0,
+        "non-finite span", 0, 0);
+  for (k = 0; k < 2; k++) {
+    const double scale = k == 0 ? 1.0 : 0.5;
+    const double range[] = {-scale, scale, 3., 4.};
+    double other[4] = {0};
+    status = PhononHistogramAlloc(&h, 2, idx, range);
+    check(status == 0, "allocate histogram", status, 0);
+    if (status != 0) return;
+    status = PhononHistogramAlloc(&h, 2, idx, range);
+    check(status != 0, "reject a second allocation before free", status, 1);
+    check(h.length == 7 && h.offset[1] == 4, "row layout", h.length, 7);
+    for (i = 0; i < 4; i++) {
+      /* Split samples with unequal total weights 3 and 7. */
+      status = PhononHistogramAdd(2, h.edge, scale * x[i], i + 1.,
+                                   i < 2 ? h.sum : other);
+      check(status == 0, "add to histogram", status, 0);
+      PhononHistogramAdd(1, h.edge + h.offset[1], x[i], i + 1., h.sum + h.offset[1]);
+    }
+    for (i = 0; i < 4; i++) {
+      double p = (h.sum[i] + other[i]) / 10.;
+      checkClose("probability", p, expected[i], TOL_EXACT);
+      if (i == 1 || i == 2)
+        checkClose("density", p / (h.edge[i] - h.edge[i - 1]),
+                   expected[i] / scale, TOL_EXACT);
+    }
+    checkClose("one bin left tail", h.sum[4], 10., TOL_EXACT);
+    checkClose("empty bin", h.sum[5], 0., TOL_EXACT);
+    memset(h.sum, 0, sizeof(double) * h.length);
+    for (i = 0; i < 3; i++) {
+      status = PhononHistogramAdd(2, h.edge, bad[i], 3., h.sum);
+      check(status != 0, "non-finite displacement", status, 1);
+    }
+    PhononHistogramAdd(2, h.edge, 0., 0., h.sum);
+    for (i = 0; i < 4; i++) checkClose("unchanged bin", h.sum[i], 0., TOL_EXACT);
+    PhononHistogramAdd(2, h.edge, nextafter(scale, 0.), 7., h.sum);
+    checkClose("just below upper edge", h.sum[2], 7., TOL_EXACT);
+    PhononHistogramFree(&h);
+    check(!h.edge && !h.sum && !h.reduced && !h.offset && !h.length,
+          "histogram released", h.length, 0);
+  }
+  {
+    const double invalid[] = {-1., 1., 4., 3.};
+    status = PhononHistogramAlloc(&h, 2, idx, invalid);
+    check(status != 0 && !h.edge && !h.sum && !h.reduced && !h.offset && !h.length,
+          "failed allocation released", status, 1);
+    PhononHistogramFree(&h);
+  }
+}
+
 static void testAllocGuards(void) {
   PhononModel m;
   const int good[2] = {1, 2};
@@ -796,6 +866,7 @@ int main(void) {
   testDerivatives();
   testLocalEnergyFD();
   testMeasure();
+  testHistogram();
   testAllocGuards();
   testAllocRepeat();
   printf("%d checks, %d failed\n", nCheck, nFail);

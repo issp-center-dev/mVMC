@@ -41,6 +41,8 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #include "global.h"
 #include "phonon_mvmc.h"
 
+static PhononHistogram PhHist;
+static FILE *FilePhHist = NULL, *FilePhHistTail = NULL;
 static double *PhDerivWork = NULL; /* [NPhononPara] */
 static double *PhChainWork = NULL; /* [2*NPhononMode] */
 
@@ -75,6 +77,9 @@ void PhononAllocRuntime(MPI_Comm comm) {
       PhysPhX == NULL || PhysXiNj == NULL || PhysXiXj == NULL) {
     PhononAbort(comm, "memory allocation failed.");
   }
+  if (NVMCCalMode == 1 && NPhononHistogram > 0 &&
+      PhononHistogramAlloc(&PhHist, NPhononHistogram, PhHistIdx, PhHistRange) != 0)
+    PhononAbort(comm, "cannot initialize PhononHistogram.");
   PhBurnFlag = 0;
 }
 
@@ -92,6 +97,10 @@ void PhononFreeRuntime(void) {
   free(PhysXiXj); PhysXiXj = NULL;
   free(XiNjIdx); XiNjIdx = NULL;
   free(XiXjIdx); XiXjIdx = NULL;
+  PhononHistogramFree(&PhHist);
+  free(PhHistIdx); PhHistIdx = NULL;
+  free(PhHistRange); PhHistRange = NULL;
+  NPhononHistogram = 0;
   PhononModelFree(&PhModel);
   PhGreenV = NULL;
 }
@@ -346,6 +355,18 @@ void PhononCalBegin(int sample, const int *eleNum, MPI_Comm comm) {
              sample);
     PhononAbort(comm, message);
   }
+  /* A finite normal coordinate can yield a non-finite displacement.
+   * Report the affected row before using x in the local energy. */
+  if (PhHist.length > 0) {
+    int i;
+    for (i = 0; i < NPhononHistogram; i++) {
+      int r = PhHistIdx[2 * i];
+      if (!isfinite(PhCalState.x[r])) {
+        snprintf(message, sizeof(message), "non-finite displacement %d in PhononHistogram", r);
+        PhononMeasurementError(comm, sample, message);
+      }
+    }
+  }
   PhGreenV = PhCalState.v;
 }
 
@@ -371,7 +392,20 @@ void PhononCalDerivatives(double complex *srOptO, const int *eleNum) {
   }
 }
 
-void PhononCalMeasure(double w, const int *eleNum) {
+void PhononCalMeasure(double w, const int *eleNum, int sample, MPI_Comm comm) {
+  if (PhHist.length > 0) {
+    int i;
+    for (i = 0; i < NPhononHistogram; i++) {
+      int r = PhHistIdx[2 * i], bins = PhHistIdx[2 * i + 1];
+      int offset = PhHist.offset[i];
+      if (PhononHistogramAdd(bins, PhHist.edge + offset, PhCalState.x[r], w,
+                             PhHist.sum + offset) != 0) {
+        char message[128];
+        snprintf(message, sizeof(message), "invalid PhononHistogram value for displacement %d", r);
+        PhononMeasurementError(comm, sample, message);
+      }
+    }
+  }
   PhononMeasure(&PhModel, eleNum, &PhCalState, w, PhysPhX, NXiNj, XiNjIdx,
                 PhysXiNj, NXiXj, XiXjIdx, PhysXiXj);
 }
@@ -399,7 +433,47 @@ void PhononCheckMoments(MPI_Comm comm, int sample) {
     PhononMeasurementError(comm, sample, "second energy moment is not finite");
 }
 
+#ifdef MVMC_ENABLE_FAULT_INJECTION
+/* One file per world rank. Use the first world rank of each input group
+ * as its ID. SplitLoop assigns each (chain, block, sample) to one rank. */
+static FILE *PhSampleDump = NULL;
+static int PhDumpGroup, PhDumpChain, PhDumpBlock;
+
+void PhononBeginSampleDump(int parentRank) {
+  const char *prefix = getenv("MVMC_PHONON_SAMPLE_DUMP");
+  char path[D_FileNameMax];
+  int world, length;
+  if (prefix == NULL || *prefix == '\0') return;
+  MPI_Comm_rank(MPI_COMM_WORLD, &world);
+  length = snprintf(path, sizeof(path), "%s.%d", prefix, world);
+  if (length < 0 || length >= (int)sizeof(path) ||
+      (PhSampleDump = fopen(path, "a")) == NULL)
+    PhononAbort(MPI_COMM_WORLD, "cannot open MVMC_PHONON_SAMPLE_DUMP.");
+  PhDumpGroup = world - parentRank;
+  PhDumpChain = parentRank / NSplitSize;
+  PhDumpBlock++;
+}
+
+void PhononDumpSample(int sample, const int *eleNum, double w, double energy) {
+  int i;
+  if (PhSampleDump == NULL) return;
+  fprintf(PhSampleDump, "%d %d %d %d %.17e %.17e", PhDumpGroup, PhDumpChain,
+          PhDumpBlock, sample, w, energy);
+  for (i = 0; i < 2 * Nsite; i++) fprintf(PhSampleDump, " %d", eleNum[i]);
+  for (i = 0; i < NPhononMode; i++) fprintf(PhSampleDump, " %.17e", PhCalState.q[i]);
+  fprintf(PhSampleDump, "\n");
+}
+#endif
+
 void PhononCalEnd(void) {
+#ifdef MVMC_ENABLE_FAULT_INJECTION
+  if (PhSampleDump != NULL) {
+    int failed = ferror(PhSampleDump);
+    if (fclose(PhSampleDump) || failed)
+      PhononAbort(MPI_COMM_WORLD, "cannot write MVMC_PHONON_SAMPLE_DUMP.");
+    PhSampleDump = NULL;
+  }
+#endif
   PhGreenV = NULL;
 }
 
@@ -410,6 +484,7 @@ void PhononClearPhys(void) {
   for (i = 0; i < NPhononMode; i++) PhysPhX[i] = 0.0;
   for (i = 0; i < NXiNj; i++) PhysXiNj[i] = 0.0;
   for (i = 0; i < NXiXj; i++) PhysXiXj[i] = 0.0;
+  if (PhHist.length > 0) memset(PhHist.sum, 0, (size_t)PhHist.length * sizeof(double));
 }
 
 static void PhononRequireFinite(MPI_Comm comm, const char *name, const double *v, int n) {
@@ -418,9 +493,7 @@ static void PhononRequireFinite(MPI_Comm comm, const char *name, const double *v
 
   for (i = 0; i < n; i++) {
     if (!isfinite(v[i])) {
-      snprintf(message, sizeof(message),
-               "the measured %s[%d] is not finite (overflow of a displacement moment).",
-               name, i);
+      snprintf(message, sizeof(message), "the measured %s[%d] is not finite.", name, i);
       PhononAbort(comm, message);
     }
   }
@@ -436,6 +509,18 @@ void PhononWeightAverage(MPI_Comm comm) {
   if (NXiNj > 0) weightAverageReduce(NXiNj, PhysXiNj, comm);
   if (NXiXj > 0) weightAverageReduce(NXiXj, PhysXiXj, comm);
   MPI_Comm_rank(comm, &rank);
+  /* Wc already includes all samples in this input group. Combine the raw
+   * weights before normalizing, including the two tails of every row. */
+  if (PhHist.length > 0) {
+    int size, i;
+    MPI_Comm_size(comm, &size);
+    if (size > 1) SafeMpiReduce(PhHist.sum, PhHist.reduced, PhHist.length, comm);
+    if (rank == 0) {
+      const double *sum = size > 1 ? PhHist.reduced : PhHist.sum;
+      for (i = 0; i < PhHist.length; i++) PhHist.sum[i] = sum[i] / creal(Wc);
+      PhononRequireFinite(comm, "phonon_hist", PhHist.sum, PhHist.length);
+    }
+  }
   if (rank == 0) {
     PhononRequireFinite(comm, "phonon_x", PhysPhX, NPhononMode);
     PhononRequireFinite(comm, "xinj", PhysXiNj, NXiNj);
@@ -583,6 +668,10 @@ void PhononInitFilePhysCal(int idx) {
   FilePhX = PhononOpenData("phonon_x", idx);
   if (NXiNj > 0) FileXiNj = PhononOpenData("xinj", idx);
   if (NXiXj > 0) FileXiXj = PhononOpenData("xixj", idx);
+  if (PhHist.length > 0) {
+    FilePhHist = PhononOpenData("phonon_hist", idx);
+    FilePhHistTail = PhononOpenData("phonon_hist_tail", idx);
+  }
 }
 
 void PhononCloseFilePhysCal(void) {
@@ -590,6 +679,31 @@ void PhononCloseFilePhysCal(void) {
   if (FilePhX != NULL) { fclose(FilePhX); FilePhX = NULL; }
   if (FileXiNj != NULL) { fclose(FileXiNj); FileXiNj = NULL; }
   if (FileXiXj != NULL) { fclose(FileXiXj); FileXiXj = NULL; }
+  if (FilePhHist != NULL) {
+    int failed = ferror(FilePhHist) || ferror(FilePhHistTail);
+    if (fclose(FilePhHist) != 0) failed = 1;
+    if (fclose(FilePhHistTail) != 0) failed = 1;
+    FilePhHist = FilePhHistTail = NULL;
+    if (failed) PhononAbort(MPI_COMM_WORLD, "failed to write PhononHistogram output.");
+  }
+}
+
+static void PhononOutputHistogram(void) {
+  int i, j;
+  for (i = 0; i < NPhononHistogram; i++) {
+    const int r = PhHistIdx[2 * i], bins = PhHistIdx[2 * i + 1];
+    const double *edge = PhHist.edge + PhHist.offset[i];
+    const double *p = PhHist.sum + PhHist.offset[i];
+    for (j = 0; j < bins; j++) {
+      double density = p[j + 1] / (edge[j + 1] - edge[j]);
+      if (!isfinite(density)) PhononAbort(MPI_COMM_WORLD, "non-finite PhononHistogram density.");
+      fprintf(FilePhHist, "%d %d % .18e % .18e % .18e % .18e\n",
+              r, j, edge[j], edge[j + 1], p[j + 1], density);
+    }
+    fprintf(FilePhHistTail, "%d % .18e % .18e % .18e\n", r, p[0], p[bins + 1], creal(Wc));
+  }
+  fprintf(FilePhHist, "\n");
+  fprintf(FilePhHistTail, "\n");
 }
 
 /* One block per bin: "disp <x>", "disp site <x n>", "disp disp <x x>". */
@@ -597,6 +711,7 @@ void PhononOutputData(void) {
   int i;
 
   if (NPhononMode == 0 || NVMCCalMode != 1) return;
+  if (FilePhHist != NULL) PhononOutputHistogram();
   if (FilePhX != NULL) {
     for (i = 0; i < NPhononMode; i++) {
       fprintf(FilePhX, "%d % .18e\n", i, PhysPhX[i]);

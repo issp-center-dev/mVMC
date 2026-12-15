@@ -131,6 +131,10 @@
      - 行の数
      - ``出力番号`` ``r`` ``r'``
      - 測定する :math:`\langle x_r x_{r'} \rangle` 。
+   * - PhononHistogram
+     - 行の数
+     - ``r`` ``Nbin`` ``Xmin`` ``Xmax``
+     - 変位 :math:`x_r` の確率分布。省略可。測定する変位ごとに1行。
    * - InPhononCoeff
      - PhononCoeff と同じ
      - ``idx`` ``実部`` ``虚部``
@@ -227,6 +231,29 @@ elephproj.def
     0 1
     1 1
 
+変位の分布を測定する場合は、 ``namelist.def`` に次の行を加えます。
+
+.. code-block:: text
+
+    PhononHistogram hist.def
+
+例えば、次の ``hist.def`` では変位0の測定範囲を8等分します。
+
+.. code-block:: text
+
+    ======================
+    NPhononHistogram 1
+    ======================
+    ======================
+    ======================
+    0 8 -2.0 2.0
+
+1行以上を指定します。変位番号は0から始め、重複させないでください。
+各行の ``Nbin`` は正の整数で、有限の両端を ``Xmin < Xmax`` の順に指定します。
+全行の ``Nbin + 2`` の合計は 1,048,576 以下です。
+倍精度で境界が狭義単調増加し、両端の差、各区間の幅とその逆数が有限である必要があります。
+最適化と測定の両方で入力を検査し、 ``NVMCCalMode = 1`` のときだけ集計・出力します。
+
 ModPara ファイルには次のパラメータを書けます。
 
 -  ``DPhononSigma``
@@ -279,6 +306,10 @@ ModPara ファイルには次のパラメータを書けます。
      - ``r`` ``i`` :math:`\langle x_r n_i \rangle` 。 ``XiNj`` で指定した組。
    * - xxx_xixj_yyy.dat
      - ``r`` ``r'`` :math:`\langle x_r x_{r'} \rangle` 。 ``XiXj`` で指定した組。
+   * - xxx_phonon_hist_yyy.dat
+     - ``PhononHistogram`` の各区間の ``r j lo hi p density`` 。
+   * - xxx_phonon_hist_tail_yyy.dat
+     - 指定した変位ごとの ``r p_left p_right W`` 。
    * - \*\*\*_phonon_coeff_opt.dat
      - 最適化した :math:`c_{kn}` 。 ``NSROptItrSmp`` が2以上のときに出力します。
    * - \*\*\*_eleph_proj_opt.dat
@@ -294,6 +325,28 @@ ModPara ファイルには次のパラメータを書けます。
 ``OneBodyG`` と ``TwoBodyG`` のグリーン関数には電子と変位の相関因子が入ります。
 ``TwoBodyGEx`` は各標本で一体グリーン関数の積を取ってから平均します。
 ``***_opt.dat`` と ``xxx_var_zzz.dat`` には、振動子のパラメータも並びます。
+
+**変位の確率分布**
+
+``PhononHistogram`` を指定すると測定ブロックごとにテキスト2ファイルを出力します。
+``-b`` を指定した場合も同じです。出力先、接頭辞、開始番号には
+``OutputDir`` 、 ``CDataFileHead`` 、 ``NDataIdxStart`` を使います。
+入力の行順に、区間番号 ``j`` が0から昇順に並びます。空の区間も出力します。
+測定する変位は :math:`x_r=\sum_k T_{kr}q_k` です。
+``lo <= x_r < hi`` に入った標本の重みの和を、ブロック全体の重みの和 ``W`` で割った値が
+確率 ``p`` です。確率密度 ``p / (hi - lo)`` は変位の逆数の単位を持ちます。
+左の裾は ``x_r < Xmin`` 、右の裾は ``x_r >= Xmax`` です。
+計算環境によって内側の区間境界の丸めが変わることがあります。
+後処理には出力の ``lo`` と ``hi`` を使ってください。これらは標本の分類に使った境界値です。
+
+.. math::
+
+   p_{\rm left}+\sum_j P_j(\mathrm{hi}_j-\mathrm{lo}_j)+p_{\rm right}=1,
+   \qquad P_j=\frac{p_j}{\mathrm{hi}_j-\mathrm{lo}_j}.
+
+同じ区間を使った複数のブロックをまとめるときは、各ブロックの確率を
+``W`` で加重平均します。 ``samples/ElectronPhonon/Displacement`` に
+2つのガウス分布を測定する例があります。
 
 使える範囲
 ----------
