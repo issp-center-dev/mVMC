@@ -424,8 +424,8 @@ User rules
      - Output components for Twist operators :math:`\langle \exp ( i 2\pi \sum_{i\sigma} \sum_{\mu=x,y,z} c^{(\alpha)\mu }_{i\sigma } \mu_{i} n_{i\sigma} ) \rangle`
    * - Lattice
      - Position of each site.
-   * - PhononOmega, PhononFT, PhononCoeff, EPCoupling, PhononShift, ElePhProj, ElePhProjAux, XiNj, XiXj, PhononHistogram, PhononAnharmonic, InPhononCoeff, InElePhProj
-     - Model, variational parameters, measured quantities and initial values of the electron-phonon coupling (Holstein type). See :ref:`electronphonon` for the formats.
+   * - PhononOmega, PhononFT, PhononCoeff, EPCoupling, PhononShift, ElePhProj, ElePhProjAux, XiNj, XiXj, PhononHistogram, PhononAnharmonic, OffDiagEPCoupling, InPhononCoeff, InElePhProj
+     - Model, variational parameters, measured quantities and initial values of the electron-phonon coupling (Holstein and SSH types). See :ref:`electronphonon` for the formats.
 
 ModPara file (modpara.def)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~

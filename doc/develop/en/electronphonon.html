@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Electron-phonon coupling (Holstein type) &#8212; mVMC 1.5.0 documentation</title>
+    <title>Electron-phonon coupling (Holstein and SSH types) &#8212; mVMC 1.5.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/classic.css?v=2bf1fcf8" />
     
@@ -32,7 +32,7 @@
           <a href="expert.html" title="Input files for Expert mode"
              accesskey="P">previous</a> |</li>
         <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 documentation</a> &#187;</li>
-        <li class="nav-item nav-item-this"><a href="">Electron-phonon coupling (Holstein type)</a></li> 
+        <li class="nav-item nav-item-this"><a href="">Electron-phonon coupling (Holstein and SSH types)</a></li> 
       </ul>
     </div>  
 
@@ -41,10 +41,10 @@
         <div class="bodywrapper">
           <div class="body" role="main">
             
-  <section id="electron-phonon-coupling-holstein-type">
-<span id="electronphonon"></span><h1>Electron-phonon coupling (Holstein type)<a class="headerlink" href="#electron-phonon-coupling-holstein-type" title="Link to this heading">¶</a></h1>
-<p>Models in which the electron density couples linearly to lattice displacements
-(Holstein type) can be calculated in the expert mode. The lattice consists of reference
+  <section id="electron-phonon-coupling-holstein-and-ssh-types">
+<span id="electronphonon"></span><h1>Electron-phonon coupling (Holstein and SSH types)<a class="headerlink" href="#electron-phonon-coupling-holstein-and-ssh-types" title="Link to this heading">¶</a></h1>
+<p>Expert mode supports linear couplings of lattice displacements to the electron
+density (Holstein type), hopping (SSH type), or both. The lattice consists of reference
 harmonic oscillators with optional quadratic and quartic corrections.
 The variational wave function is the product of the
 pair wave function of the electrons, a wave function for each oscillator, and a
@@ -59,9 +59,11 @@ feature.</p>
 <div class="math notranslate nohighlight">
 \[H = H_{\rm el}
   + \sum_{k} \frac{\omega_k}{2}\left(-\frac{\partial^2}{\partial q_k^2} + q_k^2 - 1\right)
-  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r + \Delta V ,
+  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r + \Delta V + H_{\rm SSH} ,
 \qquad x_r = \sum_{k} T_{kr}\, q_k\]</div>
 <ul>
+<li><p><span class="math notranslate nohighlight">\(H_{\rm SSH}\)</span> is the hopping modulation given by <code class="docutils literal notranslate"><span class="pre">OffDiagEPCoupling</span></code>.
+It defaults to zero.</p></li>
 <li><p><span class="math notranslate nohighlight">\(\Delta V=\sum_r (\delta a_r x_r^2 + b_r x_r^4)\)</span> is the potential
 correction specified by <code class="docutils literal notranslate"><span class="pre">PhononAnharmonic</span></code>. It defaults to zero.</p></li>
 <li><p><span class="math notranslate nohighlight">\(H_{\rm el}\)</span> is the Hamiltonian of the electrons. The terms that can be
@@ -204,12 +206,17 @@ parameter for optimization and 0 keeps it fixed.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">i</span></code> <code class="docutils literal notranslate"><span class="pre">g</span></code></p></td>
 <td><p>Density–displacement coupling <span class="math notranslate nohighlight">\(g_{ri}\)</span>. List each pair at most once. Omitted pairs have zero coupling.</p></td>
 </tr>
-<tr class="row-odd"><td><p>PhononShift</p></td>
+<tr class="row-odd"><td><p>OffDiagEPCoupling</p></td>
+<td><p>number of rows</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i</span></code> <code class="docutils literal notranslate"><span class="pre">j</span></code> <code class="docutils literal notranslate"><span class="pre">spin</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">h</span></code></p></td>
+<td><p>Displacement-dependent hopping. Each row covers both directions.</p></td>
+</tr>
+<tr class="row-even"><td><p>PhononShift</p></td>
 <td><p>number of normal modes</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">s</span></code></p></td>
 <td><p>Parameter <span class="math notranslate nohighlight">\(s_r\)</span> in the linear term <span class="math notranslate nohighlight">\(-s_r x_r\)</span>. Defaults to zero.</p></td>
 </tr>
-<tr class="row-even"><td><p>PhononAnharmonic</p></td>
+<tr class="row-odd"><td><p>PhononAnharmonic</p></td>
 <td><p>number of rows</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">delta_a</span></code> <code class="docutils literal notranslate"><span class="pre">b</span></code></p></td>
 <td><p>Quadratic and quartic corrections, one row per selected displacement <span class="math notranslate nohighlight">\(x_r\)</span>.</p></td>
@@ -399,6 +406,89 @@ neighbouring site (index 1).</p>
 <span class="mi">1</span> <span class="mi">1</span>
 </pre></div>
 </div>
+<p><strong>Displacement-dependent hopping (SSH type)</strong></p>
+<p>Add <code class="docutils literal notranslate"><span class="pre">OffDiagEPCoupling</span> <span class="pre">bond.def</span></code> to <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> to include the following
+term. The coefficient <span class="math notranslate nohighlight">\(h\)</span> has units of energy per unit displacement.</p>
+<div class="math notranslate nohighlight">
+\[H_{\rm SSH}=\sum_{i&lt;j,\sigma,r} h_{ij\sigma r} x_r B_{ij\sigma},
+\qquad B_{ij\sigma}=c^\dagger_{i\sigma}c_{j\sigma}
+                     +c^\dagger_{j\sigma}c_{i\sigma}.\]</div>
+<p>The following <code class="docutils literal notranslate"><span class="pre">bond.def</span></code> couples bond (0, 1) to <span class="math notranslate nohighlight">\(0.2(x_1-x_0)\)</span> for both spins.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>======================
+NOffDiagEPCoupling 4
+======================
+======================
+======================
+0 1 0 0 -0.2
+0 1 0 1  0.2
+0 1 1 0 -0.2
+0 1 1 1  0.2
+</pre></div>
+</div>
+<ul>
+<li><p>Site and displacement indices start at zero. Use <span class="math notranslate nohighlight">\(i&lt;j\)</span> and spin 0
+for up or 1 for down. Coefficients are real and hopping conserves spin.
+Give at least one row and each <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">j</span> <span class="pre">spin</span> <span class="pre">r</span></code> at most once.
+Contributions from different displacements add.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">Trans</span></code> term is <span class="math notranslate nohighlight">\(-tB\)</span>, so for a given bond and spin
+<span class="math notranslate nohighlight">\(t_{\rm eff}=t-\sum_r h_r x_r\)</span>. A corresponding <code class="docutils literal notranslate"><span class="pre">Trans</span></code> entry
+is optional. When converting an older list with equal coefficients for
+both directions, keep only the <span class="math notranslate nohighlight">\(i&lt;j\)</span> row with its original coefficient.
+Check the model before converting a single direction or unequal coefficients.</p></li>
+<li><p><strong>Local energy of the sample.</strong> In <code class="docutils literal notranslate"><span class="pre">samples/ElectronPhonon/SSH</span></code>,
+<span class="math notranslate nohighlight">\(t=1\)</span> and two electrons occupy the bonding orbital. Each
+<span class="math notranslate nohighlight">\(B_{01\sigma}\)</span> has eigenvalue 1, giving a static hopping energy
+of <span class="math notranslate nohighlight">\(-2\)</span>. With the transformation in <code class="docutils literal notranslate"><span class="pre">phononft.def</span></code>, the
+modulation summed over both spins is
+<span class="math notranslate nohighlight">\(0.4(x_1-x_0)=-0.2q_0+0.8q_1\)</span>.</p>
+<p>Completing the square shows that a linear term <span class="math notranslate nohighlight">\(f_k q_k\)</span> shifts
+the centre of an oscillator of frequency <span class="math notranslate nohighlight">\(\omega_k\)</span> to
+<span class="math notranslate nohighlight">\(-f_k/\omega_k\)</span> and lowers its energy by <span class="math notranslate nohighlight">\(f_k^2/(2\omega_k)\)</span>.
+Here the frequencies are 1 and 2. The parameters in <code class="docutils literal notranslate"><span class="pre">initial.def</span></code> give
+the Gaussian ground state with the shifted centres <span class="math notranslate nohighlight">\((0.2,-0.4)\)</span>.
+The local energy excluding zero points is therefore the same for every sample.</p>
+<div class="math notranslate nohighlight">
+\[E_{\rm loc}=-2-\frac{(-0.2)^2}{2\cdot 1}-\frac{0.8^2}{2\cdot 2}
+           =-2-0.02-0.16=-2.18 .\]</div>
+</li>
+<li><p><strong>Trial state limitation.</strong> Consider two sites and one displacement
+invariant under site exchange, with nonzero amplitudes for all electron
+configurations. Exchange symmetry requires equal density correlation
+coefficients on the two sites. At fixed particle number the trial state
+then factorizes. For <span class="math notranslate nohighlight">\(B=\sum_\sigma B_{01\sigma}\)</span> this implies
+<span class="math notranslate nohighlight">\(\langle xB\rangle-\langle x\rangle\langle B\rangle=0\)</span>.
+Site-dependent correlations can give a nonzero covariance when symmetry
+permits them. Check that the trial state can express the desired correlation
+while preserving the required symmetries.</p></li>
+</ul>
+<p><strong>Measuring the displacement–bond correlation</strong></p>
+<p>mVMC does not output <span class="math notranslate nohighlight">\(\langle x_r B_{ij\sigma}\rangle\)</span> directly.
+For a fixed wave function, changing <span class="math notranslate nohighlight">\(h\)</span> leaves the sampling unchanged.
+Use two measurements to obtain the correlation.</p>
+<ol class="arabic">
+<li><p>Run both measurements (<code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code>) in separate directories with
+the same parameter file. Use the same nonnegative <code class="docutils literal notranslate"><span class="pre">RndSeed</span></code>, sample count,
+update settings, MPI rank count, <code class="docutils literal notranslate"><span class="pre">NSplitSize</span></code> and thread count.
+Do not reoptimize between runs.</p></li>
+<li><p>For the second run, change only the coefficient of the row of interest
+in <code class="docutils literal notranslate"><span class="pre">bond.def</span></code> from <span class="math notranslate nohighlight">\(h_1\)</span> to <span class="math notranslate nohighlight">\(h_2\)</span>. For example, changing
+the first data row above to <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">1</span> <span class="pre">0</span> <span class="pre">0</span> <span class="pre">0.8</span></code> gives <span class="math notranslate nohighlight">\(h_2-h_1=1\)</span>.</p></li>
+<li><p>Read <span class="math notranslate nohighlight">\(E_1,E_2\)</span> from column 1 of <code class="docutils literal notranslate"><span class="pre">xxx_out_yyy.dat</span></code> for matching
+block numbers. For each pair of blocks, compute</p>
+<div class="math notranslate nohighlight">
+\[\langle x_r B_{ij\sigma}\rangle
+= \frac{E_2-E_1}{h_2-h_1} \qquad (h_2\ne h_1).\]</div>
+</li>
+</ol>
+<p>In this example the energy difference gives <span class="math notranslate nohighlight">\(\langle x_0 B_{01\uparrow}\rangle\)</span>.
+In the sample’s bonding orbital, <span class="math notranslate nohighlight">\(B_{01\uparrow}\)</span> has eigenvalue 1,
+so the result equals <span class="math notranslate nohighlight">\(\langle x_0\rangle\)</span> in the same block.
+For the spin sum, change the two coefficients for the same <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">j</span> <span class="pre">r</span></code> by the
+same amount. Estimate the statistical error from the variation of the paired
+estimates across independent seeds. For the covariance, subtract
+<span class="math notranslate nohighlight">\(\langle x_r\rangle\langle B_{ij\sigma}\rangle\)</span> from the correlation.
+Read the mean displacement from <code class="docutils literal notranslate"><span class="pre">xxx_phonon_x_yyy.dat</span></code> and sum the two
+one-body Green functions requested with <code class="docutils literal notranslate"><span class="pre">OneBodyG</span></code> for both hopping directions.</p>
 <p><strong>Anharmonic potential</strong></p>
 <p>Add <code class="docutils literal notranslate"><span class="pre">PhononAnharmonic</span> <span class="pre">anh.def</span></code> to <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code>. The following
 <code class="docutils literal notranslate"><span class="pre">anh.def</span></code> adds <span class="math notranslate nohighlight">\(-1.5x_0^2+0.25x_0^4\)</span> to the potential.</p>
@@ -439,6 +529,12 @@ When optimizing several higher-order coefficients together, a step size
 that worked at low order may cause oscillations or leave no active parameters.
 If the updates grow, restart from the initial state with a smaller
 <code class="docutils literal notranslate"><span class="pre">DSROptStepDt</span></code> and check the energy and column 2 of <code class="docutils literal notranslate"><span class="pre">xxx_SRinfo.dat</span></code>.</p>
+<p>At high orders, rare large displacements can account for most of the energy
+variance. Short runs can underestimate the uncertainty or give an energy
+below the ground-state value. Avoid selecting the lowest energy in the
+optimization history. Run longer measurements with the saved parameters
+held fixed. Vary the seed and the sample count to check that both the mean
+and its estimated error are stable.</p>
 <p><strong>Displacement distribution</strong></p>
 <p>To measure a displacement distribution, add the following line to <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code>.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>PhononHistogram hist.def
@@ -615,8 +711,7 @@ the Lanczos method and <code class="docutils literal notranslate"><span class="p
 <code class="docutils literal notranslate"><span class="pre">NBodyG</span></code>, <code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code> and a <code class="docutils literal notranslate"><span class="pre">Trans</span></code> that flips the spin.</p></li>
 <li><p>A build with the blocked Pfaffian update (<code class="docutils literal notranslate"><span class="pre">PFAFFIAN_BLOCKED=ON</span></code> in CMake).
 Build with <code class="docutils literal notranslate"><span class="pre">PFAFFIAN_BLOCKED=OFF</span></code> (the default) to use this feature.</p></li>
-<li><p>Models in which the displacement couples to the hopping (SSH type), and
-two-body correlation factors between electrons and displacements.</p></li>
+<li><p>Two-body correlation factors between electrons and displacements.</p></li>
 </ul>
 </section>
 <section id="warnings">
@@ -657,7 +752,10 @@ equals the active count after applying the optimization flags and
 <li><p><strong>Uniform displacement</strong>  Consider <span class="math notranslate nohighlight">\(L\)</span> sites with a fixed number
 of electrons <span class="math notranslate nohighlight">\(N_e\)</span>, <span class="math notranslate nohighlight">\(T=I\)</span>, local coupling
 <span class="math notranslate nohighlight">\(g_{ri}=g\delta_{ri}\)</span> and the same frequency <span class="math notranslate nohighlight">\(\omega\)</span> for
-every mode. Set <code class="docutils literal notranslate"><span class="pre">PhononShift</span></code> to <span class="math notranslate nohighlight">\(s=gN_e/L\)</span> at every site to
+every mode. The conversion below assumes <span class="math notranslate nohighlight">\(\Delta V=0\)</span> and an SSH
+term invariant under a uniform displacement. This includes zero SSH
+coupling and coupling only to displacement differences.
+Set <code class="docutils literal notranslate"><span class="pre">PhononShift</span></code> to <span class="math notranslate nohighlight">\(s=gN_e/L\)</span> at every site to
 remove the uniform displacement. For corresponding states, convert
 shifted results (subscript <span class="math notranslate nohighlight">\(s\)</span>) to unshifted results (subscript 0)
 using</p>
@@ -695,7 +793,7 @@ statistical errors. The acceptance ratio alone is insufficient.</p></li>
   <div>
     <h3><a href="index.html">Table of Contents</a></h3>
     <ul>
-<li><a class="reference internal" href="#">Electron-phonon coupling (Holstein type)</a><ul>
+<li><a class="reference internal" href="#">Electron-phonon coupling (Holstein and SSH types)</a><ul>
 <li><a class="reference internal" href="#model-and-units">Model and units</a></li>
 <li><a class="reference internal" href="#wave-function">Wave function</a></li>
 <li><a class="reference internal" href="#input-files">Input files</a></li>
@@ -754,7 +852,7 @@ statistical errors. The acceptance ratio alone is insufficient.</p></li>
           <a href="expert.html" title="Input files for Expert mode"
              >previous</a> |</li>
         <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 documentation</a> &#187;</li>
-        <li class="nav-item nav-item-this"><a href="">Electron-phonon coupling (Holstein type)</a></li> 
+        <li class="nav-item nav-item-this"><a href="">Electron-phonon coupling (Holstein and SSH types)</a></li> 
       </ul>
     </div>
     <div class="footer" role="contentinfo">

@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>電子–格子結合（Holstein 型） &#8212; mVMC 1.5.0 ドキュメント</title>
+    <title>電子–格子結合（Holstein 型・SSH 型） &#8212; mVMC 1.5.0 ドキュメント</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/classic.css?v=2bf1fcf8" />
     
@@ -33,7 +33,7 @@
           <a href="expert.html" title="エキスパートモード入力ファイル書式"
              accesskey="P">前へ</a> |</li>
         <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 ドキュメント</a> &#187;</li>
-        <li class="nav-item nav-item-this"><a href="">電子–格子結合（Holstein 型）</a></li> 
+        <li class="nav-item nav-item-this"><a href="">電子–格子結合（Holstein 型・SSH 型）</a></li> 
       </ul>
     </div>  
 
@@ -42,9 +42,9 @@
         <div class="bodywrapper">
           <div class="body" role="main">
             
-  <section id="holstein">
-<span id="electronphonon"></span><h1>電子–格子結合（Holstein 型）<a class="headerlink" href="#holstein" title="Link to this heading">¶</a></h1>
-<p>電子の密度と格子の変位が線形に結合した模型（Holstein 型）を、エキスパートモードで計算できます。
+  <section id="holstein-ssh">
+<span id="electronphonon"></span><h1>電子–格子結合（Holstein 型・SSH 型）<a class="headerlink" href="#holstein-ssh" title="Link to this heading">¶</a></h1>
+<p>エキスパートモードで、電子密度と変位の結合（Holstein 型）と、ホッピングと変位の結合（SSH 型）を計算できます。両者を同時に指定できます。
 格子の基準となる調和振動子に、変位の二次・四次のポテンシャルを加えられます。
 変分波動関数は電子の対波動関数、振動子ごとの波動関数、
 電子と変位の相関因子の積です <a class="reference internal" href="#electronphonon-ref"><span class="std std-ref">[Ohgoe-Imada 2014]</span></a> 。</p>
@@ -55,9 +55,10 @@
 <div class="math notranslate nohighlight">
 \[H = H_{\rm el}
   + \sum_{k} \frac{\omega_k}{2}\left(-\frac{\partial^2}{\partial q_k^2} + q_k^2 - 1\right)
-  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r + \Delta V ,
+  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r + \Delta V + H_{\rm SSH} ,
 \qquad x_r = \sum_{k} T_{kr}\, q_k\]</div>
 <ul>
+<li><p><span class="math notranslate nohighlight">\(H_{\rm SSH}\)</span> は <code class="docutils literal notranslate"><span class="pre">OffDiagEPCoupling</span></code> で指定するホッピングの変調です。省略すると0です。</p></li>
 <li><p><span class="math notranslate nohighlight">\(\Delta V=\sum_r (\delta a_r x_r^2 + b_r x_r^4)\)</span> は
 <code class="docutils literal notranslate"><span class="pre">PhononAnharmonic</span></code> で指定する補正です。省略すると0です。</p></li>
 <li><p><span class="math notranslate nohighlight">\(H_{\rm el}\)</span> は電子のハミルトニアンです。使える項は <code class="docutils literal notranslate"><span class="pre">Trans</span></code> （実数でスピンを変えないもの）、
@@ -181,12 +182,17 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">i</span></code> <code class="docutils literal notranslate"><span class="pre">g</span></code></p></td>
 <td><p>電子密度と変位の結合 <span class="math notranslate nohighlight">\(g_{ri}\)</span> 。書かない組は0です。同じ組は1回だけ書けます。</p></td>
 </tr>
-<tr class="row-odd"><td><p>PhononShift</p></td>
+<tr class="row-odd"><td><p>OffDiagEPCoupling</p></td>
+<td><p>行の数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i</span></code> <code class="docutils literal notranslate"><span class="pre">j</span></code> <code class="docutils literal notranslate"><span class="pre">spin</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">h</span></code></p></td>
+<td><p>変位によるホッピングの変調。各行が両方向を含みます。</p></td>
+</tr>
+<tr class="row-even"><td><p>PhononShift</p></td>
 <td><p>基準振動の数</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">s</span></code></p></td>
 <td><p>線形項 <span class="math notranslate nohighlight">\(-s_r x_r\)</span> の係数 <span class="math notranslate nohighlight">\(s_r\)</span> 。省略すると0です。</p></td>
 </tr>
-<tr class="row-even"><td><p>PhononAnharmonic</p></td>
+<tr class="row-odd"><td><p>PhononAnharmonic</p></td>
 <td><p>行の数</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">delta_a</span></code> <code class="docutils literal notranslate"><span class="pre">b</span></code></p></td>
 <td><p>変位 <span class="math notranslate nohighlight">\(x_r\)</span> の二次・四次の補正。変位ごとに1行です。</p></td>
@@ -371,6 +377,75 @@ NXiNj 1
 <span class="mi">1</span> <span class="mi">1</span>
 </pre></div>
 </div>
+<p><strong>ホッピングの変調（SSH 型）</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> に <code class="docutils literal notranslate"><span class="pre">OffDiagEPCoupling</span> <span class="pre">bond.def</span></code> を加えると、次の項を計算します。
+各行の係数 <span class="math notranslate nohighlight">\(h\)</span> の単位はエネルギーを変位の単位で割ったものです。</p>
+<div class="math notranslate nohighlight">
+\[H_{\rm SSH}=\sum_{i&lt;j,\sigma,r} h_{ij\sigma r} x_r B_{ij\sigma},
+\qquad B_{ij\sigma}=c^\dagger_{i\sigma}c_{j\sigma}
+                     +c^\dagger_{j\sigma}c_{i\sigma}.\]</div>
+<p>次の <code class="docutils literal notranslate"><span class="pre">bond.def</span></code> は、両スピンでボンド (0, 1) に <span class="math notranslate nohighlight">\(0.2(x_1-x_0)\)</span> を掛けます。</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>======================
+NOffDiagEPCoupling 4
+======================
+======================
+======================
+0 1 0 0 -0.2
+0 1 0 1  0.2
+0 1 1 0 -0.2
+0 1 1 1  0.2
+</pre></div>
+</div>
+<ul>
+<li><p>サイトと変位の番号は0始まりです。 <span class="math notranslate nohighlight">\(i&lt;j\)</span> とし、上スピンは0、下スピンは1です。
+実数の係数を使い、スピンを保存します。行数は1以上です。
+同じ <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">j</span> <span class="pre">spin</span> <span class="pre">r</span></code> は1回だけ書きます。異なる変位からの寄与は加算します。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Trans</span></code> の項は <span class="math notranslate nohighlight">\(-tB\)</span> なので、同じボンドとスピンの実効値は
+<span class="math notranslate nohighlight">\(t_{\rm eff}=t-\sum_r h_r x_r\)</span> です。対応する <code class="docutils literal notranslate"><span class="pre">Trans</span></code> がなくても使えます。
+旧形式で両向きを同じ係数で書いていた場合、係数はそのままで <span class="math notranslate nohighlight">\(i&lt;j\)</span> の行だけを残します。
+片方向だけの場合や両方向で係数が異なる場合は、移行前に模型を確認してください。</p></li>
+<li><p><strong>配布例の局所エネルギー</strong>　 <code class="docutils literal notranslate"><span class="pre">samples/ElectronPhonon/SSH</span></code> では <span class="math notranslate nohighlight">\(t=1\)</span> で、
+2電子が結合性軌道を占めます。各スピンで <span class="math notranslate nohighlight">\(B_{01\sigma}\)</span> の固有値は1なので、
+ホッピングの定数項は <span class="math notranslate nohighlight">\(-2\)</span> です。 <code class="docutils literal notranslate"><span class="pre">phononft.def</span></code> の変換を使うと、
+両スピンの変調項の和は <span class="math notranslate nohighlight">\(0.4(x_1-x_0)=-0.2q_0+0.8q_1\)</span> です。</p>
+<p>振動数 <span class="math notranslate nohighlight">\(\omega_k\)</span> の振動子に線形項 <span class="math notranslate nohighlight">\(f_k q_k\)</span> を加えると、平方完成により
+中心は <span class="math notranslate nohighlight">\(-f_k/\omega_k\)</span> に移り、エネルギーは <span class="math notranslate nohighlight">\(f_k^2/(2\omega_k)\)</span> だけ下がります。
+この例の振動数は1と2で、 <code class="docutils literal notranslate"><span class="pre">initial.def</span></code> は移動後の中心 <span class="math notranslate nohighlight">\((0.2,-0.4)\)</span> を持つ
+ガウス型の基底状態を与えます。したがって、零点エネルギーを除いた局所エネルギーはどの標本でも同じです。</p>
+<div class="math notranslate nohighlight">
+\[E_{\rm loc}=-2-\frac{(-0.2)^2}{2\cdot 1}-\frac{0.8^2}{2\cdot 2}
+           =-2-0.02-0.16=-2.18 .\]</div>
+</li>
+<li><p><strong>試行関数の制約</strong>　例えば1モードでサイト交換が変位を変えず、全電子配置の振幅が非ゼロの場合、
+交換対称な2サイトの密度相関因子は両サイトで同じ係数になります。粒子数が固定なら電子と振動子は積状態となり、
+<span class="math notranslate nohighlight">\(B=\sum_\sigma B_{01\sigma}\)</span> に対して
+<span class="math notranslate nohighlight">\(\langle xB\rangle-\langle x\rangle\langle B\rangle=0\)</span> です。
+サイトごとに密度との相関が異なる場合はこの量が非ゼロになり得ます。
+対称性と、表現したい相関が両立するかを確認してください。</p></li>
+</ul>
+<p><strong>変位とボンドの相関の測り方</strong></p>
+<p><span class="math notranslate nohighlight">\(\langle x_r B_{ij\sigma}\rangle\)</span> は直接出力されません。波動関数を固定すると、
+結合係数 <span class="math notranslate nohighlight">\(h\)</span> を変えても標本の生成は変わりません。次の手順で相関を求められます。</p>
+<ol class="arabic">
+<li><p>同じパラメータファイルを使い、別々のディレクトリで2回測定します（ <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code> ）。
+<code class="docutils literal notranslate"><span class="pre">RndSeed</span></code> は同じ非負の整数にし、標本数、更新条件、MPI ランク数、 <code class="docutils literal notranslate"><span class="pre">NSplitSize</span></code> 、
+スレッド数をそろえます。再最適化はしません。</p></li>
+<li><p>2回目は <code class="docutils literal notranslate"><span class="pre">bond.def</span></code> の対象の1行だけ、係数を <span class="math notranslate nohighlight">\(h_1\)</span> から <span class="math notranslate nohighlight">\(h_2\)</span> に変えます。
+上の例のデータの先頭行を <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">1</span> <span class="pre">0</span> <span class="pre">0</span> <span class="pre">0.8</span></code> にすると、 <span class="math notranslate nohighlight">\(h_2-h_1=1\)</span> です。</p></li>
+<li><p>同じブロック番号の <code class="docutils literal notranslate"><span class="pre">xxx_out_yyy.dat</span></code> の第1列を <span class="math notranslate nohighlight">\(E_1,E_2\)</span> として、
+ブロックごとに次の値を求めます。</p>
+<div class="math notranslate nohighlight">
+\[\langle x_r B_{ij\sigma}\rangle
+= \frac{E_2-E_1}{h_2-h_1} \qquad (h_2\ne h_1).\]</div>
+</li>
+</ol>
+<p>上の変更ではエネルギー差がそのまま <span class="math notranslate nohighlight">\(\langle x_0 B_{01\uparrow}\rangle\)</span> です。
+配布例の結合性軌道では <span class="math notranslate nohighlight">\(B_{01\uparrow}\)</span> の固有値が1なので、
+同じブロックの <span class="math notranslate nohighlight">\(\langle x_0\rangle\)</span> と一致します。
+両スピンの和を求めるには、同じ <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">j</span> <span class="pre">r</span></code> の両スピンの係数を同じ量だけ変えます。
+統計誤差は、独立な乱数種ごとに求めた相関のばらつきから見積もってください。
+共分散を求めるときは、 <code class="docutils literal notranslate"><span class="pre">xxx_phonon_x_yyy.dat</span></code> の平均変位と
+<code class="docutils literal notranslate"><span class="pre">OneBodyG</span></code> で指定した両方向の1体グリーン関数の和を掛け、上の相関から引きます。</p>
 <p><strong>変位の非調和ポテンシャル</strong></p>
 <p><code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> に <code class="docutils literal notranslate"><span class="pre">PhononAnharmonic</span> <span class="pre">anh.def</span></code> を加えます。
 例えば、次の <code class="docutils literal notranslate"><span class="pre">anh.def</span></code> は変位0に <span class="math notranslate nohighlight">\(-1.5x_0^2+0.25x_0^4\)</span> を加えます。</p>
@@ -404,6 +479,10 @@ NPhononAnharmonic 1
 更新対象がなくなったりすることがあります。変化が大きくなった場合は、
 初期状態に戻して <code class="docutils literal notranslate"><span class="pre">DSROptStepDt</span></code> を小さくし、エネルギーと
 <code class="docutils literal notranslate"><span class="pre">xxx_SRinfo.dat</span></code> の第2列を確認してください。</p>
+<p>高次の展開では、まれに現れる大きな変位がエネルギーの分散の大半を占めることがあります。
+短い測定では誤差を小さく見積もったり、基底エネルギーを下回る値が出たりします。
+最適化の履歴から最低値を選ばず、保存したパラメータを固定して長く測定し、
+乱数種と標本数を変えて平均と誤差が安定するかを確認してください。</p>
 <p><strong>変位の分布</strong></p>
 <p>変位の分布を測定する場合は、 <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> に次の行を加えます。</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>PhononHistogram hist.def
@@ -556,7 +635,7 @@ CG 法を使うときは <code class="docutils literal notranslate"><span class=
 <code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code> 、スピンを反転する <code class="docutils literal notranslate"><span class="pre">Trans</span></code> 。</p></li>
 <li><p>Pfaffian のブロック更新を有効にしたビルド（CMake の <code class="docutils literal notranslate"><span class="pre">PFAFFIAN_BLOCKED=ON</span></code> ）。この機能を使うときは
 <code class="docutils literal notranslate"><span class="pre">PFAFFIAN_BLOCKED=OFF</span></code> （デフォルト）でビルドしてください。</p></li>
-<li><p>変位とホッピングが結合する模型（SSH 型）と、二体の電子–変位相関因子。</p></li>
+<li><p>二体の電子–変位相関因子。</p></li>
 </ul>
 </section>
 <section id="id7">
@@ -594,6 +673,8 @@ CG 法を使うときは <code class="docutils literal notranslate"><span class=
 除外の後に残った更新対象の数が反復の上限です。この回数で収束しなければ、上限を大きくしてください。</p></li>
 <li><p><strong>一様な変位</strong>　 <span class="math notranslate nohighlight">\(L\)</span> サイトで電子数 <span class="math notranslate nohighlight">\(N_e\)</span> を固定し、 <span class="math notranslate nohighlight">\(T=I\)</span> 、
 <span class="math notranslate nohighlight">\(g_{ri}=g\delta_{ri}\)</span> 、全モードの振動数が <span class="math notranslate nohighlight">\(\omega\)</span> の場合を考えます。
+以下の換算は <span class="math notranslate nohighlight">\(\Delta V=0\)</span> で、SSH 型の項が一様な変位で変わらない場合
+（SSH 型の結合がない場合や変位差だけに結合する場合）に使えます。
 各サイトの <code class="docutils literal notranslate"><span class="pre">PhononShift</span></code> に <span class="math notranslate nohighlight">\(s=gN_e/L\)</span> を指定すると、一様な変位を取り除けます。
 対応する状態について、シフトあり（添字 <span class="math notranslate nohighlight">\(s\)</span> ）からシフトなし（添字0）への換算は</p>
 <div class="math notranslate nohighlight">
@@ -627,7 +708,7 @@ CG 法を使うときは <code class="docutils literal notranslate"><span class=
   <div>
     <h3><a href="index.html">目次</a></h3>
     <ul>
-<li><a class="reference internal" href="#">電子–格子結合（Holstein 型）</a><ul>
+<li><a class="reference internal" href="#">電子–格子結合（Holstein 型・SSH 型）</a><ul>
 <li><a class="reference internal" href="#id1">模型と単位</a></li>
 <li><a class="reference internal" href="#id2">波動関数</a></li>
 <li><a class="reference internal" href="#id3">入力ファイル</a></li>
@@ -686,7 +767,7 @@ CG 法を使うときは <code class="docutils literal notranslate"><span class=
           <a href="expert.html" title="エキスパートモード入力ファイル書式"
              >前へ</a> |</li>
         <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 ドキュメント</a> &#187;</li>
-        <li class="nav-item nav-item-this"><a href="">電子–格子結合（Holstein 型）</a></li> 
+        <li class="nav-item nav-item-this"><a href="">電子–格子結合（Holstein 型・SSH 型）</a></li> 
       </ul>
     </div>
     <div class="footer" role="contentinfo">
