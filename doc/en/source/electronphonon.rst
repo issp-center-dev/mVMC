@@ -108,13 +108,18 @@ electron parameters in this order.
 Input files
 -----------
 
-Every file starts with five header lines; the second one is ``label count``
-(the label is an arbitrary string). All indices start from 0. A data row has
-exactly the listed columns; additional columns or rows and values that are not
-numbers are input errors.
+In ``namelist.def``, give each keyword followed by the name of its input
+file, one pair per line. Electron-phonon calculations require all three
+files under "Basic settings". Add the other files as needed.
 
-.. list-table::
-   :widths: 18 20 30 32
+Each input file starts with five header lines. Write ``label count`` on
+the second line, with any string as the label. All indices start at 0.
+Use exactly the listed columns. Extra rows or columns and nonnumeric values
+in the data rows cause an input error. An optimization flag of 1 selects a
+parameter for optimization and 0 keeps it fixed.
+
+.. list-table:: Basic settings (required)
+   :widths: 24 17 24 35
    :header-rows: 1
 
    * - Keyword
@@ -124,47 +129,62 @@ numbers are input errors.
    * - PhononOmega
      - number of normal modes
      - ``k`` ``omega``
-     - Required. Frequency :math:`\omega_k` (positive).
+     - Positive frequency :math:`\omega_k`.
    * - PhononFT
      - square of the number of normal modes
      - ``k`` ``r`` ``T``
-     - Required. :math:`T_{kr}`; every pair once.
+     - Transformation matrix :math:`T_{kr}`. List every pair once.
    * - PhononCoeff
      - total number of coefficients
      - ``k`` ``n`` ``idx``, then ``idx`` ``flag``
-     - Required. Index of :math:`c_{kn}` and optimization flag. The indices run over :math:`k` in increasing order and, for each :math:`k`, over :math:`n` from 0.
+     - Index of :math:`c_{kn}` and optimization flag. Number the coefficients in increasing order of :math:`k` and, for each :math:`k`, of :math:`n` starting at 0.
+
+.. list-table:: Additional Hamiltonian terms (optional)
+   :widths: 24 17 24 35
+   :header-rows: 1
+
+   * - Keyword
+     - Count
+     - Data rows
+     - Description
    * - EPCoupling
      - number of rows
      - ``r`` ``i`` ``g``
-     - Coupling :math:`g_{ri}`. Pairs that are not listed are 0. A pair may be listed once.
+     - Density–displacement coupling :math:`g_{ri}`. List each pair at most once. Omitted pairs have zero coupling.
    * - PhononShift
      - number of normal modes
      - ``r`` ``s``
-     - :math:`s_r`. Zero if the keyword is absent.
+     - Parameter :math:`s_r` in the linear term :math:`-s_r x_r`. Defaults to zero.
+   * - PhononAnharmonic
+     - number of rows
+     - ``r`` ``delta_a`` ``b``
+     - Quadratic and quartic corrections, one row per selected displacement :math:`x_r`.
+
+.. list-table:: Correlation factors in the wave function (optional)
+   :widths: 24 17 24 35
+   :header-rows: 1
+
+   * - Keyword
+     - Count
+     - Data rows
+     - Description
    * - ElePhProj
      - number of :math:`\alpha`
      - ``i`` ``r`` ``idx``, then ``idx`` ``flag``
-     - Index of :math:`\alpha_{ir}` and optimization flag. Every pair once; several pairs may share an index. Without the keyword :math:`\alpha` is not used.
+     - Index of :math:`\alpha_{ir}` and optimization flag. List every pair once. Several pairs may share an index. Omit the file to leave out :math:`\alpha`.
    * - ElePhProjAux
      - number of :math:`\beta`
      - ``r`` ``idx``, then ``idx`` ``flag``
      - Index of :math:`\beta_r` and optimization flag. Without the keyword :math:`\beta` is not used.
-   * - XiNj
-     - number of rows
-     - ``output index`` ``r`` ``i``
-     - :math:`\langle x_r n_i \rangle` to be measured.
-   * - XiXj
-     - number of rows
-     - ``output index`` ``r`` ``r'``
-     - :math:`\langle x_r x_{r'} \rangle` to be measured.
-   * - PhononAnharmonic
-     - number of rows
-     - ``r`` ``delta_a`` ``b``
-     - Optional potential correction, one row per selected displacement :math:`x_r`.
-   * - PhononHistogram
-     - number of rows
-     - ``r`` ``Nbin`` ``Xmin`` ``Xmax``
-     - Distribution of displacement :math:`x_r`. Optional, one row per requested displacement.
+
+.. list-table:: Initial values of variational parameters (optional)
+   :widths: 24 17 24 35
+   :header-rows: 1
+
+   * - Keyword
+     - Count
+     - Data rows
+     - Description
    * - InPhononCoeff
      - as PhononCoeff
      - ``idx`` ``real`` ``imaginary``
@@ -174,11 +194,56 @@ numbers are input errors.
      - ``idx`` ``real`` ``imaginary``
      - Initial values of :math:`\alpha` followed by :math:`\beta`.
 
-An optimization flag of 1 means that the parameter is optimized, 0 that it is
-fixed.
+.. list-table:: Measurements (optional)
+   :widths: 24 17 24 35
+   :header-rows: 1
 
-An example for two sites and two normal modes (highest order 1) follows. Here
-:math:`\alpha` is reduced to two parameters: the same site (index 0) and the
+   * - Keyword
+     - Count
+     - Data rows
+     - Description
+   * - XiNj
+     - number of pairs
+     - ``output index`` ``r`` ``i``
+     - Correlation :math:`\langle x_r n_i \rangle` between a displacement and the electron number at a site.
+   * - XiXj
+     - number of pairs
+     - ``output index`` ``r`` ``r'``
+     - Correlation :math:`\langle x_r x_{r'} \rangle` between displacements.
+   * - PhononHistogram
+     - number of rows
+     - ``r`` ``Nbin`` ``Xmin`` ``Xmax``
+     - Distribution of displacement :math:`x_r`, one row per requested displacement.
+
+With ``NVMCCalMode = 1``, mVMC outputs the mean :math:`\langle x_r\rangle`
+for every displacement even if you omit the measurement files.
+For :math:`m` pairs in either ``XiNj`` or ``XiXj``, use each output index
+from 0 to :math:`m-1` once per file. Results appear in output index order
+in ``xxx_xinj_yyy.dat`` and ``xxx_xixj_yyy.dat``, respectively.
+
+**XiNj input example**
+
+To measure :math:`\langle x_0 n_1\rangle` for displacement 0 and the
+electron number at site 1, add ``XiNj xinj.def`` to ``namelist.def``
+and specify the pair in the input file ``xinj.def`` as follows.
+
+.. code-block:: text
+
+    ======================
+    NXiNj 1
+    ======================
+    ======================
+    ======================
+    0 0 1
+
+The row ``0 0 1`` specifies output index 0, displacement 0 and site 1.
+The three columns of ``xxx_xinj_yyy.dat`` give displacement index 0,
+site index 1 and :math:`\langle x_0 n_1\rangle`.
+
+**Two-site input example**
+
+This example uses two normal modes (highest order 1) and two parameters
+for :math:`\alpha`, one for the same site (index 0) and one for the
 neighbouring site (index 1).
 
 Lines added to namelist.def
@@ -342,9 +407,27 @@ The ModPara file accepts the following parameter.
    new value of :math:`q_k` is drawn from a normal distribution of this width
    around the centre of the Gaussian part of the wave function for the current
    electron configuration (a value determined by :math:`\alpha` and
-   :math:`\beta`). A proposal reaches at most about 6.66 times the width
-   from the centre. For highest Hermite order :math:`N` the lower bound on the
-   width is :math:`(\sqrt{2N+1}+3)/6.6604368892615815`. For example, use
+   :math:`\beta`). For width :math:`\sigma`, the offset from the centre
+   is :math:`\sigma Z`. The Box–Muller transform generates the standard
+   normal deviate :math:`Z`. The 32-bit uniform variate :math:`u` ranges
+   from 0 to :math:`1-2^{-32}`, so the smallest value of :math:`U=1-u`
+   passed to the logarithm is :math:`2^{-32}`.
+   The maximum offset is therefore about 6.66 times the width.
+
+   .. math::
+
+      |Z|\leq\sqrt{-2\ln U}\leq\sqrt{-2\ln(2^{-32})}=\sqrt{64\ln 2}\simeq 6.66 .
+
+   Let :math:`N` be the highest Hermite order across all modes. To sample
+   the tails, mVMC requires the proposal to reach three units beyond the
+   classical turning point :math:`\sqrt{2N+1}` of the harmonic oscillator.
+   This gives the following lower bound.
+
+   .. math::
+
+      \sigma \geq \frac{\sqrt{2N+1}+3}{\sqrt{64\ln 2}} .
+
+   For example, use
    0.711 for :math:`N=1`, 1.502 for :math:`N=24` or 1.81 for :math:`N=40`.
    The default satisfies this condition through order 23. If the width is
    too small, use the lower bound printed in the diagnostic or a larger value.
@@ -509,10 +592,10 @@ mVMC prints the first five occurrences and the final count to standard error.
 Practical notes
 ---------------
 
--  **DSROptRedCut**  If the cut warning persists, reduce ``DSROptRedCut``.
-   In a four-site example :math:`10^{-10}` lowered the energy by 0.03 to 0.3.
-   If poor sampling makes the SR matrix lose positive definiteness
-   (``StcOpt info=...``), try :math:`10^{-6}` or a different initial state.
+-  **DSROptRedCut**  If the warning about removing many parameters persists,
+   reduce ``DSROptRedCut``. With a very small cutoff and poor sampling, the SR
+   matrix can lose positive definiteness (``StcOpt info=...``). In that case,
+   increase the cutoff slightly or try a different initial state.
 
 -  **Strong coupling**  To avoid a higher local minimum, start from
    ``***_opt.dat`` at weaker coupling and increase the coupling in steps.
