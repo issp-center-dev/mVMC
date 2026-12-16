@@ -1000,7 +1000,10 @@ int makeInitialSampleGC(int *eleIdx, int *eleCfg, int *eleNum,
             "check the TransSym weights.\n",
             attempt, GCAntiMode() ? "anti-parallel mode" : "general mode",
             Ncur);
+    fflush(stderr);
   }
+  /* All ranks have the same projected amplitude. Let rank 0 report first. */
+  MPI_Barrier(comm);
   MPI_Abort(comm, EXIT_FAILURE);
   return 1;
 }

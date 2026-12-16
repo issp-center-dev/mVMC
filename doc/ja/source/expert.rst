@@ -618,12 +618,19 @@ ModParaファイル (modpara.def)
    各量子数射影成分は、逆行列を持つ成分か、Pfaffian が 0 または absolute
    Pfaffian backend の scale-aware な判定で特異・準特異と分類された
    「Pfaffian のみ」の成分かのどちらかとして保持されます。後者では候補振幅と
-   パラメータ微分を直接（完全な Pfaffian と余因子展開で）評価します。これは
-   エラーではなく、非有限値・引数異常・分解や workspace の失敗・fast-math
-   （例: ``-fno-fast-math`` を伴わない ``-ffast-math`` や ``-Ofast``）を使った
-   build だけが計算を停止します。CMake が C compiler を GNU または Clang と
-   識別する場合、``vmc.out`` target は ``-fno-fast-math`` を追加します。他の
-   toolchain では同等の strict floating-point option が必要です。計算終了時に
+   パラメータ微分を直接（完全な Pfaffian と余因子展開で）評価します。
+   非有限値・引数異常・分解や workspace の失敗があると計算を停止します。
+   Pfaffian の計算では ``__FAST_MATH__`` を検出した場合も停止します。
+   fast-math による最適化で、射影振幅の和の補償項や NaN・無限大の検査が
+   消えることがあるためです。CMake は ``vmc.out`` と試験の C ソースに
+   次のオプションを指定します。他のコンパイラでも ``__FAST_MATH__`` の
+   定義の有無にかかわらず、同等の指定が必要です。
+
+   - GNU・Clang 系では ``-fno-fast-math -ffp-contract=off`` を使います。
+   - Intel classic（icc）では ``-fp-model precise -no-fma`` を使います。
+   - Intel LLVM（icx）では ``-fp-model=precise -ffp-contract=off`` を使います。
+
+   計算終了時に
    ``GC component stats: ...`` の1行で各経路の使用回数を出力します。評価できない
    測定 sample は skip せず全 rank を停止し、射影振幅が 0 になる初期配置は
    ``NGCInitNelec`` の変更または ``TransSym`` の重みの確認を求める診断で停止します。

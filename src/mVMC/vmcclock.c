@@ -36,11 +36,9 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #define _SRC_TIME
 
 static void AbortInvalidBFNBodyEnvironment(const char *name) {
-  int rank = 0;
-  MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-  if(rank == 0) {
-    fprintf(stderr, "Error: invalid %s environment value.\n", name);
-  }
+  /* The environment can differ across ranks. Report on the detecting rank. */
+  fprintf(stderr, "Error: invalid %s environment value.\n", name);
+  fflush(stderr);
   MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
 }
 

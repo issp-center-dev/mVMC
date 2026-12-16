@@ -2,6 +2,8 @@ if(NOT PYTHON_EXECUTABLE)
     find_package(PythonInterp 3.6 REQUIRED)
 endif()
 
+add_compile_options("$<$<COMPILE_LANGUAGE:C>:${MVMC_C_FP_OPTIONS}>")
+
 add_executable(sampler_repair_unit sampler_repair_unit.c)
 target_link_libraries(sampler_repair_unit m)
 add_test(NAME Sampler_Component_Repair_Unit COMMAND sampler_repair_unit)

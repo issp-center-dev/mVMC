@@ -854,14 +854,14 @@ def run_invalid(rootdir, mutation, ap, procs):
         extra_env={"MVMC_GC_STATE_DUMP": "state.dat"},
         timeout=INVALID_TIMEOUT if expected is not None else RUN_TIMEOUT,
         options=OPTIONS.get(mutation, ()))
-    reject_signal_reports(output)
     if expected is None:
+        reject_signal_reports(output)
         if returncode != 0 or "Finish calculation." not in output:
             raise AssertionError("{} must be accepted (rc={}):\n{}".format(
                 mutation, returncode, output[-4000:]))
         check_balanced(sample_records(workdir, procs))
         return "accepted"
-    require_expected_failure(returncode, output, expected)
+    require_expected_failure(returncode, output, expected, mpi=procs > 1)
     return "rejected"
 
 
@@ -941,7 +941,7 @@ def audit_case(rootdir, args):
         returncode, output = execute(rootdir, workdir, args.np,
                                      extra_env={"MVMC_GC_INPUT_AUDIT": path},
                                      timeout=INVALID_TIMEOUT)
-        require_expected_failure(returncode, output, [message])
+        require_expected_failure(returncode, output, [message], mpi=args.np > 1)
     print("GC anti-parallel audit {} passed".format(tag))
 
 

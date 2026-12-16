@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import sys
 
+from gc_antiparallel_failure import reject_signal_reports, require_expected_failure
+
 
 def safe_path_component(value):
     chars = []
@@ -25,15 +27,12 @@ def make_workdir_name(model, updates):
 
 
 def validate_process_result(returncode, output, expected,
-                            allow_success=False):
-    if returncode < 0 or returncode >= 128:
-        raise AssertionError("signal/abnormal exit: {}".format(returncode))
-    crash = (r"AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer|"
-             r"runtime error:|Segmentation fault|Bus error|core dumped|"
-             r"(?:signal|Signal)\s+(?:6|7|8|9|11)\b")
-    if re.search(crash, output):
-        raise AssertionError("crash or sanitizer report")
-    if (returncode == 0) != allow_success:
+                            allow_success=False, *, mpi=False):
+    if not allow_success:
+        require_expected_failure(returncode, output, expected, mpi=mpi)
+        return
+    reject_signal_reports(output)
+    if returncode != 0:
         raise AssertionError("unexpected exit status: {}".format(returncode))
     for needle in expected:
         if needle not in output:
@@ -486,7 +485,7 @@ def main():
 
     try:
         validate_process_result(proc.returncode, proc.stdout,
-                                expected_substrings, allow_success)
+                                expected_substrings, allow_success, mpi=bool(mpi_procs))
         if rebuild_fault_reason:
             validate_rebuild_fault_reason(proc.stdout)
     except AssertionError as error:

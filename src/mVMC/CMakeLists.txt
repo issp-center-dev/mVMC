@@ -46,9 +46,7 @@ mvmc_enable_gc_refinement(vmc.out)
 target_compile_definitions(vmc.out PRIVATE
     MVMC_ENABLE_POWER_LANCZOS_BOUNDED_ENGINE
     MVMC_ENABLE_POWER_LANCZOS_P5_CORE)
-if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-  target_compile_options(vmc.out PRIVATE -fno-fast-math -ffp-contract=off)
-endif()
+target_compile_options(vmc.out PRIVATE ${MVMC_C_FP_OPTIONS})
 if(Testing)
   # Keep fault injection, reference samplers, and audits out of production.
   target_sources(vmc.out PRIVATE classic_pfaffian_sampler.c

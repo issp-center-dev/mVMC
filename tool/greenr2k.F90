@@ -115,9 +115,10 @@ SUBROUTINE open_input(fi, filename, description)
 END SUBROUTINE open_input
 !
 ! Read one complete record, including any text beyond the first chunk.
-FUNCTION read_record(fi) RESULT(line)
+FUNCTION read_record(fi, eof) RESULT(line)
   USE ISO_FORTRAN_ENV, ONLY: iostat_end, iostat_eor
   INTEGER, INTENT(IN) :: fi
+  LOGICAL, OPTIONAL, INTENT(OUT) :: eof
   CHARACTER(:), ALLOCATABLE :: line
   CHARACTER(512) :: chunk
   INTEGER :: ios, n
@@ -129,6 +130,7 @@ FUNCTION read_record(fi) RESULT(line)
      line = line // chunk(:n)
      IF(ios /= 0) EXIT
   END DO
+  IF(PRESENT(eof)) eof = (ios == iostat_end)
 END FUNCTION read_record
 !
 ! Extract a whitespace-delimited word and leave pos at the following separator.
@@ -150,20 +152,32 @@ FUNCTION next_word(line, pos) RESULT(word)
   word = line(first:pos-1)
 END FUNCTION next_word
 !
-! Unquoted paths can contain '/'. For quoted paths use Fortran's rules for
-! spaces and doubled quotation marks, then check the decoded length.
-SUBROUTINE read_string_value(fi, value)
+! Keep the key and its value on the same record. Mixing BACKSPACE after
+! list-directed input with a nonadvancing read can select a different record.
+SUBROUTINE read_entry(fi, key, value, eof)
   INTEGER, INTENT(IN) :: fi
-  CHARACTER(*), INTENT(OUT) :: value
-  CHARACTER(:), ALLOCATABLE :: line, key, name
-  INTEGER :: pos, first, ios
+  CHARACTER(:), ALLOCATABLE, INTENT(OUT) :: key, value
+  LOGICAL, INTENT(OUT) :: eof
+  CHARACTER(:), ALLOCATABLE :: line
+  INTEGER :: pos
   !
-  line = read_record(fi)
+  line = read_record(fi, eof)
   pos = 1
   key = next_word(line, pos)
-  first = VERIFY(line(pos:), whitespace)
-  IF(first == 0) ERROR STOP "Missing value for file name."
-  pos = pos + first - 1
+  CALL key2lower(key)
+  value = line(pos:)
+END SUBROUTINE read_entry
+!
+! Unquoted paths can contain '/'. For quoted paths use Fortran's rules for
+! spaces and doubled quotation marks, then check the decoded length.
+SUBROUTINE read_string_value(key, line, value)
+  CHARACTER(*), INTENT(IN) :: key, line
+  CHARACTER(*), INTENT(OUT) :: value
+  CHARACTER(:), ALLOCATABLE :: name
+  INTEGER :: pos, ios
+  !
+  pos = VERIFY(line, whitespace)
+  IF(pos == 0) ERROR STOP "Missing value for file name."
   IF(line(pos:pos) == '"' .OR. line(pos:pos) == "'") THEN
      ALLOCATE(CHARACTER(LEN=LEN(line)-pos+1) :: name)
      READ(line(pos:), *, IOSTAT=ios) name
@@ -215,7 +229,9 @@ SUBROUTINE read_filename()
   IMPLICIT NONE
   !
   INTEGER :: fi = 10, lanczos_max, irun, istep, iwfc, idx_start
-  CHARACTER(256) :: modpara, calcmod, keyname, namelist, outputdir
+  CHARACTER(256) :: modpara, calcmod, namelist, outputdir
+  CHARACTER(:), ALLOCATABLE :: keyname, value
+  LOGICAL :: eof
   !
   WRITE(*,*) 
   WRITE(*,*) "#####  Read HPhi/mVMC Input Files  #####" 
@@ -232,27 +248,21 @@ SUBROUTINE read_filename()
   file_two = ""
   modpara = ""
   calcmod = ""
-  DO
-     READ(fi,*,END=10) keyname
-     BACKSPACE(fi)
-     CALL key2lower(keyname)
-     !
-     ! File names may contain '/', which stops list-directed input.
-     !
-     IF(TRIM(ADJUSTL(keyname)) == "onebodyg") THEN
-        CALL read_string_value(fi, file_one)
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "twobodyg") THEN
-        CALL read_string_value(fi, file_two)
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "modpara") THEN
-        CALL read_string_value(fi, modpara)
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "calcmod") THEN
-        CALL read_string_value(fi, calcmod)
-     ELSE
-        READ(fi,*) keyname
-     END IF
+  eof = .FALSE.
+  DO WHILE(.NOT. eof)
+     CALL read_entry(fi, keyname, value, eof)
+     SELECT CASE(keyname)
+     CASE("onebodyg")
+        CALL read_string_value(keyname, value, file_one)
+     CASE("twobodyg")
+        CALL read_string_value(keyname, value, file_two)
+     CASE("modpara")
+        CALL read_string_value(keyname, value, modpara)
+     CASE("calcmod")
+        CALL read_string_value(keyname, value, calcmod)
+     END SELECT
   END DO
   !
-10 CONTINUE
   WRITE(*,*) "  Read from ", TRIM(namelist)
   CLOSE(FI)
   !
@@ -266,35 +276,29 @@ SUBROUTINE read_filename()
   CALL open_input(fi, modpara, "ModPara file")
   !
   outputdir = "output"
-  DO
-     READ(fi,*,END=20) keyname
-     BACKSPACE(fi)
-     CALL key2lower(keyname)
-     !
-     IF(TRIM(ADJUSTL(keyname)) == "nsite") THEN
-        READ(fi,*) keyname, nsite
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "cdatafilehead") THEN
-        CALL read_string_value(fi, filehead)
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "outputdir") THEN
-        CALL read_string_value(fi, outputdir)
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "numave") THEN
-        READ(fi,*) keyname, numave
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "lanczos_max") THEN
-        READ(fi,*) keyname, lanczos_max
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "expecinterval") THEN
-        READ(fi,*) keyname, interval
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "exct") THEN
-        READ(fi,*) keyname, nwfc
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "ndataidxstart") THEN
-        READ(fi,*) keyname, idx_start
-     ELSE IF(TRIM(ADJUSTL(keyname)) == "ndataqtysmp") THEN
-        READ(fi,*) keyname, numave
-     ELSE
-        READ(fi,*) keyname
-     END IF
+  eof = .FALSE.
+  DO WHILE(.NOT. eof)
+     CALL read_entry(fi, keyname, value, eof)
+     SELECT CASE(keyname)
+     CASE("nsite")
+        READ(value,*) nsite
+     CASE("cdatafilehead")
+        CALL read_string_value(keyname, value, filehead)
+     CASE("outputdir")
+        CALL read_string_value(keyname, value, outputdir)
+     CASE("numave", "ndataqtysmp")
+        READ(value,*) numave
+     CASE("lanczos_max")
+        READ(value,*) lanczos_max
+     CASE("expecinterval")
+        READ(value,*) interval
+     CASE("exct")
+        READ(value,*) nwfc
+     CASE("ndataidxstart")
+        READ(value,*) idx_start
+     END SELECT
   END DO
   !
-20 CONTINUE
   WRITE(*,*) "  Read from ", TRIM(modpara)
   WRITE(*,*) "    FileHead : ", TRIM(ADJUSTL(filehead))
   WRITE(*,*) "    OutputDir : ", TRIM(outputdir)
@@ -315,19 +319,12 @@ SUBROUTINE read_filename()
      !
      CALL open_input(fi, calcmod, "CalcMod file")
      !
-     DO
-        READ(fi,*,END=30) keyname
-        BACKSPACE(fi)
-        CALL key2lower(keyname)
-        !
-        IF(TRIM(ADJUSTL(keyname)) == "calctype") THEN
-           READ(fi,*) keyname, calctype
-        ELSE
-           READ(fi,*) keyname
-        END IF
+     eof = .FALSE.
+     DO WHILE(.NOT. eof)
+        CALL read_entry(fi, keyname, value, eof)
+        IF(keyname == "calctype") READ(value,*) calctype
      END DO
      !
-30   CONTINUE
      WRITE(*,*) "  Read from ", TRIM(calcmod)
      WRITE(*,*) "    CalcType : ", calctype
      CLOSE(FI)

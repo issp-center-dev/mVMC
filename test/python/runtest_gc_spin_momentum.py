@@ -314,7 +314,8 @@ def negative_cases(rootdir, procs):
             spin.write(path, content.replace('NGCInitNelec   4', 'NGCInitNelec   {}'.format(n)))
             code, output = spin.run_vmc(rootdir, workdir, procs, [])
             require_expected_failure(code, output, ['zero projected amplitude',
-                                                   'after 1 attempt(s)', 'Ncur={}'.format(n)])
+                                                   'after 1 attempt(s)', 'Ncur={}'.format(n)],
+                                     mpi=procs > 1)
     print('combined negative/initial boundary np{} PASS'.format(procs))
 
 
