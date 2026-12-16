@@ -627,13 +627,19 @@ Keywords and parameters
    when its Pfaffian is zero or the factorization is classified singular or
    near-singular by the scale-aware tests of the absolute Pfaffian backend, as a
    Pfaffian-only component whose candidate amplitudes and parameter derivatives
-   are evaluated directly (full Pfaffian and cofactor expansion). Such components
-   are not errors; the run stops only on nonfinite values, invalid arguments,
-   factorization or workspace failures, and builds compiled with fast-math
-   (for example, ``-ffast-math`` or ``-Ofast`` without ``-fno-fast-math``).
-   When CMake identifies the C compiler as GNU or Clang, the ``vmc.out``
-   target adds ``-fno-fast-math``; other toolchains require an equivalent
-   strict floating-point option. At the end of a run one line
+   are evaluated directly (full Pfaffian and cofactor expansion). The run
+   stops on nonfinite values, invalid arguments, or factorization or workspace
+   failures. The Pfaffian routines also stop if they detect ``__FAST_MATH__``.
+   Fast-math optimizations can discard compensation terms in projected sums
+   and remove checks for NaN and infinity. CMake applies the following options
+   to C sources in ``vmc.out`` and its tests. Other toolchains require
+   equivalent options even if they do not define ``__FAST_MATH__``.
+
+   - GNU and Clang variants use ``-fno-fast-math -ffp-contract=off``.
+   - Intel classic (icc) uses ``-fp-model precise -no-fma``.
+   - Intel LLVM (icx) uses ``-fp-model=precise -ffp-contract=off``.
+
+   At the end of a run one line
    ``GC component stats: ...`` reports how often each path was used. A
    measurement sample that cannot be evaluated now stops every rank instead
    of being skipped, and an initial configuration whose projected amplitude

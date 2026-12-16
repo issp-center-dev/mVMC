@@ -605,12 +605,19 @@ OptTrans、UpdateWeight、局在spin、SR-CGは未対応です。Lanczosは
 <p>各量子数射影成分は、逆行列を持つ成分か、Pfaffian が 0 または absolute
 Pfaffian backend の scale-aware な判定で特異・準特異と分類された
 「Pfaffian のみ」の成分かのどちらかとして保持されます。後者では候補振幅と
-パラメータ微分を直接（完全な Pfaffian と余因子展開で）評価します。これは
-エラーではなく、非有限値・引数異常・分解や workspace の失敗・fast-math
-（例: <code class="docutils literal notranslate"><span class="pre">-fno-fast-math</span></code> を伴わない <code class="docutils literal notranslate"><span class="pre">-ffast-math</span></code> や <code class="docutils literal notranslate"><span class="pre">-Ofast</span></code>）を使った
-build だけが計算を停止します。CMake が C compiler を GNU または Clang と
-識別する場合、<code class="docutils literal notranslate"><span class="pre">vmc.out</span></code> target は <code class="docutils literal notranslate"><span class="pre">-fno-fast-math</span></code> を追加します。他の
-toolchain では同等の strict floating-point option が必要です。計算終了時に
+パラメータ微分を直接（完全な Pfaffian と余因子展開で）評価します。
+非有限値・引数異常・分解や workspace の失敗があると計算を停止します。
+Pfaffian の計算では <code class="docutils literal notranslate"><span class="pre">__FAST_MATH__</span></code> を検出した場合も停止します。
+fast-math による最適化で、射影振幅の和の補償項や NaN・無限大の検査が
+消えることがあるためです。CMake は <code class="docutils literal notranslate"><span class="pre">vmc.out</span></code> と試験の C ソースに
+次のオプションを指定します。他のコンパイラでも <code class="docutils literal notranslate"><span class="pre">__FAST_MATH__</span></code> の
+定義の有無にかかわらず、同等の指定が必要です。</p>
+<ul class="simple">
+<li><p>GNU・Clang 系では <code class="docutils literal notranslate"><span class="pre">-fno-fast-math</span> <span class="pre">-ffp-contract=off</span></code> を使います。</p></li>
+<li><p>Intel classic（icc）では <code class="docutils literal notranslate"><span class="pre">-fp-model</span> <span class="pre">precise</span> <span class="pre">-no-fma</span></code> を使います。</p></li>
+<li><p>Intel LLVM（icx）では <code class="docutils literal notranslate"><span class="pre">-fp-model=precise</span> <span class="pre">-ffp-contract=off</span></code> を使います。</p></li>
+</ul>
+<p>計算終了時に
 <code class="docutils literal notranslate"><span class="pre">GC</span> <span class="pre">component</span> <span class="pre">stats:</span> <span class="pre">...</span></code> の1行で各経路の使用回数を出力します。評価できない
 測定 sample は skip せず全 rank を停止し、射影振幅が 0 になる初期配置は
 <code class="docutils literal notranslate"><span class="pre">NGCInitNelec</span></code> の変更または <code class="docutils literal notranslate"><span class="pre">TransSym</span></code> の重みの確認を求める診断で停止します。</p>

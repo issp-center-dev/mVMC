@@ -619,13 +619,19 @@ first-step stabilized estimator (see <code class="docutils literal notranslate">
 when its Pfaffian is zero or the factorization is classified singular or
 near-singular by the scale-aware tests of the absolute Pfaffian backend, as a
 Pfaffian-only component whose candidate amplitudes and parameter derivatives
-are evaluated directly (full Pfaffian and cofactor expansion). Such components
-are not errors; the run stops only on nonfinite values, invalid arguments,
-factorization or workspace failures, and builds compiled with fast-math
-(for example, <code class="docutils literal notranslate"><span class="pre">-ffast-math</span></code> or <code class="docutils literal notranslate"><span class="pre">-Ofast</span></code> without <code class="docutils literal notranslate"><span class="pre">-fno-fast-math</span></code>).
-When CMake identifies the C compiler as GNU or Clang, the <code class="docutils literal notranslate"><span class="pre">vmc.out</span></code>
-target adds <code class="docutils literal notranslate"><span class="pre">-fno-fast-math</span></code>; other toolchains require an equivalent
-strict floating-point option. At the end of a run one line
+are evaluated directly (full Pfaffian and cofactor expansion). The run
+stops on nonfinite values, invalid arguments, or factorization or workspace
+failures. The Pfaffian routines also stop if they detect <code class="docutils literal notranslate"><span class="pre">__FAST_MATH__</span></code>.
+Fast-math optimizations can discard compensation terms in projected sums
+and remove checks for NaN and infinity. CMake applies the following options
+to C sources in <code class="docutils literal notranslate"><span class="pre">vmc.out</span></code> and its tests. Other toolchains require
+equivalent options even if they do not define <code class="docutils literal notranslate"><span class="pre">__FAST_MATH__</span></code>.</p>
+<ul class="simple">
+<li><p>GNU and Clang variants use <code class="docutils literal notranslate"><span class="pre">-fno-fast-math</span> <span class="pre">-ffp-contract=off</span></code>.</p></li>
+<li><p>Intel classic (icc) uses <code class="docutils literal notranslate"><span class="pre">-fp-model</span> <span class="pre">precise</span> <span class="pre">-no-fma</span></code>.</p></li>
+<li><p>Intel LLVM (icx) uses <code class="docutils literal notranslate"><span class="pre">-fp-model=precise</span> <span class="pre">-ffp-contract=off</span></code>.</p></li>
+</ul>
+<p>At the end of a run one line
 <code class="docutils literal notranslate"><span class="pre">GC</span> <span class="pre">component</span> <span class="pre">stats:</span> <span class="pre">...</span></code> reports how often each path was used. A
 measurement sample that cannot be evaluated now stops every rank instead
 of being skipped, and an initial configuration whose projected amplitude
