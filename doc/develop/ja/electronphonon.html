@@ -45,7 +45,8 @@
   <section id="holstein">
 <span id="electronphonon"></span><h1>電子–格子結合（Holstein 型）<a class="headerlink" href="#holstein" title="Link to this heading">¶</a></h1>
 <p>電子の密度と格子の変位が線形に結合した模型（Holstein 型）を、エキスパートモードで計算できます。
-格子は調和振動子の集まりとして扱い、変分波動関数は電子の対波動関数、振動子ごとの波動関数、
+格子の基準となる調和振動子に、変位の二次・四次のポテンシャルを加えられます。
+変分波動関数は電子の対波動関数、振動子ごとの波動関数、
 電子と変位の相関因子の積です <a class="reference internal" href="#electronphonon-ref"><span class="std std-ref">[Ohgoe-Imada 2014]</span></a> 。</p>
 <p>この機能は、入力ファイル指定用ファイル(namelist.def)に <code class="docutils literal notranslate"><span class="pre">PhononOmega</span></code> を書くと有効になります。
 書かなければ従来どおりの計算で、結果は変わりません。スタンダードモードには対応していません。</p>
@@ -54,9 +55,11 @@
 <div class="math notranslate nohighlight">
 \[H = H_{\rm el}
   + \sum_{k} \frac{\omega_k}{2}\left(-\frac{\partial^2}{\partial q_k^2} + q_k^2 - 1\right)
-  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r ,
+  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r + \Delta V ,
 \qquad x_r = \sum_{k} T_{kr}\, q_k\]</div>
 <ul>
+<li><p><span class="math notranslate nohighlight">\(\Delta V=\sum_r (\delta a_r x_r^2 + b_r x_r^4)\)</span> は
+<code class="docutils literal notranslate"><span class="pre">PhononAnharmonic</span></code> で指定する補正です。省略すると0です。</p></li>
 <li><p><span class="math notranslate nohighlight">\(H_{\rm el}\)</span> は電子のハミルトニアンです。使える項は <code class="docutils literal notranslate"><span class="pre">Trans</span></code> （実数でスピンを変えないもの）、
 <code class="docutils literal notranslate"><span class="pre">CoulombIntra</span></code> 、 <code class="docutils literal notranslate"><span class="pre">CoulombInter</span></code> 、 <code class="docutils literal notranslate"><span class="pre">Hund</span></code> です。</p></li>
 <li><p><span class="math notranslate nohighlight">\(q_k\)</span> は基準振動 <span class="math notranslate nohighlight">\(k\)</span> の無次元の座標です。振動子の質量を <span class="math notranslate nohighlight">\(M\)</span> 、振動数を
@@ -182,6 +185,11 @@
 <td><p>基準振動の数</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">s</span></code></p></td>
 <td><p>線形項 <span class="math notranslate nohighlight">\(-s_r x_r\)</span> の係数 <span class="math notranslate nohighlight">\(s_r\)</span> 。省略すると0です。</p></td>
+</tr>
+<tr class="row-even"><td><p>PhononAnharmonic</p></td>
+<td><p>行の数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">delta_a</span></code> <code class="docutils literal notranslate"><span class="pre">b</span></code></p></td>
+<td><p>変位 <span class="math notranslate nohighlight">\(x_r\)</span> の二次・四次の補正。変位ごとに1行です。</p></td>
 </tr>
 </tbody>
 </table>
@@ -363,6 +371,40 @@ NXiNj 1
 <span class="mi">1</span> <span class="mi">1</span>
 </pre></div>
 </div>
+<p><strong>変位の非調和ポテンシャル</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> に <code class="docutils literal notranslate"><span class="pre">PhononAnharmonic</span> <span class="pre">anh.def</span></code> を加えます。
+例えば、次の <code class="docutils literal notranslate"><span class="pre">anh.def</span></code> は変位0に <span class="math notranslate nohighlight">\(-1.5x_0^2+0.25x_0^4\)</span> を加えます。</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>======================
+NPhononAnharmonic 1
+======================
+======================
+======================
+0 -1.5 0.25
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>行の数は1以上、基準振動の数以下です。変位番号は0から始め、同じ番号は1回だけ指定します。
+書かなかった変位の補正は0です。変位が長さの単位なら、係数の単位は順にエネルギーを長さの2乗、4乗で割ったものです。</p></li>
+<li><p>補正がそれぞれ下に有界になるよう <span class="math notranslate nohighlight">\(b_r\geq 0\)</span> とし、
+<span class="math notranslate nohighlight">\(\delta a_r&lt;0\)</span> なら <span class="math notranslate nohighlight">\(b_r&gt;0\)</span> を指定します。
+基準項と合わせると安定な場合でも、負の二次補正だけを指定することはできません。</p></li>
+<li><p>1振動子で <span class="math notranslate nohighlight">\(x=q/\sqrt{M\omega}\)</span> のとき、全ポテンシャルを
+<span class="math notranslate nohighlight">\(ax^2+bx^4\)</span> にするには <span class="math notranslate nohighlight">\(\delta a=a-M\omega^2/2\)</span> とします。
+正の基準振動数を保ちます。上の例で <span class="math notranslate nohighlight">\(M=\omega=1\)</span> とすると、
+全ポテンシャルは <span class="math notranslate nohighlight">\(-x^2+x^4/4\)</span> となり、極小は <span class="math notranslate nohighlight">\(x=\pm\sqrt{2}\)</span> です。</p></li>
+<li><p>エネルギーとその二乗、最適化のエネルギー相関に補正が入ります。変分パラメータは増えません。
+最適化で保存するパラメータに補正は含まれないため、測定でも同じ定義ファイルを指定してください。
+分布を出力するには別途 <code class="docutils literal notranslate"><span class="pre">PhononHistogram</span></code> を指定します。</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">samples/ElectronPhonon/DoubleWell</span></code> に測定と最適化の入力例があります。
+極小を <span class="math notranslate nohighlight">\(q\)</span> に換算し、最高次数 <span class="math notranslate nohighlight">\(N\)</span> の基底が届く範囲の目安 <span class="math notranslate nohighlight">\(\sqrt{2N+1}\)</span> と比べてください。
+次数と基準振動数を変え、物理的なポテンシャルを保つように変換行列と二次補正を調整して、
+零点を戻したエネルギーと変位分布の収束を確認してください。
+高次の係数を同時に最適化すると、低次で使えた更新幅でもエネルギーが振動したり、
+更新対象がなくなったりすることがあります。変化が大きくなった場合は、
+初期状態に戻して <code class="docutils literal notranslate"><span class="pre">DSROptStepDt</span></code> を小さくし、エネルギーと
+<code class="docutils literal notranslate"><span class="pre">xxx_SRinfo.dat</span></code> の第2列を確認してください。</p>
+<p><strong>変位の分布</strong></p>
 <p>変位の分布を測定する場合は、 <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> に次の行を加えます。</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>PhononHistogram hist.def
 </pre></div>

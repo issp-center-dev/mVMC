@@ -44,8 +44,9 @@
   <section id="electron-phonon-coupling-holstein-type">
 <span id="electronphonon"></span><h1>Electron-phonon coupling (Holstein type)<a class="headerlink" href="#electron-phonon-coupling-holstein-type" title="Link to this heading">¶</a></h1>
 <p>Models in which the electron density couples linearly to lattice displacements
-(Holstein type) can be calculated in the expert mode. The lattice is a set of
-harmonic oscillators, and the variational wave function is the product of the
+(Holstein type) can be calculated in the expert mode. The lattice consists of reference
+harmonic oscillators with optional quadratic and quartic corrections.
+The variational wave function is the product of the
 pair wave function of the electrons, a wave function for each oscillator, and a
 correlation factor between the electrons and the displacements
 <a class="reference internal" href="#electronphonon-ref"><span class="std std-ref">[Ohgoe-Imada 2014]</span></a>.</p>
@@ -58,9 +59,11 @@ feature.</p>
 <div class="math notranslate nohighlight">
 \[H = H_{\rm el}
   + \sum_{k} \frac{\omega_k}{2}\left(-\frac{\partial^2}{\partial q_k^2} + q_k^2 - 1\right)
-  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r ,
+  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r + \Delta V ,
 \qquad x_r = \sum_{k} T_{kr}\, q_k\]</div>
 <ul>
+<li><p><span class="math notranslate nohighlight">\(\Delta V=\sum_r (\delta a_r x_r^2 + b_r x_r^4)\)</span> is the potential
+correction specified by <code class="docutils literal notranslate"><span class="pre">PhononAnharmonic</span></code>. It defaults to zero.</p></li>
 <li><p><span class="math notranslate nohighlight">\(H_{\rm el}\)</span> is the Hamiltonian of the electrons. The terms that can be
 used are <code class="docutils literal notranslate"><span class="pre">Trans</span></code> (real and spin conserving), <code class="docutils literal notranslate"><span class="pre">CoulombIntra</span></code>,
 <code class="docutils literal notranslate"><span class="pre">CoulombInter</span></code> and <code class="docutils literal notranslate"><span class="pre">Hund</span></code>.</p></li>
@@ -205,6 +208,11 @@ parameter for optimization and 0 keeps it fixed.</p>
 <td><p>number of normal modes</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">s</span></code></p></td>
 <td><p>Parameter <span class="math notranslate nohighlight">\(s_r\)</span> in the linear term <span class="math notranslate nohighlight">\(-s_r x_r\)</span>. Defaults to zero.</p></td>
+</tr>
+<tr class="row-even"><td><p>PhononAnharmonic</p></td>
+<td><p>number of rows</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">delta_a</span></code> <code class="docutils literal notranslate"><span class="pre">b</span></code></p></td>
+<td><p>Quadratic and quartic corrections, one row per selected displacement <span class="math notranslate nohighlight">\(x_r\)</span>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -391,6 +399,47 @@ neighbouring site (index 1).</p>
 <span class="mi">1</span> <span class="mi">1</span>
 </pre></div>
 </div>
+<p><strong>Anharmonic potential</strong></p>
+<p>Add <code class="docutils literal notranslate"><span class="pre">PhononAnharmonic</span> <span class="pre">anh.def</span></code> to <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code>. The following
+<code class="docutils literal notranslate"><span class="pre">anh.def</span></code> adds <span class="math notranslate nohighlight">\(-1.5x_0^2+0.25x_0^4\)</span> to the potential.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>======================
+NPhononAnharmonic 1
+======================
+======================
+======================
+0 -1.5 0.25
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Supply between one row and the number of modes. Displacement indices start
+at zero and must be unique. Omitted displacements receive no correction.
+If the displacement has units of length, the coefficients have units of
+energy per length squared and energy per length to the fourth power.</p></li>
+<li><p>Each correction must be bounded below. Use <span class="math notranslate nohighlight">\(b_r\geq 0\)</span>, with
+<span class="math notranslate nohighlight">\(b_r&gt;0\)</span> whenever <span class="math notranslate nohighlight">\(\delta a_r&lt;0\)</span>. The reader rejects a
+negative quadratic correction alone even if the total potential is stable.</p></li>
+<li><p>For one oscillator with <span class="math notranslate nohighlight">\(x=q/\sqrt{M\omega}\)</span>, set
+<span class="math notranslate nohighlight">\(\delta a=a-M\omega^2/2\)</span> to obtain a total potential
+<span class="math notranslate nohighlight">\(ax^2+bx^4\)</span>. Keep the reference frequency positive.
+With <span class="math notranslate nohighlight">\(M=\omega=1\)</span> the example gives <span class="math notranslate nohighlight">\(-x^2+x^4/4\)</span>,
+a double well with minima at <span class="math notranslate nohighlight">\(x=\pm\sqrt{2}\)</span>.</p></li>
+<li><p>The correction enters the energy, its second moment and the energy
+correlations used in optimization. It adds no variational parameters.
+Specify the same file for optimization and measurement because the saved
+parameters omit the potential. Request <code class="docutils literal notranslate"><span class="pre">PhononHistogram</span></code> separately
+to measure the distribution.</p></li>
+</ul>
+<p>See <code class="docutils literal notranslate"><span class="pre">samples/ElectronPhonon/DoubleWell</span></code> for a working example.
+Express the minima in <span class="math notranslate nohighlight">\(q\)</span> and compare their positions with the
+approximate reach <span class="math notranslate nohighlight">\(\sqrt{2N+1}\)</span> of a basis of maximum order <span class="math notranslate nohighlight">\(N\)</span>.
+Vary the cutoff and reference frequency, adjusting the transformation and
+quadratic correction to keep the physical potential fixed. Check convergence
+of both the energy including the zero point and the displacement distribution.
+When optimizing several higher-order coefficients together, a step size
+that worked at low order may cause oscillations or leave no active parameters.
+If the updates grow, restart from the initial state with a smaller
+<code class="docutils literal notranslate"><span class="pre">DSROptStepDt</span></code> and check the energy and column 2 of <code class="docutils literal notranslate"><span class="pre">xxx_SRinfo.dat</span></code>.</p>
+<p><strong>Displacement distribution</strong></p>
 <p>To measure a displacement distribution, add the following line to <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code>.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>PhononHistogram hist.def
 </pre></div>
