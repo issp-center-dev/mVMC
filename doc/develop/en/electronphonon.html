@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Electron-phonon coupling (Holstein type) &#8212; mVMC 1.5.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/classic.css?v=2bf1fcf8" />
+    
+    <script src="_static/documentation_options.js?v=e0a75244"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Output files" href="output.html" />
+    <link rel="prev" title="Input files for Expert mode" href="expert.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="output.html" title="Output files"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="expert.html" title="Input files for Expert mode"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Electron-phonon coupling (Holstein type)</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="electron-phonon-coupling-holstein-type">
+<span id="electronphonon"></span><h1>Electron-phonon coupling (Holstein type)<a class="headerlink" href="#electron-phonon-coupling-holstein-type" title="Link to this heading">¶</a></h1>
+<p>Models in which the electron density couples linearly to lattice displacements
+(Holstein type) can be calculated in the expert mode. The lattice is a set of
+harmonic oscillators, and the variational wave function is the product of the
+pair wave function of the electrons, a wave function for each oscillator, and a
+correlation factor between the electrons and the displacements
+<a class="reference internal" href="#electronphonon-ref"><span class="std std-ref">[Ohgoe-Imada 2014]</span></a>.</p>
+<p>The feature is switched on by the keyword <code class="docutils literal notranslate"><span class="pre">PhononOmega</span></code> in the file that
+lists the input files (namelist.def). Without it the calculation is the same as
+before and the results do not change. The standard mode does not support this
+feature.</p>
+<section id="model-and-units">
+<h2>Model and units<a class="headerlink" href="#model-and-units" title="Link to this heading">¶</a></h2>
+<div class="math notranslate nohighlight">
+\[H = H_{\rm el}
+  + \sum_{k} \frac{\omega_k}{2}\left(-\frac{\partial^2}{\partial q_k^2} + q_k^2 - 1\right)
+  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r ,
+\qquad x_r = \sum_{k} T_{kr}\, q_k\]</div>
+<ul>
+<li><p><span class="math notranslate nohighlight">\(H_{\rm el}\)</span> is the Hamiltonian of the electrons. The terms that can be
+used are <code class="docutils literal notranslate"><span class="pre">Trans</span></code> (real and spin conserving), <code class="docutils literal notranslate"><span class="pre">CoulombIntra</span></code>,
+<code class="docutils literal notranslate"><span class="pre">CoulombInter</span></code> and <code class="docutils literal notranslate"><span class="pre">Hund</span></code>.</p></li>
+<li><p><span class="math notranslate nohighlight">\(q_k\)</span> is the dimensionless coordinate of normal mode <span class="math notranslate nohighlight">\(k\)</span>. For an
+oscillator with mass <span class="math notranslate nohighlight">\(M\)</span>, frequency <span class="math notranslate nohighlight">\(\omega\)</span> and physical
+coordinate <span class="math notranslate nohighlight">\(Q\)</span>, <span class="math notranslate nohighlight">\(q = \sqrt{M\omega}\,Q\)</span>. In terms of creation and
+annihilation operators, <span class="math notranslate nohighlight">\(q = (b + b^{\dagger})/\sqrt{2}\)</span>. The oscillator
+term, including the factor <span class="math notranslate nohighlight">\(\omega_k/2\)</span>, equals
+<span class="math notranslate nohighlight">\(\omega_k b_k^{\dagger} b_k\)</span>. <strong>The reported energy excludes the
+zero-point energy of the oscillators.</strong> Add
+<span class="math notranslate nohighlight">\(\sum_k \omega_k/2\)</span> to compare with values that include it.</p></li>
+<li><p><span class="math notranslate nohighlight">\(x_r\)</span> is the displacement that enters the coupling and the measured
+quantities. It is made from <span class="math notranslate nohighlight">\(q_k\)</span> with the matrix <span class="math notranslate nohighlight">\(T_{kr}\)</span> given
+in <code class="docutils literal notranslate"><span class="pre">PhononFT</span></code>. With the unit matrix, <span class="math notranslate nohighlight">\(x_r = q_r\)</span>. The number of
+displacements equals the number of normal modes.</p></li>
+<li><p><span class="math notranslate nohighlight">\(n_i = n_{i\uparrow} + n_{i\downarrow}\)</span> is the number of electrons on
+site <span class="math notranslate nohighlight">\(i\)</span>.</p></li>
+<li><p>The program uses <span class="math notranslate nohighlight">\(T_{kr}\)</span>, <span class="math notranslate nohighlight">\(g_{ri}\)</span> and <span class="math notranslate nohighlight">\(s_r\)</span> as they are
+given; conversions of units have to be done when the input is prepared. Two
+forms that are common in the literature correspond to the input as follows.</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 50.0%" />
+<col style="width: 15.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Form in the literature</p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(T\)</span></p></th>
+<th class="head"><p>Input value</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(-g_{\rm p}\sum_i (b_i^{\dagger}+b_i)\,n_i + \omega\sum_i b_i^{\dagger}b_i\)</span></p></td>
+<td><p>unit matrix</p></td>
+<td><p><span class="math notranslate nohighlight">\(g_{ii} = -\sqrt{2}\,g_{\rm p}\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><span class="math notranslate nohighlight">\(g\sum_i X_i n_i + \sum_i \left(P_i^2/2M + M\Omega^2 X_i^2/2\right)\)</span></p></td>
+<td><p>unit matrix</p></td>
+<td><p><span class="math notranslate nohighlight">\(g_{ii} = g/\sqrt{M\Omega}\)</span></p></td>
+</tr>
+</tbody>
+</table>
+</li>
+</ul>
+</section>
+<section id="wave-function">
+<h2>Wave function<a class="headerlink" href="#wave-function" title="Link to this heading">¶</a></h2>
+<div class="math notranslate nohighlight">
+\[\Psi(x_{\rm el}, q) = \Psi_{\rm el}(x_{\rm el})
+  \prod_{k} \phi_k(q_k)\,
+  \exp\left[\sum_{i,r} \alpha_{ir}\, n_i\, x_r + \sum_{r} \beta_r\, x_r\right],
+\qquad
+\phi_k(q) = e^{-q^2/2} \sum_{n=0}^{N_k} c_{kn}\, \tilde{H}_n(q)\]</div>
+<p>Here <span class="math notranslate nohighlight">\(\Psi_{\rm el}\)</span> is the electron wave function as before (real pair
+wave function, Gutzwiller and Jastrow factors, quantum-number projections) and
+<span class="math notranslate nohighlight">\(\tilde{H}_n = H_n/\sqrt{2^n n!}\)</span> are the normalized Hermite polynomials.
+The variational parameters are <span class="math notranslate nohighlight">\(c_{kn}\)</span> (<code class="docutils literal notranslate"><span class="pre">PhononCoeff</span></code>),
+<span class="math notranslate nohighlight">\(\alpha_{ir}\)</span> (<code class="docutils literal notranslate"><span class="pre">ElePhProj</span></code>) and <span class="math notranslate nohighlight">\(\beta_r\)</span> (<code class="docutils literal notranslate"><span class="pre">ElePhProjAux</span></code>). All
+of them are real. In the list of variational parameters they follow the
+electron parameters in this order.</p>
+<ul class="simple">
+<li><p>Every normal mode has the coefficients of <span class="math notranslate nohighlight">\(n=0\)</span> and <span class="math notranslate nohighlight">\(n=1\)</span>. For a
+Gaussian without coupling, use the highest order 1 and keep
+<span class="math notranslate nohighlight">\(c_{k1}=0\)</span> fixed.</p></li>
+<li><p>The overall scale of <span class="math notranslate nohighlight">\(c_{kn}\)</span> does not change the wave function. It is
+simplest to fix <span class="math notranslate nohighlight">\(c_{k0}\)</span> to 1 and to optimize the others.</p></li>
+<li><p>Because the number of electrons is fixed, a uniform change of
+<span class="math notranslate nohighlight">\(\alpha_{ir}\)</span> over all sites can be compensated by <span class="math notranslate nohighlight">\(\beta_r\)</span>.
+Both can be optimized together, but the result is easier to read when one of
+them is fixed.</p></li>
+<li><p>The quantum-number projections (<code class="docutils literal notranslate"><span class="pre">NSPGaussLeg</span></code>, <code class="docutils literal notranslate"><span class="pre">NMPTrans</span></code>) act on the pair
+wave function of the electrons. The oscillator coordinates are not
+transformed.</p></li>
+</ul>
+</section>
+<section id="input-files">
+<h2>Input files<a class="headerlink" href="#input-files" title="Link to this heading">¶</a></h2>
+<p>In <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code>, give each keyword followed by the name of its input
+file, one pair per line. Electron-phonon calculations require all three
+files under “Basic settings”. Add the other files as needed.</p>
+<p>Each input file starts with five header lines. Write <code class="docutils literal notranslate"><span class="pre">label</span> <span class="pre">count</span></code> on
+the second line, with any string as the label. All indices start at 0.
+Use exactly the listed columns. Extra rows or columns and nonnumeric values
+in the data rows cause an input error. An optimization flag of 1 selects a
+parameter for optimization and 0 keeps it fixed.</p>
+<table class="docutils align-default" id="id1">
+<caption><span class="caption-text">Basic settings (required)</span><a class="headerlink" href="#id1" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Keyword</p></th>
+<th class="head"><p>Count</p></th>
+<th class="head"><p>Data rows</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>PhononOmega</p></td>
+<td><p>number of normal modes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">k</span></code> <code class="docutils literal notranslate"><span class="pre">omega</span></code></p></td>
+<td><p>Positive frequency <span class="math notranslate nohighlight">\(\omega_k\)</span>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>PhononFT</p></td>
+<td><p>square of the number of normal modes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">k</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">T</span></code></p></td>
+<td><p>Transformation matrix <span class="math notranslate nohighlight">\(T_{kr}\)</span>. List every pair once.</p></td>
+</tr>
+<tr class="row-even"><td><p>PhononCoeff</p></td>
+<td><p>total number of coefficients</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">k</span></code> <code class="docutils literal notranslate"><span class="pre">n</span></code> <code class="docutils literal notranslate"><span class="pre">idx</span></code>, then <code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">flag</span></code></p></td>
+<td><p>Index of <span class="math notranslate nohighlight">\(c_{kn}\)</span> and optimization flag. Number the coefficients in increasing order of <span class="math notranslate nohighlight">\(k\)</span> and, for each <span class="math notranslate nohighlight">\(k\)</span>, of <span class="math notranslate nohighlight">\(n\)</span> starting at 0.</p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default" id="id2">
+<caption><span class="caption-text">Additional Hamiltonian terms (optional)</span><a class="headerlink" href="#id2" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Keyword</p></th>
+<th class="head"><p>Count</p></th>
+<th class="head"><p>Data rows</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>EPCoupling</p></td>
+<td><p>number of rows</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">i</span></code> <code class="docutils literal notranslate"><span class="pre">g</span></code></p></td>
+<td><p>Density–displacement coupling <span class="math notranslate nohighlight">\(g_{ri}\)</span>. List each pair at most once. Omitted pairs have zero coupling.</p></td>
+</tr>
+<tr class="row-odd"><td><p>PhononShift</p></td>
+<td><p>number of normal modes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">s</span></code></p></td>
+<td><p>Parameter <span class="math notranslate nohighlight">\(s_r\)</span> in the linear term <span class="math notranslate nohighlight">\(-s_r x_r\)</span>. Defaults to zero.</p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default" id="id3">
+<caption><span class="caption-text">Correlation factors in the wave function (optional)</span><a class="headerlink" href="#id3" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Keyword</p></th>
+<th class="head"><p>Count</p></th>
+<th class="head"><p>Data rows</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>ElePhProj</p></td>
+<td><p>number of <span class="math notranslate nohighlight">\(\alpha\)</span></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">idx</span></code>, then <code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">flag</span></code></p></td>
+<td><p>Index of <span class="math notranslate nohighlight">\(\alpha_{ir}\)</span> and optimization flag. List every pair once. Several pairs may share an index. Omit the file to leave out <span class="math notranslate nohighlight">\(\alpha\)</span>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>ElePhProjAux</p></td>
+<td><p>number of <span class="math notranslate nohighlight">\(\beta\)</span></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">idx</span></code>, then <code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">flag</span></code></p></td>
+<td><p>Index of <span class="math notranslate nohighlight">\(\beta_r\)</span> and optimization flag. Without the keyword <span class="math notranslate nohighlight">\(\beta\)</span> is not used.</p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default" id="id4">
+<caption><span class="caption-text">Initial values of variational parameters (optional)</span><a class="headerlink" href="#id4" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Keyword</p></th>
+<th class="head"><p>Count</p></th>
+<th class="head"><p>Data rows</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>InPhononCoeff</p></td>
+<td><p>as PhononCoeff</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">real</span></code> <code class="docutils literal notranslate"><span class="pre">imaginary</span></code></p></td>
+<td><p>Initial values of <span class="math notranslate nohighlight">\(c_{kn}\)</span> (see “Initial values and restart”).</p></td>
+</tr>
+<tr class="row-odd"><td><p>InElePhProj</p></td>
+<td><p>number of <span class="math notranslate nohighlight">\(\alpha\)</span> plus number of <span class="math notranslate nohighlight">\(\beta\)</span></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">real</span></code> <code class="docutils literal notranslate"><span class="pre">imaginary</span></code></p></td>
+<td><p>Initial values of <span class="math notranslate nohighlight">\(\alpha\)</span> followed by <span class="math notranslate nohighlight">\(\beta\)</span>.</p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default" id="id5">
+<caption><span class="caption-text">Measurements (optional)</span><a class="headerlink" href="#id5" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Keyword</p></th>
+<th class="head"><p>Count</p></th>
+<th class="head"><p>Data rows</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>XiNj</p></td>
+<td><p>number of pairs</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">output</span> <span class="pre">index</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">i</span></code></p></td>
+<td><p>Correlation <span class="math notranslate nohighlight">\(\langle x_r n_i \rangle\)</span> between a displacement and the electron number at a site.</p></td>
+</tr>
+<tr class="row-odd"><td><p>XiXj</p></td>
+<td><p>number of pairs</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">output</span> <span class="pre">index</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">r'</span></code></p></td>
+<td><p>Correlation <span class="math notranslate nohighlight">\(\langle x_r x_{r'} \rangle\)</span> between displacements.</p></td>
+</tr>
+</tbody>
+</table>
+<p>With <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code>, mVMC outputs the mean <span class="math notranslate nohighlight">\(\langle x_r\rangle\)</span>
+for every displacement even if you omit the measurement files.
+For <span class="math notranslate nohighlight">\(m\)</span> pairs in either <code class="docutils literal notranslate"><span class="pre">XiNj</span></code> or <code class="docutils literal notranslate"><span class="pre">XiXj</span></code>, use each output index
+from 0 to <span class="math notranslate nohighlight">\(m-1\)</span> once per file. Results appear in output index order
+in <code class="docutils literal notranslate"><span class="pre">xxx_xinj_yyy.dat</span></code> and <code class="docutils literal notranslate"><span class="pre">xxx_xixj_yyy.dat</span></code>, respectively.</p>
+<p><strong>XiNj input example</strong></p>
+<p>To measure <span class="math notranslate nohighlight">\(\langle x_0 n_1\rangle\)</span> for displacement 0 and the
+electron number at site 1, add <code class="docutils literal notranslate"><span class="pre">XiNj</span> <span class="pre">xinj.def</span></code> to <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code>
+and specify the pair in the input file <code class="docutils literal notranslate"><span class="pre">xinj.def</span></code> as follows.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>======================
+NXiNj 1
+======================
+======================
+======================
+0 0 1
+</pre></div>
+</div>
+<p>The row <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">0</span> <span class="pre">1</span></code> specifies output index 0, displacement 0 and site 1.
+The three columns of <code class="docutils literal notranslate"><span class="pre">xxx_xinj_yyy.dat</span></code> give displacement index 0,
+site index 1 and <span class="math notranslate nohighlight">\(\langle x_0 n_1\rangle\)</span>.</p>
+<p><strong>Two-site input example</strong></p>
+<p>This example uses two normal modes (highest order 1) and two parameters
+for <span class="math notranslate nohighlight">\(\alpha\)</span>, one for the same site (index 0) and one for the
+neighbouring site (index 1).</p>
+<p>Lines added to namelist.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">PhononOmega</span>  <span class="n">phononomega</span><span class="o">.</span><span class="k">def</span>
+<span class="nf">PhononFT</span>     <span class="n">phononft</span><span class="o">.</span><span class="k">def</span>
+<span class="nf">PhononCoeff</span>  <span class="n">phononcoeff</span><span class="o">.</span><span class="k">def</span>
+<span class="nf">EPCoupling</span>   <span class="n">epcoupling</span><span class="o">.</span><span class="k">def</span>
+<span class="nf">ElePhProj</span>    <span class="n">elephproj</span><span class="o">.</span><span class="k">def</span>
+</pre></div>
+</div>
+<p>phononomega.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NPhononMode</span> <span class="mi">2</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">k_omega</span><span class="o">=======</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mf">1.0</span>
+<span class="mi">1</span> <span class="mf">1.0</span>
+</pre></div>
+</div>
+<p>phononft.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NPhononFT</span> <span class="mi">4</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">k_r_T</span><span class="o">=========</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="mf">1.0</span>
+<span class="mi">0</span> <span class="mi">1</span> <span class="mf">0.0</span>
+<span class="mi">1</span> <span class="mi">0</span> <span class="mf">0.0</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="mf">1.0</span>
+</pre></div>
+</div>
+<p>phononcoeff.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NPhononCoeff</span> <span class="mi">4</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">k_n_idx</span><span class="o">=======</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="mi">0</span>
+<span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span>
+<span class="mi">1</span> <span class="mi">0</span> <span class="mi">2</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="mi">3</span>
+<span class="mi">0</span> <span class="mi">0</span>
+<span class="mi">1</span> <span class="mi">1</span>
+<span class="mi">2</span> <span class="mi">0</span>
+<span class="mi">3</span> <span class="mi">1</span>
+</pre></div>
+</div>
+<p>epcoupling.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NEPCoupling</span> <span class="mi">2</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">r_i_g</span><span class="o">=========</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="o">-</span><span class="mf">0.7071067811865476</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="o">-</span><span class="mf">0.7071067811865476</span>
+</pre></div>
+</div>
+<p>elephproj.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NElePhProj</span> <span class="mi">2</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">i_r_idx</span><span class="o">=======</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="mi">0</span>
+<span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span>
+<span class="mi">1</span> <span class="mi">0</span> <span class="mi">1</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="mi">0</span>
+<span class="mi">0</span> <span class="mi">1</span>
+<span class="mi">1</span> <span class="mi">1</span>
+</pre></div>
+</div>
+<p>The ModPara file accepts the following parameter.</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">DPhononSigma</span></code></p>
+<p><strong>Type :</strong> Double (default value: 1.5)</p>
+<p><strong>Description :</strong> Width of the proposals for the oscillator coordinates. A
+new value of <span class="math notranslate nohighlight">\(q_k\)</span> is drawn from a normal distribution of this width
+around the centre of the Gaussian part of the wave function for the current
+electron configuration (a value determined by <span class="math notranslate nohighlight">\(\alpha\)</span> and
+<span class="math notranslate nohighlight">\(\beta\)</span>). For width <span class="math notranslate nohighlight">\(\sigma\)</span>, the offset from the centre
+is <span class="math notranslate nohighlight">\(\sigma Z\)</span>. The Box–Muller transform generates the standard
+normal deviate <span class="math notranslate nohighlight">\(Z\)</span>. The 32-bit uniform variate <span class="math notranslate nohighlight">\(u\)</span> ranges
+from 0 to <span class="math notranslate nohighlight">\(1-2^{-32}\)</span>, so the smallest value of <span class="math notranslate nohighlight">\(U=1-u\)</span>
+passed to the logarithm is <span class="math notranslate nohighlight">\(2^{-32}\)</span>.
+The maximum offset is therefore about 6.66 times the width.</p>
+<div class="math notranslate nohighlight">
+\[|Z|\leq\sqrt{-2\ln U}\leq\sqrt{-2\ln(2^{-32})}=\sqrt{64\ln 2}\simeq 6.66 .\]</div>
+<p>Let <span class="math notranslate nohighlight">\(N\)</span> be the highest Hermite order across all modes. To sample
+the tails, mVMC requires the proposal to reach three units beyond the
+classical turning point <span class="math notranslate nohighlight">\(\sqrt{2N+1}\)</span> of the harmonic oscillator.
+This gives the following lower bound.</p>
+<div class="math notranslate nohighlight">
+\[\sigma \geq \frac{\sqrt{2N+1}+3}{\sqrt{64\ln 2}} .\]</div>
+<p>For example, use
+0.711 for <span class="math notranslate nohighlight">\(N=1\)</span>, 1.502 for <span class="math notranslate nohighlight">\(N=24\)</span> or 1.81 for <span class="math notranslate nohighlight">\(N=40\)</span>.
+The default satisfies this condition through order 23. If the width is
+too small, use the lower bound printed in the diagnostic or a larger value.</p>
+</li>
+</ul>
+<p>The oscillator coordinates and the electrons are updated in turn. The number of
+proposals for the coordinates per sample is <code class="docutils literal notranslate"><span class="pre">NVMCInterval</span></code> <span class="math notranslate nohighlight">\(\times\)</span>
+(number of normal modes).</p>
+</section>
+<section id="initial-values-and-restart">
+<h2>Initial values and restart<a class="headerlink" href="#initial-values-and-restart" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>Without any specification the initial values are <span class="math notranslate nohighlight">\(c_{k0}=1\)</span> and zero
+for the other <span class="math notranslate nohighlight">\(c_{kn}\)</span>, <span class="math notranslate nohighlight">\(\alpha\)</span> and <span class="math notranslate nohighlight">\(\beta\)</span>.</p></li>
+<li><p>The file <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> written by an optimization can be given on the
+command line (<code class="docutils literal notranslate"><span class="pre">vmc.out</span> <span class="pre">-e</span> <span class="pre">namelist.def</span> <span class="pre">output/zqp_opt.dat</span></code>); the oscillator
+parameters are read together with the electron parameters. This is how the
+parameters are passed to a calculation of physical quantities
+(<code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">InPhononCoeff</span></code> and <code class="docutils literal notranslate"><span class="pre">InElePhProj</span></code> read the separate files written by an
+optimization (<code class="docutils literal notranslate"><span class="pre">***_phonon_coeff_opt.dat</span></code>, <code class="docutils literal notranslate"><span class="pre">***_eleph_proj_opt.dat</span></code>) as
+initial values. The format is that of <code class="docutils literal notranslate"><span class="pre">InGutzwiller</span></code>. Every index is given
+once and the imaginary part is 0; the rows may be in any order. In
+<code class="docutils literal notranslate"><span class="pre">InElePhProj</span></code> the index of an <span class="math notranslate nohighlight">\(\alpha\)</span> is its index in <code class="docutils literal notranslate"><span class="pre">ElePhProj</span></code>,
+and the index of a <span class="math notranslate nohighlight">\(\beta\)</span> is (number of <span class="math notranslate nohighlight">\(\alpha\)</span>) + (its index
+in <code class="docutils literal notranslate"><span class="pre">ElePhProjAux</span></code>). When <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> is given on the command line as
+well, it is read first and its values are replaced by those of these files.</p></li>
+<li><p>To start from an electron state that was optimized without electron-phonon
+coupling, pass the files of that calculation (<code class="docutils literal notranslate"><span class="pre">***_orbital_opt.dat</span></code> and so
+on) with <code class="docutils literal notranslate"><span class="pre">InOrbital</span></code> and the corresponding keywords. The oscillator
+parameters start from the initial values above. The file <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> of
+a calculation without coupling cannot be used, because the number of
+parameters differs.</p></li>
+</ul>
+</section>
+<section id="output-files">
+<h2>Output files<a class="headerlink" href="#output-files" title="Link to this heading">¶</a></h2>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 35.0%" />
+<col style="width: 65.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>File name</p></th>
+<th class="head"><p>Content</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>xxx_out_yyy.dat</p></td>
+<td><p>Mean energy, second moment and relative variance. The energy includes the oscillators and coupling and excludes the zero-point energy.</p></td>
+</tr>
+<tr class="row-odd"><td><p>xxx_phonon_x_yyy.dat</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <span class="math notranslate nohighlight">\(\langle x_r \rangle\)</span> for all displacements, in a calculation of physical quantities.</p></td>
+</tr>
+<tr class="row-even"><td><p>xxx_xinj_yyy.dat</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">i</span></code> <span class="math notranslate nohighlight">\(\langle x_r n_i \rangle\)</span> for the pairs given in <code class="docutils literal notranslate"><span class="pre">XiNj</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>xxx_xixj_yyy.dat</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">r'</span></code> <span class="math notranslate nohighlight">\(\langle x_r x_{r'} \rangle\)</span> for the pairs given in <code class="docutils literal notranslate"><span class="pre">XiXj</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>***_phonon_coeff_opt.dat</p></td>
+<td><p>Optimized <span class="math notranslate nohighlight">\(c_{kn}\)</span>. Written when <code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code> is 2 or larger.</p></td>
+</tr>
+<tr class="row-odd"><td><p>***_eleph_proj_opt.dat</p></td>
+<td><p>Optimized <span class="math notranslate nohighlight">\(\alpha\)</span> followed by <span class="math notranslate nohighlight">\(\beta\)</span>. Written when <code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code> is 2 or larger.</p></td>
+</tr>
+<tr class="row-even"><td><p>xxx_time_zzz.dat</p></td>
+<td><p>After the usual line, the acceptance ratio and the number of proposals of the oscillator coordinates.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Columns 1 and 2 of <code class="docutils literal notranslate"><span class="pre">xxx_out_yyy.dat</span></code> give the real and imaginary parts of
+the mean energy <span class="math notranslate nohighlight">\(E\)</span>. Column 3 gives <span class="math notranslate nohighlight">\(M_2=\langle |E_{\rm loc}|^2\rangle\)</span>.
+For real energies the variance is <span class="math notranslate nohighlight">\(M_2-E^2\)</span>. Column 4 gives
+<span class="math notranslate nohighlight">\((M_2-E^2)/E^2\)</span>, undefined at <span class="math notranslate nohighlight">\(E=0\)</span>. Columns 5 and 6 give
+<span class="math notranslate nohighlight">\(\langle S_z\rangle\)</span> and <span class="math notranslate nohighlight">\(\langle S_z^2\rangle\)</span>. Estimate the
+statistical error separately from independent bin averages.</p>
+<p><code class="docutils literal notranslate"><span class="pre">OneBodyG</span></code> and <code class="docutils literal notranslate"><span class="pre">TwoBodyG</span></code> include the electron-phonon correlation factor.
+<code class="docutils literal notranslate"><span class="pre">TwoBodyGEx</span></code> averages products of one-body Green functions formed on each
+sample. Oscillator parameters also appear in <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> and <code class="docutils literal notranslate"><span class="pre">xxx_var_zzz.dat</span></code>.</p>
+</section>
+<section id="supported-range">
+<h2>Supported range<a class="headerlink" href="#supported-range" title="Link to this heading">¶</a></h2>
+<p>mVMC checks the following conditions when reading the input.</p>
+<ul class="simple">
+<li><p>Use real parameters, fixed particle number and conserved <span class="math notranslate nohighlight">\(S_z\)</span>
+(<code class="docutils literal notranslate"><span class="pre">Orbital</span></code> or <code class="docutils literal notranslate"><span class="pre">OrbitalAntiParallel</span></code>), with no local spins. Initial orbital
+amplitudes must be real and finite after <code class="docutils literal notranslate"><span class="pre">InOrbital</span></code> or other overrides.
+Each <code class="docutils literal notranslate"><span class="pre">TransSym</span></code> weight used in the projection must be real and may be negative.</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">OneBodyG</span></code>, <code class="docutils literal notranslate"><span class="pre">TwoBodyG</span></code> and <code class="docutils literal notranslate"><span class="pre">TwoBodyGEx</span></code> the spins must match within
+each creation and annihilation pair. Use rows such as <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">0</span> <span class="pre">j</span> <span class="pre">0</span> <span class="pre">k</span> <span class="pre">1</span> <span class="pre">l</span> <span class="pre">1</span></code>.
+Two spin flips, as in <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">0</span> <span class="pre">j</span> <span class="pre">1</span> <span class="pre">k</span> <span class="pre">1</span> <span class="pre">l</span> <span class="pre">0</span></code>, are unsupported even if they
+conserve total <span class="math notranslate nohighlight">\(S_z\)</span>.</p></li>
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">NExUpdatePath</span></code> to 0 or 1. Use <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">0</span></code> for optimization
+or <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code> for measurements.</p></li>
+<li><p>Direct SR supports <code class="docutils literal notranslate"><span class="pre">NStore</span></code> 0 and 1. Split projection (<code class="docutils literal notranslate"><span class="pre">NSplitSize</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>)
+requires <code class="docutils literal notranslate"><span class="pre">NSRCG</span> <span class="pre">=</span> <span class="pre">0</span></code>. SR-CG (<code class="docutils literal notranslate"><span class="pre">NSRCG</span></code> 1 and 2) requires <code class="docutils literal notranslate"><span class="pre">NSplitSize</span> <span class="pre">=</span> <span class="pre">1</span></code>.
+MPI also supports multiple input groups (<code class="docutils literal notranslate"><span class="pre">-m</span></code>).</p></li>
+<li><p>You can use <code class="docutils literal notranslate"><span class="pre">reweight</span></code>, binary parameter output (<code class="docutils literal notranslate"><span class="pre">-b</span></code>) and <code class="docutils literal notranslate"><span class="pre">OutputDir</span></code>.</p></li>
+</ul>
+<p>The following cannot be used.</p>
+<ul class="simple">
+<li><p>Complex variational parameters, <code class="docutils literal notranslate"><span class="pre">OrbitalGeneral</span></code>, <code class="docutils literal notranslate"><span class="pre">OrbitalParallel</span></code>,
+<code class="docutils literal notranslate"><span class="pre">NGrandCanonical</span></code>, BackFlow, RBM, <code class="docutils literal notranslate"><span class="pre">Twist</span></code>, optimization of <code class="docutils literal notranslate"><span class="pre">OptTrans</span></code>,
+the Lanczos method and <code class="docutils literal notranslate"><span class="pre">InUpdateWeight</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Exchange</span></code>, <code class="docutils literal notranslate"><span class="pre">PairHop</span></code>, <code class="docutils literal notranslate"><span class="pre">InterAll</span></code>, <code class="docutils literal notranslate"><span class="pre">NBodyInterAll</span></code>, <code class="docutils literal notranslate"><span class="pre">AnomalousTerm</span></code>,
+<code class="docutils literal notranslate"><span class="pre">NBodyG</span></code>, <code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code> and a <code class="docutils literal notranslate"><span class="pre">Trans</span></code> that flips the spin.</p></li>
+<li><p>A build with the blocked Pfaffian update (<code class="docutils literal notranslate"><span class="pre">PFAFFIAN_BLOCKED=ON</span></code> in CMake).
+Build with <code class="docutils literal notranslate"><span class="pre">PFAFFIAN_BLOCKED=OFF</span></code> (the default) to use this feature.</p></li>
+<li><p>Models in which the displacement couples to the hopping (SSH type), and
+two-body correlation factors between electrons and displacements.</p></li>
+</ul>
+</section>
+<section id="warnings">
+<h2>Warnings<a class="headerlink" href="#warnings" title="Link to this heading">¶</a></h2>
+<p>The calculation continues after either warning below. For each kind,
+mVMC prints the first five occurrences and the final count to standard error.</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">sampling</span> <span class="pre">N:</span> <span class="pre">fewer</span> <span class="pre">than</span> <span class="pre">0.001</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">updates</span> <span class="pre">were</span> <span class="pre">accepted</span> <span class="pre">...</span></code></p>
+<p>At least one chain accepted fewer than 0.1% of electron or phonon
+proposals. Check <span class="math notranslate nohighlight">\(\alpha\)</span>, <code class="docutils literal notranslate"><span class="pre">DPhononSigma</span></code> and <code class="docutils literal notranslate"><span class="pre">xxx_time_zzz.dat</span></code>
+before using the averages. The test pools hops with exchanges and all
+phonon modes with each other. It can miss a chain with only exchanges or a
+single frozen mode. Compare densities and displacements across seeds and
+initial states.</p>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">SR</span> <span class="pre">update</span> <span class="pre">N:</span> <span class="pre">DSROptRedCut</span> <span class="pre">=</span> <span class="pre">...</span> <span class="pre">removed</span> <span class="pre">A</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">B</span> <span class="pre">optimized</span> <span class="pre">parameters</span> <span class="pre">...</span></code></p>
+<p>The cut removed more than half the candidate parameters. Electronic
+and phonon diagonal elements of the overlap matrix can differ by orders
+of magnitude, so even the default cut (0.001) can halt optimization.
+Columns 2 and 4 of <code class="docutils literal notranslate"><span class="pre">xxx_SRinfo.dat</span></code> give the active and removed counts.
+If all parameters are fixed or removed, both solvers skip the update and
+warn once. A skipped step does not establish convergence.</p>
+</li>
+</ul>
+</section>
+<section id="practical-notes">
+<h2>Practical notes<a class="headerlink" href="#practical-notes" title="Link to this heading">¶</a></h2>
+<ul>
+<li><p><strong>DSROptRedCut</strong>  If the warning about removing many parameters persists,
+reduce <code class="docutils literal notranslate"><span class="pre">DSROptRedCut</span></code>. With a very small cutoff and poor sampling, the SR
+matrix can lose positive definiteness (<code class="docutils literal notranslate"><span class="pre">StcOpt</span> <span class="pre">info=...</span></code>). In that case,
+increase the cutoff slightly or try a different initial state.</p></li>
+<li><p><strong>Strong coupling</strong>  To avoid a higher local minimum, start from
+<code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> at weaker coupling and increase the coupling in steps.</p></li>
+<li><p><strong>CG iteration limit</strong>  For <code class="docutils literal notranslate"><span class="pre">NSROptCGMaxIter</span></code> of zero or less, the limit
+equals the active count after applying the optimization flags and
+<code class="docutils literal notranslate"><span class="pre">DSROptRedCut</span></code>. Increase the limit if CG fails to converge.</p></li>
+<li><p><strong>Uniform displacement</strong>  Consider <span class="math notranslate nohighlight">\(L\)</span> sites with a fixed number
+of electrons <span class="math notranslate nohighlight">\(N_e\)</span>, <span class="math notranslate nohighlight">\(T=I\)</span>, local coupling
+<span class="math notranslate nohighlight">\(g_{ri}=g\delta_{ri}\)</span> and the same frequency <span class="math notranslate nohighlight">\(\omega\)</span> for
+every mode. Set <code class="docutils literal notranslate"><span class="pre">PhononShift</span></code> to <span class="math notranslate nohighlight">\(s=gN_e/L\)</span> at every site to
+remove the uniform displacement. For corresponding states, convert
+shifted results (subscript <span class="math notranslate nohighlight">\(s\)</span>) to unshifted results (subscript 0)
+using</p>
+<div class="math notranslate nohighlight">
+\[E_0 = E_s - \frac{g^2 N_e^2}{2\omega L},\qquad
+\langle x_i\rangle_0 = \langle x_i\rangle_s - \frac{s}{\omega} .\]</div>
+<p>With unequal frequencies the energy difference can depend on the electron
+configuration. Independent optimizations with a truncated Hermite expansion
+can also give different variational errors in the two coordinate systems.</p>
+</li>
+<li><p><strong>Static displacement</strong>  The coefficient <span class="math notranslate nohighlight">\(\beta_r\)</span> of the term
+linear in displacement in the exponent can describe static distortions.
+Read the mean displacement from <code class="docutils literal notranslate"><span class="pre">xxx_phonon_x_yyy.dat</span></code>.</p></li>
+<li><p><strong>Proposal width</strong>  Vary the width and verify that the energy,
+<span class="math notranslate nohighlight">\(\langle x\rangle\)</span> and <span class="math notranslate nohighlight">\(\langle x^2\rangle\)</span> agree within
+statistical errors. The acceptance ratio alone is insufficient.</p></li>
+</ul>
+</section>
+<section id="references">
+<span id="electronphonon-ref"></span><h2>References<a class="headerlink" href="#references" title="Link to this heading">¶</a></h2>
+<p>[Ohgoe-Imada 2014] T. Ohgoe and M. Imada, Phys. Rev. B <strong>89</strong>, 195139 (2014).</p>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="index.html">
+              <img class="logo" src="_static/mVMC.png" alt="Logo of mVMC"/>
+            </a></p>
+  <div>
+    <h3><a href="index.html">Table of Contents</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">Electron-phonon coupling (Holstein type)</a><ul>
+<li><a class="reference internal" href="#model-and-units">Model and units</a></li>
+<li><a class="reference internal" href="#wave-function">Wave function</a></li>
+<li><a class="reference internal" href="#input-files">Input files</a></li>
+<li><a class="reference internal" href="#initial-values-and-restart">Initial values and restart</a></li>
+<li><a class="reference internal" href="#output-files">Output files</a></li>
+<li><a class="reference internal" href="#supported-range">Supported range</a></li>
+<li><a class="reference internal" href="#warnings">Warnings</a></li>
+<li><a class="reference internal" href="#practical-notes">Practical notes</a></li>
+<li><a class="reference internal" href="#references">References</a></li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="expert.html"
+                          title="previous chapter">Input files for Expert mode</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="output.html"
+                          title="next chapter">Output files</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="_sources/electronphonon.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="output.html" title="Output files"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="expert.html" title="Input files for Expert mode"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Electron-phonon coupling (Holstein type)</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2017, mVMC team.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
+    </div>
+  </body>
+</html>

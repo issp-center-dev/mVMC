@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+
+<html lang="ja" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>電子–格子結合（Holstein 型） &#8212; mVMC 1.5.0 ドキュメント</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/classic.css?v=2bf1fcf8" />
+    
+    <script src="_static/documentation_options.js?v=79bde9ea"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/translations.js?v=4755f45a"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    
+    <link rel="index" title="索引" href="genindex.html" />
+    <link rel="search" title="検索" href="search.html" />
+    <link rel="next" title="出力ファイル" href="output.html" />
+    <link rel="prev" title="エキスパートモード入力ファイル書式" href="expert.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>ナビゲーション</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="総合索引"
+             accesskey="I">索引</a></li>
+        <li class="right" >
+          <a href="output.html" title="出力ファイル"
+             accesskey="N">次へ</a> |</li>
+        <li class="right" >
+          <a href="expert.html" title="エキスパートモード入力ファイル書式"
+             accesskey="P">前へ</a> |</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 ドキュメント</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">電子–格子結合（Holstein 型）</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="holstein">
+<span id="electronphonon"></span><h1>電子–格子結合（Holstein 型）<a class="headerlink" href="#holstein" title="Link to this heading">¶</a></h1>
+<p>電子の密度と格子の変位が線形に結合した模型（Holstein 型）を、エキスパートモードで計算できます。
+格子は調和振動子の集まりとして扱い、変分波動関数は電子の対波動関数、振動子ごとの波動関数、
+電子と変位の相関因子の積です <a class="reference internal" href="#electronphonon-ref"><span class="std std-ref">[Ohgoe-Imada 2014]</span></a> 。</p>
+<p>この機能は、入力ファイル指定用ファイル(namelist.def)に <code class="docutils literal notranslate"><span class="pre">PhononOmega</span></code> を書くと有効になります。
+書かなければ従来どおりの計算で、結果は変わりません。スタンダードモードには対応していません。</p>
+<section id="id1">
+<h2>模型と単位<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
+<div class="math notranslate nohighlight">
+\[H = H_{\rm el}
+  + \sum_{k} \frac{\omega_k}{2}\left(-\frac{\partial^2}{\partial q_k^2} + q_k^2 - 1\right)
+  + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r ,
+\qquad x_r = \sum_{k} T_{kr}\, q_k\]</div>
+<ul>
+<li><p><span class="math notranslate nohighlight">\(H_{\rm el}\)</span> は電子のハミルトニアンです。使える項は <code class="docutils literal notranslate"><span class="pre">Trans</span></code> （実数でスピンを変えないもの）、
+<code class="docutils literal notranslate"><span class="pre">CoulombIntra</span></code> 、 <code class="docutils literal notranslate"><span class="pre">CoulombInter</span></code> 、 <code class="docutils literal notranslate"><span class="pre">Hund</span></code> です。</p></li>
+<li><p><span class="math notranslate nohighlight">\(q_k\)</span> は基準振動 <span class="math notranslate nohighlight">\(k\)</span> の無次元の座標です。振動子の質量を <span class="math notranslate nohighlight">\(M\)</span> 、振動数を
+<span class="math notranslate nohighlight">\(\omega\)</span> 、物理的な座標を <span class="math notranslate nohighlight">\(Q\)</span> とすると <span class="math notranslate nohighlight">\(q = \sqrt{M\omega}\,Q\)</span> で、
+生成消滅演算子では <span class="math notranslate nohighlight">\(q = (b + b^{\dagger})/\sqrt{2}\)</span> です。振動子の項は、係数 <span class="math notranslate nohighlight">\(\omega_k/2\)</span> を含めて
+<span class="math notranslate nohighlight">\(\omega_k b_k^{\dagger} b_k\)</span> です。 <strong>出力には振動子の零点エネルギーを含みません</strong> 。
+零点エネルギーを含む値と比べるときは <span class="math notranslate nohighlight">\(\sum_k \omega_k/2\)</span> を足してください。</p></li>
+<li><p><span class="math notranslate nohighlight">\(x_r\)</span> は、結合と物理量の計算に使う変位です。 <code class="docutils literal notranslate"><span class="pre">PhononFT</span></code> で指定する <span class="math notranslate nohighlight">\(T_{kr}\)</span> で
+<span class="math notranslate nohighlight">\(q_k\)</span> から作ります。 <span class="math notranslate nohighlight">\(T\)</span> を単位行列にすれば <span class="math notranslate nohighlight">\(x_r = q_r\)</span> です。基準振動の数と変位の数は同じです。</p></li>
+<li><p><span class="math notranslate nohighlight">\(n_i = n_{i\uparrow} + n_{i\downarrow}\)</span> はサイト <span class="math notranslate nohighlight">\(i\)</span> の電子数です。</p></li>
+<li><p>プログラムは <span class="math notranslate nohighlight">\(T_{kr}\)</span> 、 <span class="math notranslate nohighlight">\(g_{ri}\)</span> 、 <span class="math notranslate nohighlight">\(s_r\)</span> を与えられたとおりに使います。
+単位の換算は入力を作る側で行ってください。文献でよく使われる形との対応は次のとおりです。</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 50.0%" />
+<col style="width: 15.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>文献の形</p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(T\)</span></p></th>
+<th class="head"><p>入力する値</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(-g_{\rm p}\sum_i (b_i^{\dagger}+b_i)\,n_i + \omega\sum_i b_i^{\dagger}b_i\)</span></p></td>
+<td><p>単位行列</p></td>
+<td><p><span class="math notranslate nohighlight">\(g_{ii} = -\sqrt{2}\,g_{\rm p}\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><span class="math notranslate nohighlight">\(g\sum_i X_i n_i + \sum_i \left(P_i^2/2M + M\Omega^2 X_i^2/2\right)\)</span></p></td>
+<td><p>単位行列</p></td>
+<td><p><span class="math notranslate nohighlight">\(g_{ii} = g/\sqrt{M\Omega}\)</span></p></td>
+</tr>
+</tbody>
+</table>
+</li>
+</ul>
+</section>
+<section id="id2">
+<h2>波動関数<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h2>
+<div class="math notranslate nohighlight">
+\[\Psi(x_{\rm el}, q) = \Psi_{\rm el}(x_{\rm el})
+  \prod_{k} \phi_k(q_k)\,
+  \exp\left[\sum_{i,r} \alpha_{ir}\, n_i\, x_r + \sum_{r} \beta_r\, x_r\right],
+\qquad
+\phi_k(q) = e^{-q^2/2} \sum_{n=0}^{N_k} c_{kn}\, \tilde{H}_n(q)\]</div>
+<p>ここで <span class="math notranslate nohighlight">\(\Psi_{\rm el}\)</span> は従来の電子の波動関数（実数の対波動関数、Gutzwiller・Jastrow 因子、量子数射影）、
+<span class="math notranslate nohighlight">\(\tilde{H}_n = H_n/\sqrt{2^n n!}\)</span> は規格化した Hermite 多項式です。
+変分パラメータは <span class="math notranslate nohighlight">\(c_{kn}\)</span> （ <code class="docutils literal notranslate"><span class="pre">PhononCoeff</span></code> ）、 <span class="math notranslate nohighlight">\(\alpha_{ir}\)</span> （ <code class="docutils literal notranslate"><span class="pre">ElePhProj</span></code> ）、
+<span class="math notranslate nohighlight">\(\beta_r\)</span> （ <code class="docutils literal notranslate"><span class="pre">ElePhProjAux</span></code> ）で、すべて実数です。変分パラメータの並びでは、電子のパラメータのあとに
+この順で入ります。</p>
+<ul class="simple">
+<li><p>各基準振動は <span class="math notranslate nohighlight">\(n=0\)</span> と <span class="math notranslate nohighlight">\(n=1\)</span> の係数を必ず持ちます。結合の無い Gaussian にするときは、
+最高次数を1にして <span class="math notranslate nohighlight">\(c_{k1}=0\)</span> を固定してください。</p></li>
+<li><p><span class="math notranslate nohighlight">\(c_{kn}\)</span> 全体の大きさは波動関数を変えないので、 <span class="math notranslate nohighlight">\(c_{k0}\)</span> を1に固定し、残りを最適化するのが簡単です。</p></li>
+<li><p>電子数が決まっているので、 <span class="math notranslate nohighlight">\(\alpha_{ir}\)</span> を全サイトで一様にずらす変化は <span class="math notranslate nohighlight">\(\beta_r\)</span> で打ち消せます。
+両方を最適化しても計算はできますが、一方を固定しておくと結果が読みやすくなります。</p></li>
+<li><p>量子数射影（ <code class="docutils literal notranslate"><span class="pre">NSPGaussLeg</span></code> 、 <code class="docutils literal notranslate"><span class="pre">NMPTrans</span></code> ）は電子の対波動関数に作用します。振動子の座標は変換しません。</p></li>
+</ul>
+</section>
+<section id="id3">
+<h2>入力ファイル<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> に、下の表のキーワードと、それに対応する入力ファイル名を1行ずつ書きます。
+電子–格子結合の計算には「基本設定」の3ファイルが必要です。ほかのファイルは目的に応じて追加します。</p>
+<p>各入力ファイルの先頭の5行はヘッダです。2行目に <code class="docutils literal notranslate"><span class="pre">ラベル</span> <span class="pre">個数</span></code> を書きます（ラベルは任意の文字列です）。
+番号はすべて0から始まります。数値の行は決まった数の列だけを持ち、余分な列や行、数値でない値があると
+入力エラーになります。最適化のフラグは、1が最適化、0が固定です。</p>
+<table class="docutils align-default" id="id10">
+<caption><span class="caption-text">基本設定（必須）</span><a class="headerlink" href="#id10" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>キーワード</p></th>
+<th class="head"><p>個数</p></th>
+<th class="head"><p>データの行</p></th>
+<th class="head"><p>説明</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>PhononOmega</p></td>
+<td><p>基準振動の数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">k</span></code> <code class="docutils literal notranslate"><span class="pre">omega</span></code></p></td>
+<td><p>振動数 <span class="math notranslate nohighlight">\(\omega_k\)</span> （正の値）。</p></td>
+</tr>
+<tr class="row-odd"><td><p>PhononFT</p></td>
+<td><p>基準振動の数の2乗</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">k</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">T</span></code></p></td>
+<td><p>変換行列 <span class="math notranslate nohighlight">\(T_{kr}\)</span> 。すべての組を1回ずつ書きます。</p></td>
+</tr>
+<tr class="row-even"><td><p>PhononCoeff</p></td>
+<td><p>係数の総数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">k</span></code> <code class="docutils literal notranslate"><span class="pre">n</span></code> <code class="docutils literal notranslate"><span class="pre">idx</span></code> 、続けて <code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">フラグ</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(c_{kn}\)</span> の番号と最適化のフラグ。番号は <span class="math notranslate nohighlight">\(k\)</span> の小さい順に、 <span class="math notranslate nohighlight">\(n=0\)</span> から続けて振ります。</p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default" id="id11">
+<caption><span class="caption-text">ハミルトニアンの追加項（任意）</span><a class="headerlink" href="#id11" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>キーワード</p></th>
+<th class="head"><p>個数</p></th>
+<th class="head"><p>データの行</p></th>
+<th class="head"><p>説明</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>EPCoupling</p></td>
+<td><p>行の数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">i</span></code> <code class="docutils literal notranslate"><span class="pre">g</span></code></p></td>
+<td><p>電子密度と変位の結合 <span class="math notranslate nohighlight">\(g_{ri}\)</span> 。書かない組は0です。同じ組は1回だけ書けます。</p></td>
+</tr>
+<tr class="row-odd"><td><p>PhononShift</p></td>
+<td><p>基準振動の数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">s</span></code></p></td>
+<td><p>線形項 <span class="math notranslate nohighlight">\(-s_r x_r\)</span> の係数 <span class="math notranslate nohighlight">\(s_r\)</span> 。省略すると0です。</p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default" id="id12">
+<caption><span class="caption-text">波動関数の相関因子（任意）</span><a class="headerlink" href="#id12" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>キーワード</p></th>
+<th class="head"><p>個数</p></th>
+<th class="head"><p>データの行</p></th>
+<th class="head"><p>説明</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>ElePhProj</p></td>
+<td><p><span class="math notranslate nohighlight">\(\alpha\)</span> の個数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">idx</span></code> 、続けて <code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">フラグ</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(\alpha_{ir}\)</span> の番号と最適化のフラグ。すべての組を1回ずつ書きます。複数の組に同じ番号を付けられます。キーワードが無ければ <span class="math notranslate nohighlight">\(\alpha\)</span> は使いません。</p></td>
+</tr>
+<tr class="row-odd"><td><p>ElePhProjAux</p></td>
+<td><p><span class="math notranslate nohighlight">\(\beta\)</span> の個数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">idx</span></code> 、続けて <code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">フラグ</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(\beta_r\)</span> の番号と最適化のフラグ。キーワードが無ければ <span class="math notranslate nohighlight">\(\beta\)</span> は使いません。</p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default" id="id13">
+<caption><span class="caption-text">変分パラメータの初期値（任意）</span><a class="headerlink" href="#id13" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>キーワード</p></th>
+<th class="head"><p>個数</p></th>
+<th class="head"><p>データの行</p></th>
+<th class="head"><p>説明</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>InPhononCoeff</p></td>
+<td><p>PhononCoeff と同じ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">実部</span></code> <code class="docutils literal notranslate"><span class="pre">虚部</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(c_{kn}\)</span> の初期値（下の「初期値と再開」）。</p></td>
+</tr>
+<tr class="row-odd"><td><p>InElePhProj</p></td>
+<td><p><span class="math notranslate nohighlight">\(\alpha\)</span> と <span class="math notranslate nohighlight">\(\beta\)</span> の個数の和</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">idx</span></code> <code class="docutils literal notranslate"><span class="pre">実部</span></code> <code class="docutils literal notranslate"><span class="pre">虚部</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(\alpha\)</span> 、続けて <span class="math notranslate nohighlight">\(\beta\)</span> の初期値。</p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default" id="id14">
+<caption><span class="caption-text">物理量の測定（任意）</span><a class="headerlink" href="#id14" title="Link to this table">¶</a></caption>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 17.0%" />
+<col style="width: 24.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>キーワード</p></th>
+<th class="head"><p>個数</p></th>
+<th class="head"><p>データの行</p></th>
+<th class="head"><p>説明</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>XiNj</p></td>
+<td><p>組の数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">出力番号</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">i</span></code></p></td>
+<td><p>変位とサイトの電子数の相関 <span class="math notranslate nohighlight">\(\langle x_r n_i \rangle\)</span> 。</p></td>
+</tr>
+<tr class="row-odd"><td><p>XiXj</p></td>
+<td><p>組の数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">出力番号</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">r'</span></code></p></td>
+<td><p>変位どうしの相関 <span class="math notranslate nohighlight">\(\langle x_r x_{r'} \rangle\)</span> 。</p></td>
+</tr>
+</tbody>
+</table>
+<p><code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code> では、測定用のファイルを省略しても各変位の平均 <span class="math notranslate nohighlight">\(\langle x_r\rangle\)</span> を出力します。
+<code class="docutils literal notranslate"><span class="pre">XiNj</span></code> と <code class="docutils literal notranslate"><span class="pre">XiXj</span></code> で <span class="math notranslate nohighlight">\(m\)</span> 組を指定する場合は、ファイルごとに出力番号を0から <span class="math notranslate nohighlight">\(m-1\)</span> まで
+1回ずつ使います。結果はそれぞれ <code class="docutils literal notranslate"><span class="pre">xxx_xinj_yyy.dat</span></code> と <code class="docutils literal notranslate"><span class="pre">xxx_xixj_yyy.dat</span></code> に出力番号の順に並びます。</p>
+<p><strong>XiNj の入力例</strong></p>
+<p>変位0とサイト1の電子数の相関 <span class="math notranslate nohighlight">\(\langle x_0 n_1\rangle\)</span> を測ってみます。
+<code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> に <code class="docutils literal notranslate"><span class="pre">XiNj</span> <span class="pre">xinj.def</span></code> と書き、測定する組を入力ファイル <code class="docutils literal notranslate"><span class="pre">xinj.def</span></code> に指定します。</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>======================
+NXiNj 1
+======================
+======================
+======================
+0 0 1
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">0</span> <span class="pre">1</span></code> は順に出力番号0、変位番号0、サイト番号1を表します。
+<code class="docutils literal notranslate"><span class="pre">xxx_xinj_yyy.dat</span></code> の第1列は変位番号0、第2列はサイト番号1、第3列は <span class="math notranslate nohighlight">\(\langle x_0 n_1\rangle\)</span> です。</p>
+<p><strong>2サイトの入力例</strong></p>
+<p>2サイト、基準振動2個（最高次数1）の例を示します。この例では <span class="math notranslate nohighlight">\(\alpha\)</span> を、同じサイト（番号0）と
+隣のサイト（番号1）の2個にまとめています。</p>
+<p>namelist.def に足す行</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">PhononOmega</span>  <span class="n">phononomega</span><span class="o">.</span><span class="k">def</span>
+<span class="nf">PhononFT</span>     <span class="n">phononft</span><span class="o">.</span><span class="k">def</span>
+<span class="nf">PhononCoeff</span>  <span class="n">phononcoeff</span><span class="o">.</span><span class="k">def</span>
+<span class="nf">EPCoupling</span>   <span class="n">epcoupling</span><span class="o">.</span><span class="k">def</span>
+<span class="nf">ElePhProj</span>    <span class="n">elephproj</span><span class="o">.</span><span class="k">def</span>
+</pre></div>
+</div>
+<p>phononomega.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NPhononMode</span> <span class="mi">2</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">k_omega</span><span class="o">=======</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mf">1.0</span>
+<span class="mi">1</span> <span class="mf">1.0</span>
+</pre></div>
+</div>
+<p>phononft.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NPhononFT</span> <span class="mi">4</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">k_r_T</span><span class="o">=========</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="mf">1.0</span>
+<span class="mi">0</span> <span class="mi">1</span> <span class="mf">0.0</span>
+<span class="mi">1</span> <span class="mi">0</span> <span class="mf">0.0</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="mf">1.0</span>
+</pre></div>
+</div>
+<p>phononcoeff.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NPhononCoeff</span> <span class="mi">4</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">k_n_idx</span><span class="o">=======</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="mi">0</span>
+<span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span>
+<span class="mi">1</span> <span class="mi">0</span> <span class="mi">2</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="mi">3</span>
+<span class="mi">0</span> <span class="mi">0</span>
+<span class="mi">1</span> <span class="mi">1</span>
+<span class="mi">2</span> <span class="mi">0</span>
+<span class="mi">3</span> <span class="mi">1</span>
+</pre></div>
+</div>
+<p>epcoupling.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NEPCoupling</span> <span class="mi">2</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">r_i_g</span><span class="o">=========</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="o">-</span><span class="mf">0.7071067811865476</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="o">-</span><span class="mf">0.7071067811865476</span>
+</pre></div>
+</div>
+<p>elephproj.def</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">======================</span>
+<span class="n">NElePhProj</span> <span class="mi">2</span>
+<span class="o">======================</span>
+<span class="o">========</span><span class="n">i_r_idx</span><span class="o">=======</span>
+<span class="o">======================</span>
+<span class="mi">0</span> <span class="mi">0</span> <span class="mi">0</span>
+<span class="mi">0</span> <span class="mi">1</span> <span class="mi">1</span>
+<span class="mi">1</span> <span class="mi">0</span> <span class="mi">1</span>
+<span class="mi">1</span> <span class="mi">1</span> <span class="mi">0</span>
+<span class="mi">0</span> <span class="mi">1</span>
+<span class="mi">1</span> <span class="mi">1</span>
+</pre></div>
+</div>
+<p>ModPara ファイルには次のパラメータを書けます。</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">DPhononSigma</span></code></p>
+<p><strong>形式 :</strong> double型 (デフォルト値: 1.5)</p>
+<p><strong>説明 :</strong> 振動子の座標を更新するときの提案の幅です。座標 <span class="math notranslate nohighlight">\(q_k\)</span> の新しい値は、そのときの電子配置での
+波動関数の Gaussian 部分の中心（ <span class="math notranslate nohighlight">\(\alpha\)</span> と <span class="math notranslate nohighlight">\(\beta\)</span> で決まる値）のまわりに、この幅の正規分布から選びます。
+この幅を <span class="math notranslate nohighlight">\(\sigma\)</span> とすると、中心からのずれは <span class="math notranslate nohighlight">\(\sigma Z\)</span> です。
+標準正規乱数 <span class="math notranslate nohighlight">\(Z\)</span> は Box–Muller 法で作ります。32ビットの一様乱数 <span class="math notranslate nohighlight">\(u\)</span> は
+0から <span class="math notranslate nohighlight">\(1-2^{-32}\)</span> までの値を取るので、対数に入る <span class="math notranslate nohighlight">\(U=1-u\)</span> の最小値は
+<span class="math notranslate nohighlight">\(2^{-32}\)</span> です。このため、中心からの距離は最大で幅の約6.66倍です。</p>
+<div class="math notranslate nohighlight">
+\[|Z|\leq\sqrt{-2\ln U}\leq\sqrt{-2\ln(2^{-32})}=\sqrt{64\ln 2}\simeq 6.66 .\]</div>
+<p>全基準振動での Hermite 多項式の最高次数を <span class="math notranslate nohighlight">\(N\)</span> とします。分布の裾も調べられるように、
+調和振動子の古典的な転回点 <span class="math notranslate nohighlight">\(\sqrt{2N+1}\)</span> よりもさらに3だけ遠くまで提案が届くことを条件としています。</p>
+<div class="math notranslate nohighlight">
+\[\sigma \geq \frac{\sqrt{2N+1}+3}{\sqrt{64\ln 2}} .\]</div>
+<p>例えば <span class="math notranslate nohighlight">\(N=1\)</span> では0.711、 <span class="math notranslate nohighlight">\(N=24\)</span> では1.502、 <span class="math notranslate nohighlight">\(N=40\)</span> では1.81を指定できます。
+デフォルト値は23次までこの条件を満たします。幅が足りない場合は、入力時に表示される下限以上の値を指定してください。</p>
+</li>
+</ul>
+<p>振動子の座標の更新は、電子の更新と交互に行います。1サンプルあたりの提案の回数は
+<code class="docutils literal notranslate"><span class="pre">NVMCInterval</span></code> <span class="math notranslate nohighlight">\(\times\)</span> （基準振動の数）です。</p>
+</section>
+<section id="id4">
+<h2>初期値と再開<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>何も指定しないときの初期値は、 <span class="math notranslate nohighlight">\(c_{k0}=1\)</span> 、ほかの <span class="math notranslate nohighlight">\(c_{kn}\)</span> と <span class="math notranslate nohighlight">\(\alpha\)</span> 、 <span class="math notranslate nohighlight">\(\beta\)</span> が0です。</p></li>
+<li><p>最適化で出力される <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> をコマンドラインで渡すと（ <code class="docutils literal notranslate"><span class="pre">vmc.out</span> <span class="pre">-e</span> <span class="pre">namelist.def</span> <span class="pre">output/zqp_opt.dat</span></code> ）、
+電子のパラメータと一緒に読み込まれます。物理量の計算（ <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code> ）へは、この方法でパラメータを渡します。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">InPhononCoeff</span></code> と <code class="docutils literal notranslate"><span class="pre">InElePhProj</span></code> で、最適化が出力する個別のファイル
+（ <code class="docutils literal notranslate"><span class="pre">***_phonon_coeff_opt.dat</span></code> 、 <code class="docutils literal notranslate"><span class="pre">***_eleph_proj_opt.dat</span></code> ）を初期値として読めます。
+書式は <code class="docutils literal notranslate"><span class="pre">InGutzwiller</span></code> などと同じです。すべての番号を1回ずつ書き、虚部は0にします。行の順番は自由です。
+<code class="docutils literal notranslate"><span class="pre">InElePhProj</span></code> の番号は、 <span class="math notranslate nohighlight">\(\alpha\)</span> が <code class="docutils literal notranslate"><span class="pre">ElePhProj</span></code> の番号、 <span class="math notranslate nohighlight">\(\beta\)</span> が
+（ <span class="math notranslate nohighlight">\(\alpha\)</span> の個数）＋（ <code class="docutils literal notranslate"><span class="pre">ElePhProjAux</span></code> の番号）です。
+コマンドラインで <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> も渡したときは、それを読んだあとに、これらのファイルの値で置き換えます。</p></li>
+<li><p>電子–格子結合の無い計算で最適化した電子の状態から始めるときは、その計算の <code class="docutils literal notranslate"><span class="pre">***_orbital_opt.dat</span></code>
+などを <code class="docutils literal notranslate"><span class="pre">InOrbital</span></code> などで渡してください。振動子のパラメータは上の初期値から始まります。
+結合の無い計算の <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> は、パラメータの個数が違うので渡せません。</p></li>
+</ul>
+</section>
+<section id="id5">
+<h2>出力ファイル<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h2>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 35.0%" />
+<col style="width: 65.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>ファイル名</p></th>
+<th class="head"><p>内容</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>xxx_out_yyy.dat</p></td>
+<td><p>全エネルギーの平均、二次モーメント、相対分散など。振動子と結合の寄与を含み、零点エネルギーを除きます。</p></td>
+</tr>
+<tr class="row-odd"><td><p>xxx_phonon_x_yyy.dat</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <span class="math notranslate nohighlight">\(\langle x_r \rangle\)</span> 。物理量の計算で、すべての変位について出力します。</p></td>
+</tr>
+<tr class="row-even"><td><p>xxx_xinj_yyy.dat</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">i</span></code> <span class="math notranslate nohighlight">\(\langle x_r n_i \rangle\)</span> 。 <code class="docutils literal notranslate"><span class="pre">XiNj</span></code> で指定した組。</p></td>
+</tr>
+<tr class="row-odd"><td><p>xxx_xixj_yyy.dat</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">r'</span></code> <span class="math notranslate nohighlight">\(\langle x_r x_{r'} \rangle\)</span> 。 <code class="docutils literal notranslate"><span class="pre">XiXj</span></code> で指定した組。</p></td>
+</tr>
+<tr class="row-even"><td><p>***_phonon_coeff_opt.dat</p></td>
+<td><p>最適化した <span class="math notranslate nohighlight">\(c_{kn}\)</span> 。 <code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code> が2以上のときに出力します。</p></td>
+</tr>
+<tr class="row-odd"><td><p>***_eleph_proj_opt.dat</p></td>
+<td><p>最適化した <span class="math notranslate nohighlight">\(\alpha\)</span> 、続けて <span class="math notranslate nohighlight">\(\beta\)</span> 。 <code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code> が2以上のときに出力します。</p></td>
+</tr>
+<tr class="row-even"><td><p>xxx_time_zzz.dat</p></td>
+<td><p>従来の行の次に、振動子の座標の更新の受理率と提案の回数を出力します。</p></td>
+</tr>
+</tbody>
+</table>
+<p><code class="docutils literal notranslate"><span class="pre">xxx_out_yyy.dat</span></code> の第1・2列は平均エネルギー <span class="math notranslate nohighlight">\(E\)</span> の実部と虚部、第3列は
+<span class="math notranslate nohighlight">\(M_2=\langle |E_{\rm loc}|^2\rangle\)</span> です。この実数計算での分散は <span class="math notranslate nohighlight">\(M_2-E^2\)</span> です。
+第4列は相対分散 <span class="math notranslate nohighlight">\((M_2-E^2)/E^2\)</span> で、 <span class="math notranslate nohighlight">\(E=0\)</span> では定義できません。
+第5・6列は <span class="math notranslate nohighlight">\(S_z\)</span> と <span class="math notranslate nohighlight">\(S_z^2\)</span> の平均です。エネルギーの統計誤差は、独立なビンの平均値から別に見積もってください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">OneBodyG</span></code> と <code class="docutils literal notranslate"><span class="pre">TwoBodyG</span></code> のグリーン関数には電子と変位の相関因子が入ります。
+<code class="docutils literal notranslate"><span class="pre">TwoBodyGEx</span></code> は各標本で一体グリーン関数の積を取ってから平均します。
+<code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> と <code class="docutils literal notranslate"><span class="pre">xxx_var_zzz.dat</span></code> には、振動子のパラメータも並びます。</p>
+</section>
+<section id="id6">
+<h2>使える範囲<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h2>
+<p>次の条件で使えます。条件から外れる設定は、入力を読んだ段階でエラーになります。</p>
+<ul class="simple">
+<li><p>変分パラメータが実数で、粒子数が決まっていて、 <span class="math notranslate nohighlight">\(S_z\)</span> を保存する計算（ <code class="docutils literal notranslate"><span class="pre">Orbital</span></code> または
+<code class="docutils literal notranslate"><span class="pre">OrbitalAntiParallel</span></code> ）。局在スピンは扱えません。
+軌道の初期値は <code class="docutils literal notranslate"><span class="pre">InOrbital</span></code> などによる上書き後に有限の実数である必要があります。
+<code class="docutils literal notranslate"><span class="pre">TransSym</span></code> で使用する射影重みの虚部は0にしてください。負の実数も使えます。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">OneBodyG</span></code> 、 <code class="docutils literal notranslate"><span class="pre">TwoBodyG</span></code> 、 <code class="docutils literal notranslate"><span class="pre">TwoBodyGEx</span></code> では、生成・消滅演算子の各対でスピンをそろえてください。
+例えば <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">0</span> <span class="pre">j</span> <span class="pre">0</span> <span class="pre">k</span> <span class="pre">1</span> <span class="pre">l</span> <span class="pre">1</span></code> は使えます。合計のスピンは変わらなくても <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">0</span> <span class="pre">j</span> <span class="pre">1</span> <span class="pre">k</span> <span class="pre">1</span> <span class="pre">l</span> <span class="pre">0</span></code> は扱えません。</p></li>
+<li><p>電子の更新は <code class="docutils literal notranslate"><span class="pre">NExUpdatePath</span></code> が0または1。</p></li>
+<li><p>最適化（ <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">0</span></code> ）と物理量の計算（ <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code> ）。SR 法は直接解法（ <code class="docutils literal notranslate"><span class="pre">NStore</span></code> 0・1）と
+CG 法（ <code class="docutils literal notranslate"><span class="pre">NSRCG</span></code> 1・2）のどちらも使えます。</p></li>
+<li><p>MPI 並列。 <code class="docutils literal notranslate"><span class="pre">NSplitSize</span></code> が2以上の計算、複数の入力を同時に計算する <code class="docutils literal notranslate"><span class="pre">-m</span></code> オプションにも対応しています。
+射影を分割するとき（ <code class="docutils literal notranslate"><span class="pre">NSplitSize</span> <span class="pre">&gt;</span> <span class="pre">1</span></code> ）は <code class="docutils literal notranslate"><span class="pre">NSRCG</span> <span class="pre">=</span> <span class="pre">0</span></code> にしてください。
+CG 法を使うときは <code class="docutils literal notranslate"><span class="pre">NSplitSize</span> <span class="pre">=</span> <span class="pre">1</span></code> にしてください。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">reweight</span></code> 、パラメータのバイナリ出力（ <code class="docutils literal notranslate"><span class="pre">-b</span></code> ）、 <code class="docutils literal notranslate"><span class="pre">OutputDir</span></code> 。</p></li>
+</ul>
+<p>使えないものは次のとおりです。</p>
+<ul class="simple">
+<li><p>複素数の変分パラメータ、 <code class="docutils literal notranslate"><span class="pre">OrbitalGeneral</span></code> 、 <code class="docutils literal notranslate"><span class="pre">OrbitalParallel</span></code> 、 <code class="docutils literal notranslate"><span class="pre">NGrandCanonical</span></code> 、BackFlow、RBM、
+<code class="docutils literal notranslate"><span class="pre">Twist</span></code> 、 <code class="docutils literal notranslate"><span class="pre">OptTrans</span></code> の最適化、Lanczos 法、 <code class="docutils literal notranslate"><span class="pre">InUpdateWeight</span></code> 。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Exchange</span></code> 、 <code class="docutils literal notranslate"><span class="pre">PairHop</span></code> 、 <code class="docutils literal notranslate"><span class="pre">InterAll</span></code> 、 <code class="docutils literal notranslate"><span class="pre">NBodyInterAll</span></code> 、 <code class="docutils literal notranslate"><span class="pre">AnomalousTerm</span></code> 、 <code class="docutils literal notranslate"><span class="pre">NBodyG</span></code> 、
+<code class="docutils literal notranslate"><span class="pre">AnomalousG</span></code> 、スピンを反転する <code class="docutils literal notranslate"><span class="pre">Trans</span></code> 。</p></li>
+<li><p>Pfaffian のブロック更新を有効にしたビルド（CMake の <code class="docutils literal notranslate"><span class="pre">PFAFFIAN_BLOCKED=ON</span></code> ）。この機能を使うときは
+<code class="docutils literal notranslate"><span class="pre">PFAFFIAN_BLOCKED=OFF</span></code> （デフォルト）でビルドしてください。</p></li>
+<li><p>変位とホッピングが結合する模型（SSH 型）と、二体の電子–変位相関因子。</p></li>
+</ul>
+</section>
+<section id="id7">
+<h2>警告<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h2>
+<p>計算の途中で次の警告が標準エラー出力に出ることがあります。どちらも計算は続きます。
+1種類につき最初の5回だけ行を出し、計算の終わりに、何回中何回あったかを出します。</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">sampling</span> <span class="pre">N:</span> <span class="pre">fewer</span> <span class="pre">than</span> <span class="pre">0.001</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">updates</span> <span class="pre">were</span> <span class="pre">accepted</span> <span class="pre">...</span></code></p>
+<p>1回のサンプリングで、電子の更新、または振動子の座標の更新の受理率が0.001未満だったマルコフ鎖があります。
+その回の平均は信頼できません。電子側は、 <span class="math notranslate nohighlight">\(\alpha\)</span> が大きくなって電子配置が動けなくなっていることが
+考えられます。振動子側は、 <code class="docutils literal notranslate"><span class="pre">DPhononSigma</span></code> が波動関数の幅から大きく外れていることが考えられます。
+電子はホップと交換を合算し、振動子は全モードを合算して判定します。交換だけが進む場合や、
+一部のモードだけが動かない場合には警告が出ないことがあります。 <code class="docutils literal notranslate"><span class="pre">xxx_time_zzz.dat</span></code> の受理率に加え、
+初期値や乱数種を変えたときの密度と変位も比較してください。</p>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">SR</span> <span class="pre">update</span> <span class="pre">N:</span> <span class="pre">DSROptRedCut</span> <span class="pre">=</span> <span class="pre">...</span> <span class="pre">removed</span> <span class="pre">A</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">B</span> <span class="pre">optimized</span> <span class="pre">parameters</span> <span class="pre">...</span></code></p>
+<p>SR 法の更新で、最適化するパラメータの半分より多くが <code class="docutils literal notranslate"><span class="pre">DSROptRedCut</span></code> によって更新から外れました。
+振動子のパラメータは、重なり行列の対角成分の大きさが電子のパラメータと大きく違うことがあり、
+デフォルト値（0.001）では大半が更新から外れて、最適化が途中で止まることがあります。
+<code class="docutils literal notranslate"><span class="pre">xxx_SRinfo.dat</span></code> の第2列は更新対象の数、第4列はしきい値で外れた数です。
+全固定または全除外で更新対象が0のときは、直接法と CG 法のいずれも、その回の更新を省きます。
+この場合は最初の1回だけ、解法ごとに別の警告も出ます。更新がなかったことから収束は判断できません。</p>
+</li>
+</ul>
+</section>
+<section id="id8">
+<h2>計算の進め方<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h2>
+<ul>
+<li><p><strong>DSROptRedCut</strong>　更新から多くのパラメータが外れる警告が続くときは、 <code class="docutils literal notranslate"><span class="pre">DSROptRedCut</span></code> を小さくしてください。
+小さくしすぎると、サンプリングが不十分なときに SR 法の行列が正定値でなくなって計算が止まることがあります
+（ <code class="docutils literal notranslate"><span class="pre">StcOpt</span> <span class="pre">info=...</span></code> ）。そのときは、しきい値を少し大きくするか、初期値を変えてください。</p></li>
+<li><p><strong>結合が強いとき</strong>　結合の無い状態から最適化を始めると、エネルギーの高い別の極小に止まることがあります。
+弱い結合で最適化した結果（ <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> ）を初期値にして、結合を少しずつ強くしてください。</p></li>
+<li><p><strong>CG 法の反復の上限</strong>　 <code class="docutils literal notranslate"><span class="pre">NSROptCGMaxIter</span></code> が正でないときは、固定と <code class="docutils literal notranslate"><span class="pre">DSROptRedCut</span></code> による
+除外の後に残った更新対象の数が反復の上限です。この回数で収束しなければ、上限を大きくしてください。</p></li>
+<li><p><strong>一様な変位</strong>　 <span class="math notranslate nohighlight">\(L\)</span> サイトで電子数 <span class="math notranslate nohighlight">\(N_e\)</span> を固定し、 <span class="math notranslate nohighlight">\(T=I\)</span> 、
+<span class="math notranslate nohighlight">\(g_{ri}=g\delta_{ri}\)</span> 、全モードの振動数が <span class="math notranslate nohighlight">\(\omega\)</span> の場合を考えます。
+各サイトの <code class="docutils literal notranslate"><span class="pre">PhononShift</span></code> に <span class="math notranslate nohighlight">\(s=gN_e/L\)</span> を指定すると、一様な変位を取り除けます。
+対応する状態について、シフトあり（添字 <span class="math notranslate nohighlight">\(s\)</span> ）からシフトなし（添字0）への換算は</p>
+<div class="math notranslate nohighlight">
+\[E_0 = E_s - \frac{g^2 N_e^2}{2\omega L},\qquad
+\langle x_i\rangle_0 = \langle x_i\rangle_s - \frac{s}{\omega} .\]</div>
+<p>振動数が異なる場合などには、配置によってエネルギー差が変わることがあります。
+また、Hermite 展開を打ち切って別々に最適化した変分エネルギーの差には、近似の影響も含まれます。</p>
+</li>
+<li><p><strong>静的な変位</strong>　 <span class="math notranslate nohighlight">\(\beta_r\)</span> は波動関数の変位に線形な項の係数です。格子の静的なひずみを表す際に使えます。
+変位の平均は <code class="docutils literal notranslate"><span class="pre">xxx_phonon_x_yyy.dat</span></code> で確認してください。</p></li>
+<li><p><strong>提案の幅</strong>　受理率だけで判断せず、幅を変えてエネルギーと <span class="math notranslate nohighlight">\(\langle x \rangle\)</span> 、
+<span class="math notranslate nohighlight">\(\langle x^2 \rangle\)</span> が変わらないことを確かめてください。</p></li>
+</ul>
+</section>
+<section id="electronphonon-ref">
+<span id="id9"></span><h2>参考文献<a class="headerlink" href="#electronphonon-ref" title="Link to this heading">¶</a></h2>
+<p>[Ohgoe-Imada 2014] T. Ohgoe and M. Imada, Phys. Rev. B <strong>89</strong>, 195139 (2014).</p>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="index.html">
+              <img class="logo" src="_static/mVMC.png" alt="Logo of mVMC"/>
+            </a></p>
+  <div>
+    <h3><a href="index.html">目次</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">電子–格子結合（Holstein 型）</a><ul>
+<li><a class="reference internal" href="#id1">模型と単位</a></li>
+<li><a class="reference internal" href="#id2">波動関数</a></li>
+<li><a class="reference internal" href="#id3">入力ファイル</a></li>
+<li><a class="reference internal" href="#id4">初期値と再開</a></li>
+<li><a class="reference internal" href="#id5">出力ファイル</a></li>
+<li><a class="reference internal" href="#id6">使える範囲</a></li>
+<li><a class="reference internal" href="#id7">警告</a></li>
+<li><a class="reference internal" href="#id8">計算の進め方</a></li>
+<li><a class="reference internal" href="#electronphonon-ref">参考文献</a></li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div>
+    <h4>前のトピックへ</h4>
+    <p class="topless"><a href="expert.html"
+                          title="前の章へ">エキスパートモード入力ファイル書式</a></p>
+  </div>
+  <div>
+    <h4>次のトピックへ</h4>
+    <p class="topless"><a href="output.html"
+                          title="次の章へ">出力ファイル</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>このページ</h3>
+    <ul class="this-page-menu">
+      <li><a href="_sources/electronphonon.rst.txt"
+            rel="nofollow">ソースコードを表示</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">クイック検索</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="検索" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>ナビゲーション</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="総合索引"
+             >索引</a></li>
+        <li class="right" >
+          <a href="output.html" title="出力ファイル"
+             >次へ</a> |</li>
+        <li class="right" >
+          <a href="expert.html" title="エキスパートモード入力ファイル書式"
+             >前へ</a> |</li>
+        <li class="nav-item nav-item-0"><a href="index.html">mVMC 1.5.0 ドキュメント</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">電子–格子結合（Holstein 型）</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; 著作権 2017, mVMC team.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
+    </div>
+  </body>
+</html>

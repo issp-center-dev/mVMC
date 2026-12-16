@@ -424,6 +424,8 @@ User rules
      - Output components for Twist operators :math:`\langle \exp ( i 2\pi \sum_{i\sigma} \sum_{\mu=x,y,z} c^{(\alpha)\mu }_{i\sigma } \mu_{i} n_{i\sigma} ) \rangle`
    * - Lattice
      - Position of each site.
+   * - PhononOmega, PhononFT, PhononCoeff, EPCoupling, PhononShift, ElePhProj, ElePhProjAux, XiNj, XiXj, InPhononCoeff, InElePhProj
+     - Model, variational parameters, measured quantities and initial values of the electron-phonon coupling (Holstein type). See :ref:`electronphonon` for the formats.
 
 ModPara file (modpara.def)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1509,6 +1511,14 @@ Keywords and parameters
    **Type :** int-type (default value: 0)
 
    **Description :** The number of neurons :math:`N_{\rm General RBM}` in the hidden layer of RBM.
+
+-  ``DPhononSigma``
+
+   **Type :** double-type (default value: 1.5)
+
+   **Description :** Width of the proposals for the oscillator coordinates in a
+   calculation with electron-phonon coupling. It is used only when ``PhononOmega``
+   is given. See :ref:`electronphonon` for details.
 
 UpdateWeight file (updateweight.def)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
