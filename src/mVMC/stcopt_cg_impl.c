@@ -35,7 +35,6 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 
   #define OFFSET (1)
   #define USE_IMAG (0)
-  #define SIZE_VecCG (nSmat*8 + NVMCSample*(nSmat+1))
 #else // MVMC_SRCG_REAL
   #define fn_Rescale4SRCG Rescale4SRCG_fcmp
   
@@ -51,7 +50,6 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 
   #define OFFSET (2)
   #define USE_IMAG (1)
-  #define SIZE_VecCG (nSmat*8 + 2*NVMCSample*(nSmat+1))
 #endif
 
 /*
@@ -71,7 +69,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 */
 
 int fn_StochasticOptCG(MPI_Comm comm);
-void fn_StochasticOptCG_Init(const int nSmat, int *const smatToParaIdx, double *VecCG); 
+void fn_StochasticOptCG_Init(const int nSmat, int *const smatToParaIdx, double *VecCG, int vecSize);
 int fn_StochasticOptCG_Main(const int nSmat, double *VecCG, MPI_Comm comm);
 int fn_StochasticOptPreconCG_DiagScale_Main(const int nSmat, double *VecCG, MPI_Comm comm);
 int fn_operate_by_S(const int nSmat, double *x, double *z, double *VecCG, MPI_Comm comm);
@@ -177,6 +175,7 @@ int fn_StochasticOptCG(MPI_Comm comm) {
   for(si=nSmat;si<nPara;si++) {
     smatToParaIdx[si] = -1;
   }
+  PhononCheckSRCut(cutNum, nSmat, rank);
 
 #ifdef _DEBUG_STCOPT_CG
   fprintf(stderr, "DEBUG in %s (%d): diagCutThreshold = %lg\n", __FILE__, __LINE__, diagCutThreshold);
@@ -186,9 +185,21 @@ int fn_StochasticOptCG(MPI_Comm comm) {
   StopTimer(50);
   StartTimer(51);
   
-  RequestWorkSpaceDouble(SIZE_VecCG);
-  VecCG = GetWorkSpaceDouble(SIZE_VecCG);
-  fn_StochasticOptCG_Init(nSmat, smatToParaIdx, VecCG);
+  /* The active count is shared by all ranks and is known only after
+   * applying OptFlag and the diagonal cut. Check the full sum before use. */
+  const int vecSize = SRCGWorkspaceSize(nSmat, NVMCSample, OFFSET);
+  if (vecSize < 0) {
+    if (rank == 0) {
+      fprintf(stderr, "Error: SR-CG workspace exceeds INT_MAX elements "
+              "(active=%d, samples=%d, components=%d).\n", nSmat, NVMCSample, OFFSET);
+      fflush(stderr);
+    }
+    MPI_Abort(comm, EXIT_FAILURE);
+    return 1;
+  }
+  RequestWorkSpaceDouble(vecSize);
+  VecCG = GetWorkSpaceDouble(vecSize);
+  fn_StochasticOptCG_Init(nSmat, smatToParaIdx, VecCG, vecSize);
   max_iter = (NSROptCGMaxIter > 0 ? NSROptCGMaxIter : nSmat);
   solver_name = useDiagScale ? "CG-diag" : "CG";
   alt_solver_name = useDiagScale ? "CG" : "CG-diag";
@@ -242,7 +253,7 @@ int fn_StochasticOptCG(MPI_Comm comm) {
                 "warning: fallback from SR-%s to SR-%s.\n",
                 solver_name, alt_solver_name);
       }
-      fn_StochasticOptCG_Init(nSmat, smatToParaIdx, VecCG);
+      fn_StochasticOptCG_Init(nSmat, smatToParaIdx, VecCG, vecSize);
       alt_info = useDiagScale ?
         fn_StochasticOptCG_Main(nSmat, VecCG, comm) :
         fn_StochasticOptPreconCG_DiagScale_Main(nSmat, VecCG, comm);
@@ -690,7 +701,7 @@ int fn_operate_by_S(int nSmat, double *x, double *z, double *VecCG, MPI_Comm com
   return info;
 }
 
-void fn_StochasticOptCG_Init(const int nSmat, int *const smatToParaIdx, double *VecCG) {
+void fn_StochasticOptCG_Init(const int nSmat, int *const smatToParaIdx, double *VecCG, int vecSize) {
   const double dt = 2.0*DSROptStepDt;
   int i;
   int si,pi,idx,offset;
@@ -727,7 +738,7 @@ void fn_StochasticOptCG_Init(const int nSmat, int *const smatToParaIdx, double *
 
   #pragma omp parallel for default(shared) private(si)
   #pragma loop noalias
-  for(si=0;si<SIZE_VecCG;si++) {
+  for(si=0;si<vecSize;si++) {
     VecCG[si] = 0.0;
   }
 
@@ -912,4 +923,3 @@ void fn_Rescale4SRCG(MPI_Comm comm) {
 #undef CIMAG
 #undef OFFSET
 #undef USE_IMAG
-#undef SIZE_VecCG

@@ -38,6 +38,16 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  *   XiNj          idx disp site
  *   XiXj          idx disp disp
  * The group root reads the files; the tables are then sent to all ranks.
+ *
+ * Initial values of the phonon parameters (optional), in the format of the
+ * files that an optimization writes:
+ *   InPhononCoeff idx real imag              (count = number of coefficients;
+ *                                             <head>_phonon_coeff_opt.dat)
+ *   InElePhProj   idx real imag              (count = ElePhProj + ElePhProjAux
+ *                                             parameters, in this order;
+ *                                             <head>_eleph_proj_opt.dat)
+ * They are read after the full parameter file of the command line, if one
+ * is given, and replace its values. The imaginary parts must be zero.
  *-------------------------------------------------------------*/
 #ifndef _SRC_PHONON_READDEF
 #define _SRC_PHONON_READDEF
@@ -55,12 +65,16 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 
 enum {
   PhDefOmega, PhDefFT, PhDefCoeff, PhDefCoupling, PhDefShift,
-  PhDefProj, PhDefAux, PhDefXiNj, PhDefXiXj, PhDefEnd
+  PhDefProj, PhDefAux, PhDefXiNj, PhDefXiXj,
+  /* initial values; their rows are read by PhononReadInput() */
+  PhDefInCoeff, PhDefInProj, PhDefEnd
 };
+/* the slots below this one are definitions read by PhononReadDef() */
+#define PhDefTableEnd PhDefInCoeff
 
 static const char *PhDefName[PhDefEnd] = {
   "PhononOmega", "PhononFT", "PhononCoeff", "EPCoupling", "PhononShift",
-  "ElePhProj", "ElePhProjAux", "XiNj", "XiXj"
+  "ElePhProj", "ElePhProjAux", "XiNj", "XiXj", "InPhononCoeff", "InElePhProj"
 };
 
 static int PhDefPresent[PhDefEnd]; /* the keyword is in the name list */
@@ -91,6 +105,8 @@ static int PhononDefSlot(int iKWidx) {
     case KWElePhProjAux: return PhDefAux;
     case KWXiNj: return PhDefXiNj;
     case KWXiXj: return PhDefXiXj;
+    case KWInPhononCoeff: return PhDefInCoeff;
+    case KWInElePhProj: return PhDefInProj;
     default: return -1;
   }
 }
@@ -302,6 +318,29 @@ int PhononFinishCounts(int nsite) {
     fprintf(stderr, "Error: XiNj or XiXj has too many rows.\n");
     info = 1;
   }
+  if (PhDefPresent[PhDefInCoeff] &&
+      PhDefCount[PhDefInCoeff] != PhDefCount[PhDefCoeff]) {
+    fprintf(stderr,
+            "Error: InPhononCoeff must list all %d coefficients of PhononCoeff "
+            "(got %d).\n", PhDefCount[PhDefCoeff], PhDefCount[PhDefInCoeff]);
+    info = 1;
+  }
+  if (PhDefPresent[PhDefInProj]) {
+    const long long nProj =
+        (long long)(PhDefPresent[PhDefProj] ? PhDefCount[PhDefProj] : 0) +
+        (long long)(PhDefPresent[PhDefAux] ? PhDefCount[PhDefAux] : 0);
+    if (!PhDefPresent[PhDefProj] && !PhDefPresent[PhDefAux]) {
+      fprintf(stderr,
+              "Error: InElePhProj is given, but neither ElePhProj nor "
+              "ElePhProjAux is.\n");
+      info = 1;
+    } else if ((long long)PhDefCount[PhDefInProj] != nProj) {
+      fprintf(stderr,
+              "Error: InElePhProj must list all %lld parameters of ElePhProj "
+              "and ElePhProjAux (got %d).\n", nProj, PhDefCount[PhDefInProj]);
+      info = 1;
+    }
+  }
   if (!isfinite(DPhononSigma) || !(DPhononSigma > 0.0) ||
       DPhononSigma > PHONON_SIGMA_MAX) {
     fprintf(stderr,
@@ -398,14 +437,17 @@ int PhononCheckSupported(int rank) {
     n += PhononUnsupported(rank, "NBodyG or AnomalousG", "not connected.");
   if (NVMCCalMode != 0 && NVMCCalMode != 1)
     n += PhononUnsupported(rank, "NVMCCalMode other than 0 or 1", "not connected.");
-  if (NSplitSize > 1)
-    n += PhononUnsupported(rank, "NSplitSize > 1",
-                           "the split of the quantum projection is not yet verified with phonons.");
-  if (NSRCG != 0)
-    n += PhononUnsupported(rank, "NSRCG != 0",
-                           "SR-CG is not yet verified with phonons; use the direct SR solver.");
-  if (reweight != 0)
-    n += PhononUnsupported(rank, "reweight", "not yet verified with phonons.");
+  /* Supported without a check here:
+   * - NSplitSize > 1. The ranks that share one Markov chain start from the
+   *   same random seed and update the phonon coordinates without
+   *   communication. PhononSamplerEnd() checks their final coordinates.
+   *   The split tests additionally compare every saved sample.
+   * - SR-CG (NSRCG 1, 2). The derivatives of the phonon parameters are
+   *   written to the SR buffer before it is copied to the stored-O array that
+   *   the CG solver works on.
+   * - reweight 1. The weight stored with a sample and the weight recomputed
+   *   in the measurement both leave out the phonon factor, so their ratio is
+   *   1 up to rounding for the parameters the sample was drawn with. */
 #ifdef _pf_block_update
   n += PhononUnsupported(rank, "the blocked Pfaffian update build",
                          "the blocked update is not connected to the phonon factor.");
@@ -500,7 +542,7 @@ int PhononReadDef(int iKWidx, FILE *fp, const char *defname, int *optFlag,
   int iv[3], row, info = 0;
   double dv[1];
 
-  if (slot < 0 || nMode == 0) return 0;
+  if (slot < 0 || slot >= PhDefTableEnd || nMode == 0) return 0;
   /* The optimization flags below are written at paraStart. A count that was
    * not set on this rank must stop here instead of writing past OptFlag. */
   if (NPhononPara != NPhononCoeff + NElePhProj + NElePhProjAux || paraStart < 0) {
@@ -686,7 +728,7 @@ int PhononFinishDef(void) {
 
   if (nMode == 0) return 0;
 
-  for (slot = 0; slot < PhDefEnd; slot++) {
+  for (slot = 0; slot < PhDefTableEnd; slot++) {
     if (PhDefPresent[slot] && !PhDefDone[slot]) {
       fprintf(stderr, "Error: the definition of %s is incomplete.\n", PhDefName[slot]);
       info = 1;
@@ -836,6 +878,81 @@ int PhononBcastDef(MPI_Comm comm) {
     }
   }
   PhononFreeStage();
+  return info;
+}
+
+/*-----------------------------------------------------------------
+ * initial values of the phonon parameters (group root)
+ *-----------------------------------------------------------------*/
+/* Read the rows of InPhononCoeff or InElePhProj and store the values in
+ * Para. The file is positioned after the header; headerCount is the count
+ * in the header. Every index must be given once. Para is changed only when
+ * the whole file is valid. Returns 0 on success. */
+int PhononReadInput(int iKWidx, FILE *fp, const char *defname, int headerCount) {
+  const int slot = PhononDefSlot(iKWidx);
+  double *value = NULL;
+  unsigned char *seen = NULL;
+  double dv[2];
+  int iv[1], count, offset, row, i, k, n, nonzero, info = 0;
+
+  if (slot != PhDefInCoeff && slot != PhDefInProj) return 0;
+  fprintf(stdout, "Read %s File. \n", PhDefName[slot]);
+  if (NPhononMode == 0 || NPara < NPhononPara ||
+      NPhononPara != NPhononCoeff + NElePhProj + NElePhProjAux) {
+    return PhononDefError(defname, "internal error: the number of phonon parameters is not set.");
+  }
+  if (slot == PhDefInCoeff) {
+    count = NPhononCoeff;
+    offset = NPara - NPhononPara;
+  } else {
+    count = NElePhProj + NElePhProjAux;
+    offset = NPara - NPhononPara + NPhononCoeff;
+  }
+  if (headerCount != count) {
+    fprintf(stderr, "Error in %s: %s expects %d parameters, got %d.\n",
+            defname, PhDefName[slot], count, headerCount);
+    return 1;
+  }
+
+  value = (double *)calloc((size_t)(count > 0 ? count : 1), sizeof(double));
+  seen = (unsigned char *)calloc((size_t)(count > 0 ? count : 1), 1);
+  if (value == NULL || seen == NULL) {
+    free(value);
+    free(seen);
+    return PhononDefError(defname, "memory allocation failed.");
+  }
+  for (row = 0; row < count && info == 0; row++) {
+    if (PhononReadRow(fp, defname, row, 1, iv, 2, dv) != 0) info = 1;
+    else if (iv[0] < 0 || iv[0] >= count)
+      info = PhononRowError(defname, row, "the parameter index is out of range.");
+    else if (seen[iv[0]])
+      info = PhononRowError(defname, row, "the parameter index is given twice.");
+    else if (dv[1] != 0.0)
+      info = PhononRowError(defname, row, "the imaginary part must be zero.");
+    else {
+      seen[iv[0]] = 1;
+      value[iv[0]] = dv[0];
+    }
+  }
+  if (info == 0) info = PhononExpectEnd(fp, defname);
+  if (info == 0 && slot == PhDefInCoeff) {
+    for (k = 0; k < NPhononMode; k++) {
+      nonzero = 0;
+      for (n = 0; n <= PhModel.nMax[k]; n++) {
+        if (value[PhModel.coeffOffset[k] + n] != 0.0) nonzero = 1;
+      }
+      if (!nonzero) {
+        fprintf(stderr, "Error in %s: all Hermite coefficients of mode %d are zero.\n",
+                defname, k);
+        info = 1;
+      }
+    }
+  }
+  if (info == 0) {
+    for (i = 0; i < count; i++) Para[offset + i] = value[i];
+  }
+  free(value);
+  free(seen);
   return info;
 }
 

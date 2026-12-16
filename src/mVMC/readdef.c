@@ -1097,6 +1097,8 @@ int ReadDefFileNInt(char *xNameListFile, MPI_Comm comm) {
           case KWElePhProjAux:
           case KWXiNj:
           case KWXiXj:
+          case KWInPhononCoeff:
+          case KWInElePhProj:
             cerr = PhononReadDefCount(iKWidx, fp);
             break;
 
@@ -3336,6 +3338,11 @@ int ReadInputParameters(char *xNameListFile, MPI_Comm comm) {
             fscanf(fp, "%d %lf %lf ", &idx, &tmp_real, &tmp_comp);
             OptTrans[idx] = tmp_real + I * tmp_comp;
           }
+          break;
+
+        case KWInPhononCoeff:
+        case KWInElePhProj:
+          info = PhononReadInput(iKWidx, fp, defname, idx);
           break;
 
         default:

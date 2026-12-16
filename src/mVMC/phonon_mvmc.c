@@ -42,6 +42,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #include "phonon_mvmc.h"
 
 static double *PhDerivWork = NULL; /* [NPhononPara] */
+static double *PhChainWork = NULL; /* [2*NPhononMode] */
 
 static void PhononAbort(MPI_Comm comm, const char *message) {
   fprintf(stderr, "Error: electron-phonon coupling: %s\n", message);
@@ -63,12 +64,14 @@ void PhononAllocRuntime(MPI_Comm comm) {
   PhBurnQ = (double *)calloc((size_t)NPhononMode, sizeof(double));
   PhProposalHerm = (double *)calloc((size_t)nMaxAll + 1, sizeof(double));
   PhDerivWork = (double *)calloc((size_t)NPhononPara, sizeof(double));
+  PhChainWork = (double *)calloc(2 * (size_t)NPhononMode, sizeof(double));
   PhysPhX = (double *)calloc((size_t)NPhononMode, sizeof(double));
   PhysXiNj = (double *)calloc((size_t)(NXiNj > 0 ? NXiNj : 1), sizeof(double));
   PhysXiXj = (double *)calloc((size_t)(NXiXj > 0 ? NXiXj : 1), sizeof(double));
   if (PhononStateAlloc(&PhModel, &PhTmpState) != 0 ||
       PhononStateAlloc(&PhModel, &PhCalState) != 0 || PhSampleQ == NULL ||
       PhBurnQ == NULL || PhProposalHerm == NULL || PhDerivWork == NULL ||
+      PhChainWork == NULL ||
       PhysPhX == NULL || PhysXiNj == NULL || PhysXiXj == NULL) {
     PhononAbort(comm, "memory allocation failed.");
   }
@@ -83,6 +86,7 @@ void PhononFreeRuntime(void) {
   free(PhBurnQ); PhBurnQ = NULL;
   free(PhProposalHerm); PhProposalHerm = NULL;
   free(PhDerivWork); PhDerivWork = NULL;
+  free(PhChainWork); PhChainWork = NULL;
   free(PhysPhX); PhysPhX = NULL;
   free(PhysXiNj); PhysXiNj = NULL;
   free(PhysXiXj); PhysXiXj = NULL;
@@ -234,14 +238,83 @@ void PhononSamplerHopCommit(int from, int to) {
   PhononEleHopCommit(&PhModel, &PhTmpState, from, to);
 }
 
+#if defined(_mpi_use) && defined(MVMC_ENABLE_FAULT_INJECTION)
+/* Compare the saved history in bounded chunks. The final state alone
+ * cannot expose a difference that disappeared on a later sweep. */
+static void PhononCheckHistory(MPI_Comm comm, int size) {
+  const char *mismatch = getenv("MVMC_PHONON_CHAIN_MISMATCH");
+  int check = getenv("MVMC_PHONON_CHAIN_CHECK") != NULL;
+  int rank;
+  MPI_Comm_rank(comm, &rank);
+  MPI_Bcast(&check, 1, MPI_INT, 0, comm);
+  if (!check) return;
+  if (rank == size - 1 && mismatch != NULL && mismatch[0] == '2')
+    PhSampleQ[0] += 1.0;
+  const size_t total = (size_t)NVMCSample * NPhononMode;
+  enum { chunk = 512 };
+  double reference[chunk];
+  for (size_t start = 0; start < total; start += chunk) {
+    const int count = total - start < chunk ? (int)(total - start) : chunk;
+    if (rank == 0) memcpy(reference, PhSampleQ + start, count * sizeof(double));
+    MPI_Bcast(reference, count, MPI_DOUBLE, 0, comm);
+    for (int i = 0; i < count; i++) {
+      if (PhSampleQ[start + i] != reference[i]) {
+        char message[160];
+        snprintf(message, sizeof(message), "different stored coordinates on rank %d "
+                 "at sample %zu, mode %zu.", rank, (start + i) / NPhononMode,
+                 (start + i) % NPhononMode);
+        PhononAbort(comm, message);
+      }
+    }
+  }
+}
+#endif
+
 /* After the sweeps of one sampling: a run in which no proposal could be
- * evaluated has not moved the phonons at all and must not be used. */
+ * evaluated has not moved the phonons at all and must not be used.
+ * comm joins the ranks that share this Markov chain (NSplitSize > 1). They
+ * use the same random numbers, and the measurement lets each of them read a
+ * part of the stored samples, so their coordinates have to be identical. */
 void PhononSamplerEnd(MPI_Comm comm) {
+#ifdef _mpi_use
+  char message[256];
+  int k, size;
+#endif
+
   if (NPhononMode == 0) return;
   if (PhCounter[0] > 0 && PhCounter[3] == PhCounter[0]) {
     PhononAbort(comm, "every proposal of a phonon coordinate was non-finite; "
                       "check DPhononSigma and the electron-phonon factors.");
   }
+#ifdef _mpi_use
+  MPI_Comm_size(comm, &size);
+  if (size > 1) {
+    double *qMin = PhChainWork, *qMax = PhChainWork + NPhononMode;
+#ifdef MVMC_ENABLE_FAULT_INJECTION
+    PhononCheckHistory(comm, size);
+    /* Test builds only: MVMC_PHONON_CHAIN_MISMATCH=1 shifts a coordinate on
+     * the last rank of the chain, so that the check below can be tested. */
+    {
+      const char *mismatch = getenv("MVMC_PHONON_CHAIN_MISMATCH");
+      int chainRank;
+      MPI_Comm_rank(comm, &chainRank);
+      if (mismatch != NULL && mismatch[0] == '1' && chainRank == size - 1) {
+        PhTmpState.q[0] += 1.0;
+      }
+    }
+#endif
+    MPI_Allreduce(PhTmpState.q, qMin, NPhononMode, MPI_DOUBLE, MPI_MIN, comm);
+    MPI_Allreduce(PhTmpState.q, qMax, NPhononMode, MPI_DOUBLE, MPI_MAX, comm);
+    for (k = 0; k < NPhononMode; k++) {
+      if (qMin[k] != qMax[k]) {
+        snprintf(message, sizeof(message),
+                 "the ranks of one Markov chain hold different coordinates of "
+                 "mode %d (% .17e and % .17e).", k, qMin[k], qMax[k]);
+        PhononAbort(comm, message);
+      }
+    }
+  }
+#endif
 }
 
 void PhononSamplerSave(int sample) {
@@ -385,6 +458,98 @@ void PhononReduceCounter(MPI_Comm comm) {
 }
 
 /*-----------------------------------------------------------------
+ * warnings (rank 0 of the group); the run goes on
+ *-----------------------------------------------------------------*/
+/* A Markov chain in which fewer than this fraction of the updates were
+ * accepted in one sampling counts as nearly frozen. */
+#define PH_FROZEN_ACCEPTANCE 1e-3
+/* lines printed for each kind of warning; the totals follow at the end */
+#define PH_WARNING_LINES 5
+
+static long long PhSamplingCount = 0; /* samplings checked */
+static long long PhFrozenCount = 0;   /* ... with a nearly frozen chain */
+static long long PhSRStepCount = 0;   /* SR updates checked */
+static long long PhSRCutCount = 0;    /* ... with more than half removed */
+
+/* Called on every rank before the acceptance counters are summed over the
+ * chains. comm joins one rank of every Markov chain; rank is the rank in the
+ * group. With a strong electron-phonon factor an electron hop can change the
+ * weight by many orders of magnitude; the electron configuration then stops
+ * moving and the samples no longer represent the distribution, while the
+ * energy looks converged. A proposal width far from the width of the wave
+ * function does the same to the phonon coordinates. */
+void PhononCheckAcceptance(MPI_Comm comm, int rank) {
+  const long long eleTry = (long long)Counter[0] + (long long)Counter[2];
+  const long long eleAcc = (long long)Counter[1] + (long long)Counter[3];
+  long long local[2], sum[2];
+  int nChain = 1;
+
+  if (NPhononMode == 0) return;
+  local[0] = (eleTry > 0 &&
+              (double)eleAcc < PH_FROZEN_ACCEPTANCE * (double)eleTry) ? 1 : 0;
+  local[1] = (PhCounter[0] > 0 &&
+              (double)PhCounter[1] < PH_FROZEN_ACCEPTANCE * (double)PhCounter[0]) ? 1 : 0;
+  sum[0] = local[0];
+  sum[1] = local[1];
+#ifdef _mpi_use
+  MPI_Allreduce(local, sum, 2, MPI_LONG_LONG, MPI_SUM, comm);
+  MPI_Comm_size(comm, &nChain);
+#endif
+  if (rank != 0) return;
+  PhSamplingCount++;
+  if (sum[0] == 0 && sum[1] == 0) return;
+  PhFrozenCount++;
+  if (PhFrozenCount <= PH_WARNING_LINES) {
+    fprintf(stderr,
+            "warning: electron-phonon coupling: sampling %lld: fewer than %g of "
+            "the updates were accepted in %lld (electrons) and %lld (phonon "
+            "coordinates) of %d Markov chain(s). The sampling is nearly frozen; "
+            "its averages are not reliable.\n",
+            PhSamplingCount, PH_FROZEN_ACCEPTANCE, sum[0], sum[1], nChain);
+    fflush(stderr);
+  }
+}
+
+/* Called by the SR solvers after the diagonal cut: cutNum of the optimized
+ * parameters were removed by DSROptRedCut and activeNum are updated. The
+ * diagonal of the overlap matrix of a phonon parameter can be orders of
+ * magnitude larger than that of the other parameters, so the cut relative
+ * to the largest diagonal can remove most of them. */
+void PhononCheckSRCut(int cutNum, int activeNum, int rank) {
+  if (NPhononMode == 0 || rank != 0) return;
+  PhSRStepCount++;
+  if (cutNum <= activeNum) return;
+  PhSRCutCount++;
+  if (PhSRCutCount <= PH_WARNING_LINES) {
+    fprintf(stderr,
+            "warning: electron-phonon coupling: SR update %lld: DSROptRedCut = %g "
+            "removed %d of the %d optimized parameters from the update (more "
+            "than half). If the optimization stalls, use a smaller DSROptRedCut; "
+            "column 4 of the SRinfo file lists the number removed.\n",
+            PhSRStepCount, DSROptRedCut, cutNum, cutNum + activeNum);
+    fflush(stderr);
+  }
+}
+
+/* Totals of the two warnings at the end of the calculation. */
+void PhononReportWarnings(int rank) {
+  if (NPhononMode == 0 || rank != 0) return;
+  if (PhFrozenCount > 0) {
+    fprintf(stderr,
+            "warning: electron-phonon coupling: %lld of %lld samplings were "
+            "nearly frozen (acceptance below %g in a Markov chain).\n",
+            PhFrozenCount, PhSamplingCount, PH_FROZEN_ACCEPTANCE);
+  }
+  if (PhSRCutCount > 0) {
+    fprintf(stderr,
+            "warning: electron-phonon coupling: in %lld of %lld SR updates "
+            "DSROptRedCut removed more than half of the optimized parameters.\n",
+            PhSRCutCount, PhSRStepCount);
+  }
+  fflush(stderr);
+}
+
+/*-----------------------------------------------------------------
  * output (rank 0)
  *-----------------------------------------------------------------*/
 /* fileName [D_FileNameMax] = head + suffix. A name that does not fit is an
@@ -477,7 +642,7 @@ void PhononOutputOptData(FILE *fp, int n) {
  * file named by MVMC_PHONON_SR_DUMP (rank 0, real parameters).
  *   E <H>
  *   P p <O_p> <H O_p>            for every parameter p
- *   OO p q <O_p O_q>             for p <= q
+ *   OO p q <O_p O_q>             for p <= q (SR-CG keeps the diagonal only)
  * They are compared with the direct evaluation of the same wave function. */
 void PhononDumpSROpt(int step, int rank) {
   const char *path = getenv("MVMC_PHONON_SR_DUMP");
@@ -485,7 +650,7 @@ void PhononDumpSROpt(int step, int rank) {
   int p, q;
 
   if (NPhononMode == 0 || rank != 0 || path == NULL || *path == '\0') return;
-  if (AllComplexFlag != 0 || NSRCG != 0) return;
+  if (AllComplexFlag != 0) return;
   fp = fopen(path, "a");
   if (fp == NULL) {
     fprintf(stderr, "Error: failed to open MVMC_PHONON_SR_DUMP '%s'.\n", path);
@@ -496,10 +661,18 @@ void PhononDumpSROpt(int step, int rank) {
   for (p = 0; p < NPara; p++) {
     fprintf(fp, "P %d %.17e %.17e\n", p, SROptOO_real[p + 1], SROptHO_real[p + 1]);
   }
-  for (p = 0; p < NPara; p++) {
-    for (q = p; q < NPara; q++) {
-      fprintf(fp, "OO %d %d %.17e\n", p, q,
-              SROptOO_real[(size_t)(p + 1) * (size_t)SROptSize + (size_t)(q + 1)]);
+  if (NSRCG != 0) {
+    /* SROptOO_real = [<O>, <O O> diagonal, ...] */
+    for (p = 0; p < NPara; p++) {
+      fprintf(fp, "OO %d %d %.17e\n", p, p,
+              SROptOO_real[(size_t)SROptSize + (size_t)(p + 1)]);
+    }
+  } else {
+    for (p = 0; p < NPara; p++) {
+      for (q = p; q < NPara; q++) {
+        fprintf(fp, "OO %d %d %.17e\n", p, q,
+                SROptOO_real[(size_t)(p + 1) * (size_t)SROptSize + (size_t)(q + 1)]);
+      }
     }
   }
   fclose(fp);

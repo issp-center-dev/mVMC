@@ -85,12 +85,16 @@ int PhononReadDef(int iKWidx, FILE *fp, const char *defname, int *optFlag,
                   int *countIdx);
 int PhononFinishDef(void);
 int PhononBcastDef(MPI_Comm comm);
+int PhononReadInput(int iKWidx, FILE *fp, const char *defname, int headerCount);
 
 /* phonon_mvmc.c */
 void PhononAllocRuntime(MPI_Comm comm);
 void PhononFreeRuntime(void);
 void PhononInitParameter(void);
 void PhononSyncParameter(MPI_Comm comm);
+void PhononCheckAcceptance(MPI_Comm comm, int rank);
+void PhononCheckSRCut(int cutNum, int activeNum, int rank);
+void PhononReportWarnings(int rank);
 void PhononSamplerBegin(const int *eleNum, MPI_Comm comm);
 void PhononSamplerSweep(const int *eleNum);
 double PhononSamplerHopLogRatio(int from, int to);

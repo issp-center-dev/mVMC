@@ -48,6 +48,8 @@ inline double get_absmax(int idx_start, int idx_end, const double * const p) {
 extern inline double xdot(const int n, const double * const p, const double * const q);
 extern inline double get_absmax(int idx_start, int idx_end, const double * const p);
 
+#include "srcg_workspace.h"
+
 #define MVMC_SRCG_REAL
 #include "stcopt_cg_impl.c"
 #undef MVMC_SRCG_REAL
