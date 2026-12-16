@@ -523,8 +523,24 @@ static void testLocalEnergyFD(void) {
 }
 
 /* ---------------------------------------------------------------- */
-/* Quadratic and quartic corrections in displacement coordinates.   */
+/* Optional terms in displacement coordinates.                     */
 /* ---------------------------------------------------------------- */
+static void testBonds(void) {
+  PhononModel m;
+  const int nMax[] = {1, 1};
+  if (PhononModelAlloc(&m, 2, 2, nMax, 0, 0, 0)) exit(1);
+  check(PhononBondLimit(1, 2) == 0 && PhononBondLimit(4, 3) == 36 &&
+        PhononBondLimit(INT_MAX, INT_MAX) == INT_MAX / 16, "bond dimensions", 0, 0);
+  check(!PhononAllocBonds(&m, 0) && !m.bond, "no bonds", 0, 0);
+  check(PhononAllocBonds(&m, -1) && PhononAllocBonds(&m, 5) &&
+        PhononAllocBonds(&m, INT_MAX), "bond count", 0, 0);
+  if (PhononAllocBonds(&m, 4)) exit(1);
+  check(PhononAllocBonds(&m, 1) && m.nBond == 4, "repeat bond allocation", 0, 0);
+  PhononModelFree(&m);
+  check(!m.bond && !m.nBond, "reset bonds", 0, 0);
+  PhononModelFree(&m);
+}
+
 static void testAnharmonic(void) {
   PhononModel m;
   PhononState s;
@@ -927,6 +943,7 @@ int main(void) {
   testDerivatives();
   testLocalEnergyFD();
   testAnharmonic();
+  testBonds();
   testMeasure();
   testHistogram();
   testAllocGuards();

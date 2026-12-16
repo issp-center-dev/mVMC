@@ -1,7 +1,7 @@
 ---
-date: 2026-12-13
-datetime: 2026-12-13 20:30 JST
-model: Claude Fable 5.2 (Claude Code)
+date: 2026-12-16
+datetime: 2026-12-16 11:06 JST
+model: Claude Fable 5.2 (Claude Code), OpenAI Codex (GPT-6)
 summary: |
   Expert-mode input for the Holstein model on a four-site ring with two
   electrons: an optimization of the electron-phonon wave function and a
@@ -12,7 +12,7 @@ summary: |
 # Holstein model on a four-site ring
 
 A complete expert-mode input for a calculation with electron-phonon coupling
-(see the chapter "Electron-phonon coupling (Holstein type)" of the manual).
+(see the chapter "Electron-phonon coupling (Holstein and SSH types)" of the manual).
 
     H = -t sum_{<ij> s} (c+_{is} c_{js} + h.c.) + omega sum_i b+_i b_i
         - g_p sum_i (b+_i + b_i) n_i

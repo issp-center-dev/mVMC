@@ -153,28 +153,34 @@ def check_sr(ctx, read_sr_dump):
         q2 = data[:, -1]**2
         e = -2. + (2.*q2 - 1.) / (1. + q2) - 1.5*q2 + 0.25*q2**2
         deriv = (2.*q2 - 1.) / (np.sqrt(2.) * (1. + q2))
-        close(data[:, 5], e)
-        avg, o, eo, oo = read_sr_dump(wd / "sr.dat")
-        close([avg, o[-1], eo[-1], oo[-1, -1]],
-              [e.mean(), deriv.mean(), np.mean(e*deriv), np.mean(deriv**2)])
-        gradient = 2. * np.mean((e - e.mean()) * (deriv - deriv.mean()))
-        step = -0.02 * gradient / (1.02 * np.var(deriv))
-        out = wd / "output"
-        info = np.loadtxt(out / "zvo_SRinfo.dat", ndmin=2)[0]
-        close(info[1], 1, 0)
-        if not cg:
-            close(info[3], 0, 0)
-        if cg and info[-1] < 0:
-            raise AssertionError("SR-CG did not converge")
-        params = np.loadtxt(out / "zvo_var_001.dat")[:, 6::3]
-        update = params[1] - params[0]
-        close(update[:-1], 0.)
-        close(update[-1], step, 1.e-11 if not cg else 1.e-5 * abs(step))
-        moments = np.r_[avg, o, eo, np.diag(oo)]
-        if direct is None:
-            direct = moments, update
-        close(moments, direct[0], 1.e-12)
-        close((update - direct[1]) / np.max(np.abs(direct[1])), 0., 1.e-5)
+        direct = check_step(wd, data, e, deriv, cg, direct, read_sr_dump)
+
+
+def check_step(wd, data, e, deriv, cg, direct, read_sr_dump):
+    """Check the first SR step when only the last parameter is active."""
+    close(data[:, 5], e)
+    avg, o, eo, oo = read_sr_dump(wd / "sr.dat")
+    close([avg, o[-1], eo[-1], oo[-1, -1]],
+          [e.mean(), deriv.mean(), np.mean(e*deriv), np.mean(deriv**2)])
+    gradient = 2. * np.mean((e - e.mean()) * (deriv - deriv.mean()))
+    step = -0.02 * gradient / (1.02 * np.var(deriv))
+    out = wd / "output"
+    info = np.loadtxt(out / "zvo_SRinfo.dat", ndmin=2)[0]
+    close(info[1], 1, 0)
+    if not cg:
+        close(info[3], 0, 0)
+    if cg and info[-1] < 0:
+        raise AssertionError("SR-CG did not converge")
+    params = np.loadtxt(out / "zvo_var_001.dat")[:, 6::3]
+    update = params[1] - params[0]
+    close(update[:-1], 0.)
+    close(update[-1], step, 1.e-11 if not cg else 1.e-5 * abs(step))
+    moments = np.r_[avg, o, eo, np.diag(oo)]
+    if direct is None:
+        return moments, update
+    close(moments, direct[0], 1.e-12)
+    close((update - direct[1]) / np.max(np.abs(direct[1])), 0., 1.e-5)
+    return direct
 
 
 def check_example(ctx, sample_dir):

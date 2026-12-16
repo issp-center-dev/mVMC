@@ -39,6 +39,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  *   XiXj          idx disp disp
  *   PhononHistogram disp bins xmin xmax
  *   PhononAnharmonic disp delta_a b
+ *   OffDiagEPCoupling i j spin disp h
  * The group root reads the files; the tables are then sent to all ranks.
  *
  * Initial values of the phonon parameters (optional), in the format of the
@@ -67,7 +68,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 
 enum {
   PhDefOmega, PhDefFT, PhDefCoeff, PhDefCoupling, PhDefShift,
-  PhDefProj, PhDefAux, PhDefXiNj, PhDefXiXj, PhDefHistogram, PhDefAnharmonic,
+  PhDefProj, PhDefAux, PhDefXiNj, PhDefXiXj, PhDefHistogram, PhDefAnharmonic, PhDefBond,
   /* initial values; their rows are read by PhononReadInput() */
   PhDefInCoeff, PhDefInProj, PhDefEnd
 };
@@ -76,7 +77,7 @@ enum {
 
 static const char *PhDefName[PhDefEnd] = {
   "PhononOmega", "PhononFT", "PhononCoeff", "EPCoupling", "PhononShift",
-  "ElePhProj", "ElePhProjAux", "XiNj", "XiXj", "PhononHistogram", "PhononAnharmonic",
+  "ElePhProj", "ElePhProjAux", "XiNj", "XiXj", "PhononHistogram", "PhononAnharmonic", "OffDiagEPCoupling",
   "InPhononCoeff", "InElePhProj"
 };
 
@@ -85,6 +86,8 @@ static int PhDefCount[PhDefEnd];   /* count in the header */
 static int PhDefDone[PhDefEnd];    /* the rows were read (root only) */
 
 /* tables staged for the broadcast; the same size on every rank */
+static int *PhStageBondIdx = NULL;    /* [NOffDiagEPCoupling][4] i, j, spin, disp */
+static double *PhStageBondH = NULL;   /* [NOffDiagEPCoupling] */
 static int *PhStageAnhDisp = NULL;     /* [NPhononAnharmonic] */
 static double *PhStageAnhCoef = NULL;  /* [NPhononAnharmonic][2] delta_a, b */
 static int *PhStageNMax = NULL;        /* [NPhononMode] */
@@ -112,6 +115,7 @@ static int PhononDefSlot(int iKWidx) {
     case KWXiXj: return PhDefXiXj;
     case KWPhononHistogram: return PhDefHistogram;
     case KWPhononAnharmonic: return PhDefAnharmonic;
+    case KWOffDiagEPCoupling: return PhDefBond;
     case KWInPhononCoeff: return PhDefInCoeff;
     case KWInElePhProj: return PhDefInProj;
     default: return -1;
@@ -325,6 +329,17 @@ int PhononFinishCounts(int nsite) {
     fprintf(stderr, "Error: XiNj or XiXj has too many rows.\n");
     info = 1;
   }
+  if (PhDefPresent[PhDefBond]) {
+    const int limit = PhononBondLimit(nsite, (int)nMode);
+    if (limit == 0) {
+      fprintf(stderr, "Error: OffDiagEPCoupling requires at least two sites.\n");
+      info = 1;
+    } else if (PhDefCount[PhDefBond] < 1 || PhDefCount[PhDefBond] > limit) {
+      fprintf(stderr, "Error: OffDiagEPCoupling needs 1 to %d rows (got %d).\n",
+              limit, PhDefCount[PhDefBond]);
+      info = 1;
+    }
+  }
   for (slot = PhDefHistogram; slot <= PhDefAnharmonic; slot++) {
     if (PhDefPresent[slot] && (PhDefCount[slot] < 1 || PhDefCount[slot] > nMode)) {
       fprintf(stderr, "Error: %s needs 1 to %lld rows (got %d).\n",
@@ -371,13 +386,14 @@ int PhononFinishCounts(int nsite) {
   NEPCoupling = PhDefPresent[PhDefCoupling] ? PhDefCount[PhDefCoupling] : 0;
   NXiNj = PhDefPresent[PhDefXiNj] ? PhDefCount[PhDefXiNj] : 0;
   NXiXj = PhDefPresent[PhDefXiXj] ? PhDefCount[PhDefXiXj] : 0;
+  NOffDiagEPCoupling = PhDefPresent[PhDefBond] ? PhDefCount[PhDefBond] : 0;
   NPhononAnharmonic = PhDefPresent[PhDefAnharmonic] ? PhDefCount[PhDefAnharmonic] : 0;
   NPhononHistogram = PhDefPresent[PhDefHistogram] ? PhDefCount[PhDefHistogram] : 0;
   return 0;
 }
 
 void PhononBcastCounts(MPI_Comm comm) {
-  int buf[9];
+  int buf[10];
 
   buf[0] = NPhononMode;
   buf[1] = NPhononCoeff;
@@ -388,6 +404,7 @@ void PhononBcastCounts(MPI_Comm comm) {
   buf[6] = NXiXj;
   buf[7] = NPhononHistogram;
   buf[8] = NPhononAnharmonic;
+  buf[9] = NOffDiagEPCoupling;
   MPI_Bcast(buf, (int)(sizeof(buf) / sizeof(buf[0])), MPI_INT, 0, comm);
   MPI_Bcast(PhDefPresent, PhDefEnd, MPI_INT, 0, comm);
   MPI_Bcast(&DPhononSigma, 1, MPI_DOUBLE, 0, comm);
@@ -400,6 +417,7 @@ void PhononBcastCounts(MPI_Comm comm) {
   NXiXj = buf[6];
   NPhononHistogram = buf[7];
   NPhononAnharmonic = buf[8];
+  NOffDiagEPCoupling = buf[9];
   NPhononPara = NPhononCoeff + NElePhProj + NElePhProjAux;
 }
 
@@ -495,6 +513,8 @@ int PhononCheckSupported(int rank) {
  * second pass: the rows
  *-----------------------------------------------------------------*/
 static void PhononFreeStage(void) {
+  free(PhStageBondIdx); PhStageBondIdx = NULL;
+  free(PhStageBondH); PhStageBondH = NULL;
   free(PhStageAnhDisp); PhStageAnhDisp = NULL;
   free(PhStageAnhCoef); PhStageAnhCoef = NULL;
   free(PhStageNMax); PhStageNMax = NULL;
@@ -510,6 +530,7 @@ static void PhononFreeStage(void) {
 }
 
 static void *PhononStageAlloc(size_t count, size_t size) {
+  if (size && count > (size_t)-1 / size) return NULL;
   return calloc(count > 0 ? count : 1, size);
 }
 
@@ -523,6 +544,12 @@ int PhononAllocDef(void) {
   /* The mode limit (32767) bounds the pair counts and broadcast lengths. */
   if (NPhononHistogram < 0 || NPhononHistogram > NPhononMode) return 1;
   if (NPhononAnharmonic < 0 || NPhononAnharmonic > NPhononMode) return 1;
+  if (NOffDiagEPCoupling < 0 ||
+      NOffDiagEPCoupling > PhononBondLimit(Nsite, NPhononMode)) return 1;
+  if (NOffDiagEPCoupling > 0) {
+    PhStageBondIdx = PhononStageAlloc(4 * (size_t)NOffDiagEPCoupling, sizeof(int));
+    PhStageBondH = PhononStageAlloc((size_t)NOffDiagEPCoupling, sizeof(double));
+  }
   if (NPhononAnharmonic > 0) {
     PhStageAnhDisp = PhononStageAlloc((size_t)NPhononAnharmonic, sizeof(int));
     PhStageAnhCoef = PhononStageAlloc(2 * (size_t)NPhononAnharmonic, sizeof(double));
@@ -549,6 +576,7 @@ int PhononAllocDef(void) {
       PhStageCouplingVal == NULL || PhStageShift == NULL ||
       PhStageCoeffMode == NULL || PhStageCoeffN == NULL || XiNjIdx == NULL ||
       XiXjIdx == NULL ||
+      (NOffDiagEPCoupling > 0 && (PhStageBondIdx == NULL || PhStageBondH == NULL)) ||
       (NPhononAnharmonic > 0 && (PhStageAnhDisp == NULL || PhStageAnhCoef == NULL)) ||
       (NPhononHistogram > 0 && (PhHistIdx == NULL || PhHistRange == NULL))) {
     free(PhHistIdx); PhHistIdx = NULL;
@@ -567,6 +595,55 @@ int PhononAllocDef(void) {
   for (i = 0; i < 2 * (size_t)NXiNj; i++) XiNjIdx[i] = -1;
   for (i = 0; i < 2 * (size_t)NXiXj; i++) XiXjIdx[i] = -1;
   return 0;
+}
+
+/* Sort a copy for duplicate detection. Keep the evaluation order unchanged. */
+typedef struct {
+  int index[4], row;
+} PhononBondKey;
+
+static int PhononCompareBondKeys(const void *left, const void *right) {
+  const PhononBondKey *a = left, *b = right;
+  int k;
+  for (k = 0; k < 4; k++) {
+    if (a->index[k] < b->index[k]) return -1;
+    if (a->index[k] > b->index[k]) return 1;
+  }
+  return 0;
+}
+
+static int PhononReadBonds(FILE *fp, const char *file) {
+  const int n = NOffDiagEPCoupling;
+  PhononBondKey *keys = PhononStageAlloc((size_t)n, sizeof(*keys));
+  int row, info = 0;
+  if (keys == NULL) return PhononDefError(file, "memory allocation failed.");
+  for (row = 0; row < n && info == 0; row++) {
+    int *iv = keys[row].index;
+    keys[row].row = row;
+    if (PhononReadRow(fp, file, row, 4, iv, 1, PhStageBondH + row) != 0) info = 1;
+    else if (iv[0] < 0 || iv[0] >= Nsite || iv[1] < 0 || iv[1] >= Nsite)
+      info = PhononRowError(file, row, "the site index is out of range.");
+    else if (iv[0] >= iv[1])
+      info = PhononRowError(file, row,
+          "each row includes both directions. Write the bond once with i < j.");
+    else if (iv[2] != 0 && iv[2] != 1)
+      info = PhononRowError(file, row, "spin must be 0 or 1.");
+    else if (iv[3] < 0 || iv[3] >= NPhononMode)
+      info = PhononRowError(file, row, "the displacement index is out of range.");
+    else memcpy(PhStageBondIdx + 4 * row, iv, sizeof(keys[row].index));
+  }
+  if (info == 0) {
+    qsort(keys, (size_t)n, sizeof(*keys), PhononCompareBondKeys);
+    for (row = 1; row < n; row++) {
+      if (PhononCompareBondKeys(keys + row - 1, keys + row) == 0) {
+        int a = keys[row - 1].row, b = keys[row].row;
+        info = PhononRowError(file, a > b ? a : b, "duplicate (i, j, spin, disp).");
+        break;
+      }
+    }
+  }
+  free(keys);
+  return info;
 }
 
 /* Read the rows of one phonon file (group root). The file is positioned
@@ -712,6 +789,10 @@ int PhononReadDef(int iKWidx, FILE *fp, const char *defname, int *optFlag,
                                  paraStart + NPhononCoeff + NElePhProj, optFlag);
       }
       if (info == 0) *countIdx += NElePhProjAux;
+      break;
+
+    case PhDefBond:
+      info = PhononReadBonds(fp, defname);
       break;
 
     case PhDefAnharmonic:
@@ -954,6 +1035,10 @@ int PhononBcastDef(MPI_Comm comm) {
     MPI_Bcast(PhStageAnhDisp, NPhononAnharmonic, MPI_INT, 0, comm);
     MPI_Bcast(PhStageAnhCoef, 2 * NPhononAnharmonic, MPI_DOUBLE, 0, comm);
   }
+  if (NOffDiagEPCoupling > 0) {
+    MPI_Bcast(PhStageBondIdx, 4 * NOffDiagEPCoupling, MPI_INT, 0, comm);
+    MPI_Bcast(PhStageBondH, NOffDiagEPCoupling, MPI_DOUBLE, 0, comm);
+  }
   MPI_Bcast(PhStageOmega, nMode, MPI_DOUBLE, 0, comm);
   MPI_Bcast(PhStageFT, nMode * nMode, MPI_DOUBLE, 0, comm);
   MPI_Bcast(PhStageCouplingVal, NEPCoupling, MPI_DOUBLE, 0, comm);
@@ -963,6 +1048,7 @@ int PhononBcastDef(MPI_Comm comm) {
                           NElePhProjAux, NEPCoupling);
   if (info == 0 && PhModel.nCoeff != NPhononCoeff) info = 1;
   if (info == 0) info = PhononAllocAnharmonic(&PhModel, NPhononAnharmonic);
+  if (info == 0) info = PhononAllocBonds(&PhModel, NOffDiagEPCoupling);
   if (info != 0) PhononModelFree(&PhModel);
   if (info == 0) {
     for (k = 0; k < nMode; k++) {
@@ -972,6 +1058,14 @@ int PhononBcastDef(MPI_Comm comm) {
     }
     for (i = 0; i < nMode * nMode; i++) PhModel.ft[i] = PhStageFT[i];
     for (i = 0; i < Nsite * nMode; i++) PhModel.alphaIdx[i] = PhStageAlphaIdx[i];
+    for (i = 0; i < NOffDiagEPCoupling; i++) {
+      PhononBond *bond = &PhModel.bond[i];
+      bond->i = PhStageBondIdx[4 * i];
+      bond->j = PhStageBondIdx[4 * i + 1];
+      bond->spin = PhStageBondIdx[4 * i + 2];
+      bond->disp = PhStageBondIdx[4 * i + 3];
+      bond->h = PhStageBondH[i];
+    }
     for (i = 0; i < NPhononAnharmonic; i++) {
       PhModel.anharmonic[i].disp = PhStageAnhDisp[i];
       PhModel.anharmonic[i].deltaA = PhStageAnhCoef[2 * i];

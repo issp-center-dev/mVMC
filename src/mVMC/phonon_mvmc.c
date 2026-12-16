@@ -341,6 +341,12 @@ void PhononSamplerToBurn(void) {
 /*-----------------------------------------------------------------
  * measurement of a stored sample
  *-----------------------------------------------------------------*/
+#ifdef MVMC_ENABLE_FAULT_INJECTION
+/* Tests can prescribe the normal coordinates for a single measurement
+ * block. This does not modify the Markov chain or its stored samples. */
+static FILE *PhTestCoordinates = NULL;
+#endif
+
 /* Rebuild the phonon state of the sample. From here to PhononCalEnd() the
  * electron Green functions include the electron-phonon factor. */
 void PhononCalBegin(int sample, const int *eleNum, MPI_Comm comm) {
@@ -348,6 +354,16 @@ void PhononCalBegin(int sample, const int *eleNum, MPI_Comm comm) {
 
   memcpy(PhCalState.q, PhSampleQ + (size_t)sample * (size_t)NPhononMode,
          sizeof(double) * (size_t)NPhononMode);
+#ifdef MVMC_ENABLE_FAULT_INJECTION
+  if (PhTestCoordinates != NULL) {
+    int k;
+    for (k = 0; k < NPhononMode; k++) {
+      if (fscanf(PhTestCoordinates, "%lf", &PhCalState.q[k]) != 1 ||
+          !isfinite(PhCalState.q[k]))
+        PhononAbort(comm, "expected finite normal coordinates for every test sample.");
+    }
+  }
+#endif
   PhononStateRebuild(&PhModel, eleNum, &PhCalState);
   if (!PhononStateIsValid(&PhModel, &PhCalState)) {
     snprintf(message, sizeof(message),
@@ -442,7 +458,19 @@ static int PhDumpGroup, PhDumpChain, PhDumpBlock;
 void PhononBeginSampleDump(int parentRank) {
   const char *prefix = getenv("MVMC_PHONON_SAMPLE_DUMP");
   char path[D_FileNameMax];
+  const char *coords = getenv("MVMC_PHONON_TEST_COORDINATES");
   int world, length;
+  if (coords != NULL && *coords) {
+    int size;
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    if (size != 1 || NVMCCalMode != 1 || reweight != 0 || NDataQtySmp != 1 ||
+        prefix == NULL || !*prefix)
+      PhononAbort(MPI_COMM_WORLD,
+          "test coordinates require one rank, one measurement block, a sample dump and reweight 0.");
+    PhTestCoordinates = fopen(coords, "r");
+    if (PhTestCoordinates == NULL)
+      PhononAbort(MPI_COMM_WORLD, "cannot open MVMC_PHONON_TEST_COORDINATES.");
+  }
   if (prefix == NULL || *prefix == '\0') return;
   MPI_Comm_rank(MPI_COMM_WORLD, &world);
   length = snprintf(path, sizeof(path), "%s.%d", prefix, world);
@@ -467,6 +495,13 @@ void PhononDumpSample(int sample, const int *eleNum, double w, double energy) {
 
 void PhononCalEnd(void) {
 #ifdef MVMC_ENABLE_FAULT_INJECTION
+  if (PhTestCoordinates != NULL) {
+    char extra;
+    int failed = fscanf(PhTestCoordinates, " %c", &extra) == 1 || ferror(PhTestCoordinates);
+    if (fclose(PhTestCoordinates) || failed)
+      PhononAbort(MPI_COMM_WORLD, "unexpected data after the last test coordinate.");
+    PhTestCoordinates = NULL;
+  }
   if (PhSampleDump != NULL) {
     int failed = ferror(PhSampleDump);
     if (fclose(PhSampleDump) || failed)
