@@ -41,6 +41,7 @@ int NElePhProjAux = 0;  /* number of auxiliary linear parameters */
 int NPhononPara = 0;    /* NPhononCoeff + NElePhProj + NElePhProjAux, at the end of Para */
 int NEPCoupling = 0;    /* number of density-displacement couplings */
 int NXiNj = 0;          /* number of measured <x_r n_i> */
+int NPhononHistogram = 0; /* number of displacements with a requested distribution */
 int NXiXj = 0;          /* number of measured <x_r x_r'> */
 /* Width of the Gaussian proposal of a normal coordinate (ModPara keyword
  * DPhononSigma). The proposal is centred on the Gaussian part of the wave
@@ -59,6 +60,8 @@ double *PhProposalHerm = NULL; /* work space of a proposal */
 
 int *XiNjIdx = NULL; /* [NXiNj][2] displacement, site */
 int *XiXjIdx = NULL; /* [NXiXj][2] displacement, displacement */
+int *PhHistIdx = NULL;     /* [NPhononHistogram][2] displacement, bins */
+double *PhHistRange = NULL; /* [NPhononHistogram][2] lower, upper */
 double *PhysPhX = NULL;  /* [NPhononMode] <x_r> */
 double *PhysXiNj = NULL; /* [NXiNj] */
 double *PhysXiXj = NULL; /* [NXiXj] */
@@ -105,7 +108,7 @@ void PhononSamplerToBurn(void);
 void PhononCalBegin(int sample, const int *eleNum, MPI_Comm comm);
 double PhononCalEnergy(const int *eleNum, MPI_Comm comm);
 void PhononCalDerivatives(double complex *srOptO, const int *eleNum);
-void PhononCalMeasure(double w, const int *eleNum);
+void PhononCalMeasure(double w, const int *eleNum, int sample, MPI_Comm comm);
 void PhononMeasurementError(MPI_Comm comm, int sample, const char *quantity);
 void PhononCheckMoments(MPI_Comm comm, int sample);
 void PhononCalEnd(void);
@@ -116,6 +119,8 @@ void PhononOutputData(void);
 void PhononOutputOptData(FILE *fp, int n);
 #ifdef MVMC_ENABLE_FAULT_INJECTION
 void PhononDumpSROpt(int step, int rank);
+void PhononBeginSampleDump(int parentRank);
+void PhononDumpSample(int sample, const int *eleNum, double w, double energy);
 #endif
 void PhononInitFilePhysCal(int idx);
 void PhononCloseFilePhysCal(void);

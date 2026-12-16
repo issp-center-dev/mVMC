@@ -3286,6 +3286,7 @@ endif()
 # the fixed seed practically never fails on a platform with another
 # floating-point history.
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_case.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_histogram.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_phonon.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_reference DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 
@@ -3308,6 +3309,9 @@ endfunction(add_phonon_mpi_test)
 
 add_phonon_test(Phonon_Exact exact)
 add_phonon_test(Phonon_Input input)
+add_phonon_test(Phonon_Histogram histogram
+    --sample-dir ${CMAKE_SOURCE_DIR}/samples/ElectronPhonon/Displacement)
+add_phonon_test(Phonon_Histogram_Input histogram --case input)
 add_phonon_test(Phonon_Measure_case2a measure --case case2a --seed 45100001)
 add_phonon_test(Phonon_Measure_case2b measure --case case2b --seed 45100002)
 add_phonon_test(Phonon_Measure_Exchange measure --case case2a --expath 1 --seed 45100003)
@@ -3347,6 +3351,10 @@ add_phonon_test(Phonon_Sample sample
 if(MPI_FOUND)
     add_phonon_mpi_test(Phonon_Exact_2_mpi 2 exact)
     add_phonon_mpi_test(Phonon_Input_2_mpi 2 input)
+    add_phonon_mpi_test(Phonon_Histogram_Input_2_mpi 2 histogram --case input)
+    add_phonon_mpi_test(Phonon_Histogram_2_mpi 2 histogram)
+    add_phonon_mpi_test(Phonon_Histogram_Split_2_mpi 2 histogram --nsplit 2)
+    add_phonon_mpi_test(Phonon_Histogram_Split_4_mpi 4 histogram --nsplit 2)
     add_phonon_mpi_test(Phonon_Measure_case2a_2_mpi 2 measure --case case2a --seed 45500001)
     add_phonon_mpi_test(Phonon_SR_case2a_2_mpi 2 sr --case case2a --seed 45500002)
     add_phonon_mpi_test(Phonon_Optimize_N4_2_mpi 2 optimize --case n4_w05_nmax3 --seed 45500003)

@@ -131,6 +131,20 @@ double PhononLocalEnergy(const PhononModel *m, const int *eleNum,
                          const PhononState *s, double *parts);
 
 /* phonon_calgrn.c */
+#define PHONON_HISTOGRAM_MAX 1048576 /* cells including both tails, all rows */
+typedef struct PhononHistogram {
+  int length;
+  int *offset;
+  double *edge; /* B+1 edges per row, padded to the B+2 weight stride */
+  double *sum, *reduced;
+} PhononHistogram;
+
+int PhononHistogramSize(int length, int bins);
+int PhononHistogramEdges(int bins, double lo, double hi, double *edge);
+int PhononHistogramAlloc(PhononHistogram *h, int rows, const int *idx, const double *range);
+void PhononHistogramFree(PhononHistogram *h);
+int PhononHistogramAdd(int bins, const double *edge, double x, double w, double *sum);
+
 void PhononMeasure(const PhononModel *m, const int *eleNum,
                    const PhononState *s, double w, double *sumX,
                    int nXN, const int *xnIdx, double *sumXN,

@@ -23,6 +23,9 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  * Variational Monte Carlo
  * Electron-phonon coupling: displacement observables
  *-------------------------------------------------------------*/
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include "phonon.h"
 
 /* Add one sample of weight w to
@@ -47,4 +50,85 @@ void PhononMeasure(const PhononModel *m, const int *eleNum,
   for (j = 0; j < nXX; j++) {
     sumXX[j] += w * s->x[xxIdx[2 * j]] * s->x[xxIdx[2 * j + 1]];
   }
+}
+
+/* Return the new total including both tails, or -1 before adding a row
+ * that cannot fit. This also bounds all edge and weight array indices. */
+int PhononHistogramSize(int length, int bins) {
+  if (length < 0 || length > PHONON_HISTOGRAM_MAX ||
+      bins < 1 || bins > PHONON_HISTOGRAM_MAX - length - 2) return -1;
+  return length + bins + 2;
+}
+
+/* Passing NULL validates the same rounded edges without retaining them. */
+int PhononHistogramEdges(int bins, double lo, double hi, double *edge) {
+  const double span = hi - lo;
+  double prev = lo;
+  int j;
+  if (PhononHistogramSize(0, bins) < 0 || !isfinite(span) || span <= 0.0) return 1;
+  if (edge != NULL) edge[0] = lo;
+  for (j = 1; j <= bins; j++) {
+    double next = j == bins ? hi : lo + span * ((double)j / bins);
+    double width = next - prev;
+    if (!isfinite(width) || width <= 0.0 || !isfinite(1.0 / width)) return 1;
+    if (edge != NULL) edge[j] = next;
+    prev = next;
+  }
+  return 0;
+}
+
+void PhononHistogramFree(PhononHistogram *h) {
+  free(h->offset);
+  free(h->edge);
+  free(h->sum);
+  free(h->reduced);
+  *h = (PhononHistogram){0};
+}
+
+/* idx: (displacement, bins), range: (lower, upper), both in input order.
+ * Start with a zero-initialized histogram. */
+int PhononHistogramAlloc(PhononHistogram *h, int rows, const int *idx, const double *range) {
+  int i, length = 0;
+  if (h->length != 0 || rows < 1 || rows > PHONON_HISTOGRAM_MAX / 3 ||
+      (size_t)rows > SIZE_MAX / sizeof(int)) return 1;
+  for (i = 0; i < rows; i++) {
+    length = PhononHistogramSize(length, idx[2 * i + 1]);
+    if (length < 0) return 1;
+  }
+  if ((size_t)length > SIZE_MAX / sizeof(double)) return 1;
+  h->offset = (int *)calloc((size_t)rows, sizeof(int));
+  h->edge = (double *)calloc((size_t)length, sizeof(double));
+  h->sum = (double *)calloc((size_t)length, sizeof(double));
+  h->reduced = (double *)calloc((size_t)length, sizeof(double));
+  if (!h->offset || !h->edge || !h->sum || !h->reduced) {
+    PhononHistogramFree(h);
+    return 1;
+  }
+  for (i = 0; i < rows; i++) {
+    int bins = idx[2 * i + 1];
+    h->offset[i] = h->length;
+    if (PhononHistogramEdges(bins, range[2 * i], range[2 * i + 1],
+                             h->edge + h->length) != 0) {
+      PhononHistogramFree(h);
+      return 1;
+    }
+    h->length += bins + 2;
+  }
+  return 0;
+}
+
+/* Count edges <= x. The result is 0 for the left tail, 1..B for
+ * [edge[j],edge[j+1]), and B+1 for the right tail (including Xmax). */
+int PhononHistogramAdd(int bins, const double *edge, double x, double w, double *sum) {
+  int left = 0, right;
+  if (bins < 1 || bins > PHONON_HISTOGRAM_MAX - 2 ||
+      !isfinite(x) || !isfinite(w) || w < 0.0) return 1;
+  right = bins + 1;
+  while (left < right) {
+    int mid = left + (right - left) / 2;
+    if (x < edge[mid]) right = mid;
+    else left = mid + 1;
+  }
+  sum[left] += w;
+  return !isfinite(sum[left]);
 }

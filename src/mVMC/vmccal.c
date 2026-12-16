@@ -287,6 +287,9 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
   printf("  Debug: SplitLoop\n");
 #endif
   SplitLoop(&sampleStart,&sampleEnd,NVMCSample,rank,size);
+#ifdef MVMC_ENABLE_FAULT_INJECTION
+  if (NPhononMode > 0) PhononBeginSampleDump(parentRank);
+#endif
 
   /* initialization */
   StartTimer(24);
@@ -539,6 +542,9 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
     Etot  += w * e;
     Etot2 += w * conj(e) * e;
     if (NPhononMode > 0) PhononCheckMoments(comm_parent, sample);
+#ifdef MVMC_ENABLE_FAULT_INJECTION
+    if (NPhononMode > 0) PhononDumpSample(sample, eleNum, w, creal(e));
+#endif
 #ifdef _DEBUG_VMCCAL
     printf("  Debug: sample=%d: calculateOpt \n",sample);
 #endif
@@ -611,7 +617,7 @@ void VMCMainCal(MPI_Comm comm_parent, MPI_Comm comm) {
       fprintf(stdout, "Debug: Start: CalcGreenFunc\n");
 #endif
       CalculateGreenFunc(w,ip,eleIdx,eleCfg,eleNum,eleProjCnt,rbmCnt);
-      if (NPhononMode > 0) PhononCalMeasure(w, eleNum);
+      if (NPhononMode > 0) PhononCalMeasure(w, eleNum, sample, comm_parent);
       StopTimer(42);
 
       if(NLanczosMode>0){
