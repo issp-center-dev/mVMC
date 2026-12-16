@@ -3286,6 +3286,7 @@ endif()
 # the fixed seed practically never fails on a platform with another
 # floating-point history.
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_case.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_anharmonic.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_histogram.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_phonon.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_reference DESTINATION ${CMAKE_BINARY_DIR}/test/python)
@@ -3309,6 +3310,9 @@ endfunction(add_phonon_mpi_test)
 
 add_phonon_test(Phonon_Exact exact)
 add_phonon_test(Phonon_Input input)
+add_phonon_test(Phonon_Anharmonic anharmonic
+    --sample-dir ${CMAKE_SOURCE_DIR}/samples/ElectronPhonon/DoubleWell)
+add_phonon_test(Phonon_Anharmonic_Input anharmonic --case input)
 add_phonon_test(Phonon_Histogram histogram
     --sample-dir ${CMAKE_SOURCE_DIR}/samples/ElectronPhonon/Displacement)
 add_phonon_test(Phonon_Histogram_Input histogram --case input)
@@ -3351,6 +3355,10 @@ add_phonon_test(Phonon_Sample sample
 if(MPI_FOUND)
     add_phonon_mpi_test(Phonon_Exact_2_mpi 2 exact)
     add_phonon_mpi_test(Phonon_Input_2_mpi 2 input)
+    add_phonon_mpi_test(Phonon_Anharmonic_Input_2_mpi 2 anharmonic --case input)
+    add_phonon_mpi_test(Phonon_Anharmonic_2_mpi 2 anharmonic)
+    add_phonon_mpi_test(Phonon_Anharmonic_Split_2_mpi 2 anharmonic --nsplit 2)
+    add_phonon_mpi_test(Phonon_Anharmonic_Split_4_mpi 4 anharmonic --nsplit 2)
     add_phonon_mpi_test(Phonon_Histogram_Input_2_mpi 2 histogram --case input)
     add_phonon_mpi_test(Phonon_Histogram_2_mpi 2 histogram)
     add_phonon_mpi_test(Phonon_Histogram_Split_2_mpi 2 histogram --nsplit 2)

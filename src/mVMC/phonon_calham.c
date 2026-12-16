@@ -28,13 +28,14 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #include "phonon.h"
 
 /* Local energy of
- *   sum_k omega_k/2 (-d^2/dq_k^2 + q_k^2 - 1) + sum_{r i} g_{r i} x_r n_i - sum_r s_r x_r.
+ *   sum_k omega_k/2 (-d^2/dq_k^2 + q_k^2 - 1) + sum_{r i} g_{r i} x_r n_i - sum_r s_r x_r
+ *   + sum_r (deltaA_r x_r^2 + b_r x_r^4).
  *
  * With Psi ~ prod_k exp(-q_k^2/2) P_k(q_k) exp(A_k q_k), the oscillator part is
  *   omega_k/2 [ q^2 - 1 - A^2 - 2 A phi'/phi - phi''/phi ]
  *   = omega_k/2 [ -A^2 + 2 A q - 2 A P'/P - P''/P + 2 q P'/P ].
  * The energy is measured from the zero-point energy: a Gaussian without
- * coupling gives 0 at every coordinate.
+ * coupling or potential corrections gives 0 at every coordinate.
  *
  * parts, if not NULL, receives {oscillator, coupling, shift}. */
 double PhononLocalEnergy(const PhononModel *m, const int *eleNum,
@@ -55,6 +56,16 @@ double PhononLocalEnergy(const PhononModel *m, const int *eleNum,
     r2 = d2 / s->poly[k];
     eOsc += 0.5 * m->omega[k] *
             (-a * a + 2.0 * a * q - 2.0 * a * r1 - r2 + 2.0 * q * r1);
+  }
+  /* A diagonal potential changes only the oscillator energy. Use the
+   * displacement after the mode transformation, including its units. */
+  for (c = 0; c < m->nAnharmonic; c++) {
+    const PhononAnharmonicTerm *term = &m->anharmonic[c];
+    if (term->deltaA != 0.0 || term->b != 0.0) {
+      const double x = s->x[term->disp];
+      const double x2 = x * x;
+      eOsc += x2 * (term->deltaA + term->b * x2);
+    }
   }
   for (c = 0; c < m->nCoupling; c++) {
     r = m->couplingDisp[c];

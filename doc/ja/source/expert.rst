@@ -421,7 +421,7 @@
      - 出力するTwist演算子を指定します。
    * - Lattice
      - サイト番号に対するユニットセル内部座標を含めた格子ベクトルを指定します。Twist演算子計算時に使用されます。
-   * - PhononOmega, PhononFT, PhononCoeff, EPCoupling, PhononShift, ElePhProj, ElePhProjAux, XiNj, XiXj, InPhononCoeff, InElePhProj
+   * - PhononOmega, PhononFT, PhononCoeff, EPCoupling, PhononShift, ElePhProj, ElePhProjAux, XiNj, XiXj, PhononHistogram, PhononAnharmonic, InPhononCoeff, InElePhProj
      - 電子–格子結合（Holstein 型）の模型、変分パラメータ、測定する物理量、初期値を指定します。書式は :ref:`electronphonon` を参照してください。
 
 ModParaファイル (modpara.def)
