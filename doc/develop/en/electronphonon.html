@@ -290,6 +290,11 @@ parameter for optimization and 0 keeps it fixed.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">output</span> <span class="pre">index</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">r'</span></code></p></td>
 <td><p>Correlation <span class="math notranslate nohighlight">\(\langle x_r x_{r'} \rangle\)</span> between displacements.</p></td>
 </tr>
+<tr class="row-even"><td><p>PhononHistogram</p></td>
+<td><p>number of rows</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">Nbin</span></code> <code class="docutils literal notranslate"><span class="pre">Xmin</span></code> <code class="docutils literal notranslate"><span class="pre">Xmax</span></code></p></td>
+<td><p>Distribution of displacement <span class="math notranslate nohighlight">\(x_r\)</span>, one row per requested displacement.</p></td>
+</tr>
 </tbody>
 </table>
 <p>With <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code>, mVMC outputs the mean <span class="math notranslate nohighlight">\(\langle x_r\rangle\)</span>
@@ -386,6 +391,25 @@ neighbouring site (index 1).</p>
 <span class="mi">1</span> <span class="mi">1</span>
 </pre></div>
 </div>
+<p>To measure a displacement distribution, add the following line to <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code>.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>PhononHistogram hist.def
+</pre></div>
+</div>
+<p>For example, <code class="docutils literal notranslate"><span class="pre">hist.def</span></code> below requests eight equal intervals for displacement 0.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>======================
+NPhononHistogram 1
+======================
+======================
+======================
+0 8 -2.0 2.0
+</pre></div>
+</div>
+<p>Use one or more rows with distinct, zero-based displacement indices.
+Each row specifies a positive integer <code class="docutils literal notranslate"><span class="pre">Nbin</span></code> and finite limits <code class="docutils literal notranslate"><span class="pre">Xmin</span> <span class="pre">&lt;</span> <span class="pre">Xmax</span></code>.
+The sum of <code class="docutils literal notranslate"><span class="pre">Nbin</span> <span class="pre">+</span> <span class="pre">2</span></code> over all rows may be at most 1,048,576.
+The edges must remain strictly increasing in double precision. The span,
+each bin width and its reciprocal must be finite. The input is checked in
+both modes. Only <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code> accumulates and writes histograms.</p>
 <p>The ModPara file accepts the following parameter.</p>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">DPhononSigma</span></code></p>
@@ -469,6 +493,12 @@ parameters differs.</p></li>
 <tr class="row-odd"><td><p>xxx_xixj_yyy.dat</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">r'</span></code> <span class="math notranslate nohighlight">\(\langle x_r x_{r'} \rangle\)</span> for the pairs given in <code class="docutils literal notranslate"><span class="pre">XiXj</span></code>.</p></td>
 </tr>
+<tr class="row-even"><td><p>xxx_phonon_hist_yyy.dat</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">j</span> <span class="pre">lo</span> <span class="pre">hi</span> <span class="pre">p</span> <span class="pre">density</span></code> for each interval of <code class="docutils literal notranslate"><span class="pre">PhononHistogram</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>xxx_phonon_hist_tail_yyy.dat</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">p_left</span> <span class="pre">p_right</span> <span class="pre">W</span></code> for each requested displacement.</p></td>
+</tr>
 <tr class="row-even"><td><p>***_phonon_coeff_opt.dat</p></td>
 <td><p>Optimized <span class="math notranslate nohighlight">\(c_{kn}\)</span>. Written when <code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code> is 2 or larger.</p></td>
 </tr>
@@ -489,6 +519,24 @@ statistical error separately from independent bin averages.</p>
 <p><code class="docutils literal notranslate"><span class="pre">OneBodyG</span></code> and <code class="docutils literal notranslate"><span class="pre">TwoBodyG</span></code> include the electron-phonon correlation factor.
 <code class="docutils literal notranslate"><span class="pre">TwoBodyGEx</span></code> averages products of one-body Green functions formed on each
 sample. Oscillator parameters also appear in <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> and <code class="docutils literal notranslate"><span class="pre">xxx_var_zzz.dat</span></code>.</p>
+<p><strong>Displacement distribution</strong></p>
+<p>With <code class="docutils literal notranslate"><span class="pre">PhononHistogram</span></code>, each measurement block produces two text files,
+also with <code class="docutils literal notranslate"><span class="pre">-b</span></code>. The files follow <code class="docutils literal notranslate"><span class="pre">OutputDir</span></code>, <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> and
+<code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code>. Rows follow the input order, then the bin number <code class="docutils literal notranslate"><span class="pre">j</span></code>
+from 0, including empty bins. The coordinate is
+<span class="math notranslate nohighlight">\(x_r=\sum_k T_{kr}q_k\)</span>. The interval <code class="docutils literal notranslate"><span class="pre">lo</span> <span class="pre">&lt;=</span> <span class="pre">x_r</span> <span class="pre">&lt;</span> <span class="pre">hi</span></code> has
+probability <code class="docutils literal notranslate"><span class="pre">p</span></code> equal to its sample weight divided by the total weight
+<code class="docutils literal notranslate"><span class="pre">W</span></code> of the block. The density <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">/</span> <span class="pre">(hi</span> <span class="pre">-</span> <span class="pre">lo)</span></code> has units of inverse
+displacement. The tail probabilities cover <code class="docutils literal notranslate"><span class="pre">x_r</span> <span class="pre">&lt;</span> <span class="pre">Xmin</span></code> and <code class="docutils literal notranslate"><span class="pre">x_r</span> <span class="pre">&gt;=</span> <span class="pre">Xmax</span></code>.
+Rounding of interior bin edges can vary across platforms. For post-processing,
+use the <code class="docutils literal notranslate"><span class="pre">lo</span></code> and <code class="docutils literal notranslate"><span class="pre">hi</span></code> columns in the output. They give the exact edges used
+to assign samples to bins.</p>
+<div class="math notranslate nohighlight">
+\[p_{\rm left}+\sum_j P_j(\mathrm{hi}_j-\mathrm{lo}_j)+p_{\rm right}=1,
+\qquad P_j=\frac{p_j}{\mathrm{hi}_j-\mathrm{lo}_j}.\]</div>
+<p>To combine blocks with identical intervals, weight each probability by
+the corresponding <code class="docutils literal notranslate"><span class="pre">W</span></code>. See <code class="docutils literal notranslate"><span class="pre">samples/ElectronPhonon/Displacement</span></code> for
+an example with two Gaussian distributions.</p>
 </section>
 <section id="supported-range">
 <h2>Supported range<a class="headerlink" href="#supported-range" title="Link to this heading">¶</a></h2>

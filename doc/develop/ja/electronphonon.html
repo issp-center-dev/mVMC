@@ -267,6 +267,11 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">出力番号</span></code> <code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">r'</span></code></p></td>
 <td><p>変位どうしの相関 <span class="math notranslate nohighlight">\(\langle x_r x_{r'} \rangle\)</span> 。</p></td>
 </tr>
+<tr class="row-even"><td><p>PhononHistogram</p></td>
+<td><p>行の数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">Nbin</span></code> <code class="docutils literal notranslate"><span class="pre">Xmin</span></code> <code class="docutils literal notranslate"><span class="pre">Xmax</span></code></p></td>
+<td><p>変位 <span class="math notranslate nohighlight">\(x_r\)</span> の確率分布。測定する変位ごとに1行です。</p></td>
+</tr>
 </tbody>
 </table>
 <p><code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code> では、測定用のファイルを省略しても各変位の平均 <span class="math notranslate nohighlight">\(\langle x_r\rangle\)</span> を出力します。
@@ -358,6 +363,24 @@ NXiNj 1
 <span class="mi">1</span> <span class="mi">1</span>
 </pre></div>
 </div>
+<p>変位の分布を測定する場合は、 <code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> に次の行を加えます。</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>PhononHistogram hist.def
+</pre></div>
+</div>
+<p>例えば、次の <code class="docutils literal notranslate"><span class="pre">hist.def</span></code> では変位0の測定範囲を8等分します。</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>======================
+NPhononHistogram 1
+======================
+======================
+======================
+0 8 -2.0 2.0
+</pre></div>
+</div>
+<p>1行以上を指定します。変位番号は0から始め、重複させないでください。
+各行の <code class="docutils literal notranslate"><span class="pre">Nbin</span></code> は正の整数で、有限の両端を <code class="docutils literal notranslate"><span class="pre">Xmin</span> <span class="pre">&lt;</span> <span class="pre">Xmax</span></code> の順に指定します。
+全行の <code class="docutils literal notranslate"><span class="pre">Nbin</span> <span class="pre">+</span> <span class="pre">2</span></code> の合計は 1,048,576 以下です。
+倍精度で境界が狭義単調増加し、両端の差、各区間の幅とその逆数が有限である必要があります。
+最適化と測定の両方で入力を検査し、 <code class="docutils literal notranslate"><span class="pre">NVMCCalMode</span> <span class="pre">=</span> <span class="pre">1</span></code> のときだけ集計・出力します。</p>
 <p>ModPara ファイルには次のパラメータを書けます。</p>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">DPhononSigma</span></code></p>
@@ -423,6 +446,12 @@ NXiNj 1
 <tr class="row-odd"><td><p>xxx_xixj_yyy.dat</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">r</span></code> <code class="docutils literal notranslate"><span class="pre">r'</span></code> <span class="math notranslate nohighlight">\(\langle x_r x_{r'} \rangle\)</span> 。 <code class="docutils literal notranslate"><span class="pre">XiXj</span></code> で指定した組。</p></td>
 </tr>
+<tr class="row-even"><td><p>xxx_phonon_hist_yyy.dat</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">PhononHistogram</span></code> の各区間の <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">j</span> <span class="pre">lo</span> <span class="pre">hi</span> <span class="pre">p</span> <span class="pre">density</span></code> 。</p></td>
+</tr>
+<tr class="row-odd"><td><p>xxx_phonon_hist_tail_yyy.dat</p></td>
+<td><p>指定した変位ごとの <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">p_left</span> <span class="pre">p_right</span> <span class="pre">W</span></code> 。</p></td>
+</tr>
 <tr class="row-even"><td><p>***_phonon_coeff_opt.dat</p></td>
 <td><p>最適化した <span class="math notranslate nohighlight">\(c_{kn}\)</span> 。 <code class="docutils literal notranslate"><span class="pre">NSROptItrSmp</span></code> が2以上のときに出力します。</p></td>
 </tr>
@@ -441,6 +470,23 @@ NXiNj 1
 <p><code class="docutils literal notranslate"><span class="pre">OneBodyG</span></code> と <code class="docutils literal notranslate"><span class="pre">TwoBodyG</span></code> のグリーン関数には電子と変位の相関因子が入ります。
 <code class="docutils literal notranslate"><span class="pre">TwoBodyGEx</span></code> は各標本で一体グリーン関数の積を取ってから平均します。
 <code class="docutils literal notranslate"><span class="pre">***_opt.dat</span></code> と <code class="docutils literal notranslate"><span class="pre">xxx_var_zzz.dat</span></code> には、振動子のパラメータも並びます。</p>
+<p><strong>変位の確率分布</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">PhononHistogram</span></code> を指定すると測定ブロックごとにテキスト2ファイルを出力します。
+<code class="docutils literal notranslate"><span class="pre">-b</span></code> を指定した場合も同じです。出力先、接頭辞、開始番号には
+<code class="docutils literal notranslate"><span class="pre">OutputDir</span></code> 、 <code class="docutils literal notranslate"><span class="pre">CDataFileHead</span></code> 、 <code class="docutils literal notranslate"><span class="pre">NDataIdxStart</span></code> を使います。
+入力の行順に、区間番号 <code class="docutils literal notranslate"><span class="pre">j</span></code> が0から昇順に並びます。空の区間も出力します。
+測定する変位は <span class="math notranslate nohighlight">\(x_r=\sum_k T_{kr}q_k\)</span> です。
+<code class="docutils literal notranslate"><span class="pre">lo</span> <span class="pre">&lt;=</span> <span class="pre">x_r</span> <span class="pre">&lt;</span> <span class="pre">hi</span></code> に入った標本の重みの和を、ブロック全体の重みの和 <code class="docutils literal notranslate"><span class="pre">W</span></code> で割った値が
+確率 <code class="docutils literal notranslate"><span class="pre">p</span></code> です。確率密度 <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">/</span> <span class="pre">(hi</span> <span class="pre">-</span> <span class="pre">lo)</span></code> は変位の逆数の単位を持ちます。
+左の裾は <code class="docutils literal notranslate"><span class="pre">x_r</span> <span class="pre">&lt;</span> <span class="pre">Xmin</span></code> 、右の裾は <code class="docutils literal notranslate"><span class="pre">x_r</span> <span class="pre">&gt;=</span> <span class="pre">Xmax</span></code> です。
+計算環境によって内側の区間境界の丸めが変わることがあります。
+後処理には出力の <code class="docutils literal notranslate"><span class="pre">lo</span></code> と <code class="docutils literal notranslate"><span class="pre">hi</span></code> を使ってください。これらは標本の分類に使った境界値です。</p>
+<div class="math notranslate nohighlight">
+\[p_{\rm left}+\sum_j P_j(\mathrm{hi}_j-\mathrm{lo}_j)+p_{\rm right}=1,
+\qquad P_j=\frac{p_j}{\mathrm{hi}_j-\mathrm{lo}_j}.\]</div>
+<p>同じ区間を使った複数のブロックをまとめるときは、各ブロックの確率を
+<code class="docutils literal notranslate"><span class="pre">W</span></code> で加重平均します。 <code class="docutils literal notranslate"><span class="pre">samples/ElectronPhonon/Displacement</span></code> に
+2つのガウス分布を測定する例があります。</p>
 </section>
 <section id="id6">
 <h2>使える範囲<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h2>
