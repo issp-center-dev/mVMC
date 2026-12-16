@@ -3279,14 +3279,12 @@ if(NOT MPI_FOUND)
     endforeach()
 endif()
 
-# Holstein-type electron-phonon coupling. "exact" and "input" are free of
-# statistical noise. The others compare with exact values of the same wave
-# function (phonon_reference/) or with exact diagonalization, using 64 bins or
-# 64 independent runs; they accept deviations below 6 standard errors so that
-# the fixed seed practically never fails on a platform with another
-# floating-point history.
+# Holstein and SSH electron-phonon couplings. The tests include exact
+# eigenstates, input checks and comparisons on individual samples.
+# Statistical comparisons use a tolerance of 6 standard errors.
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_case.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_anharmonic.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_ssh.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_histogram.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/runtest_phonon.py DESTINATION ${CMAKE_BINARY_DIR}/test/python)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/phonon_reference DESTINATION ${CMAKE_BINARY_DIR}/test/python)
@@ -3310,6 +3308,9 @@ endfunction(add_phonon_mpi_test)
 
 add_phonon_test(Phonon_Exact exact)
 add_phonon_test(Phonon_Input input)
+add_phonon_test(Phonon_SSH ssh
+    --sample-dir ${CMAKE_SOURCE_DIR}/samples/ElectronPhonon/SSH)
+add_phonon_test(Phonon_SSH_Input ssh --case input)
 add_phonon_test(Phonon_Anharmonic anharmonic
     --sample-dir ${CMAKE_SOURCE_DIR}/samples/ElectronPhonon/DoubleWell)
 add_phonon_test(Phonon_Anharmonic_Input anharmonic --case input)
@@ -3355,6 +3356,10 @@ add_phonon_test(Phonon_Sample sample
 if(MPI_FOUND)
     add_phonon_mpi_test(Phonon_Exact_2_mpi 2 exact)
     add_phonon_mpi_test(Phonon_Input_2_mpi 2 input)
+    add_phonon_mpi_test(Phonon_SSH_Input_2_mpi 2 ssh --case input)
+    add_phonon_mpi_test(Phonon_SSH_2_mpi 2 ssh)
+    add_phonon_mpi_test(Phonon_SSH_Split_2_mpi 2 ssh --nsplit 2)
+    add_phonon_mpi_test(Phonon_SSH_Split_4_mpi 4 ssh --nsplit 2)
     add_phonon_mpi_test(Phonon_Anharmonic_Input_2_mpi 2 anharmonic --case input)
     add_phonon_mpi_test(Phonon_Anharmonic_2_mpi 2 anharmonic)
     add_phonon_mpi_test(Phonon_Anharmonic_Split_2_mpi 2 anharmonic --nsplit 2)

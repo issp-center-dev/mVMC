@@ -23,6 +23,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  * Variational Monte Carlo
  * Electron-phonon coupling: oscillator wave functions
  *-------------------------------------------------------------*/
+#include <limits.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,7 +111,28 @@ int PhononAllocAnharmonic(PhononModel *m, int count) {
   return 0;
 }
 
+/* Two spins per unordered site pair and displacement. Cap the count
+ * before multiplying by the last factor, including for large dimensions. */
+int PhononBondLimit(int nSite, int nMode) {
+  const int cap = INT_MAX / 16;
+  const long long pairs = (long long)nSite * nMode;
+  if (nSite < 2 || nMode < 1) return 0;
+  if (pairs > cap / (nSite - 1)) return cap;
+  return (int)pairs * (nSite - 1);
+}
+
+int PhononAllocBonds(PhononModel *m, int count) {
+  if (count < 0 || count > PhononBondLimit(m->nSite, m->nMode) || m->bond != NULL ||
+      (size_t)count > (size_t)-1 / sizeof(*m->bond)) return 1;
+  if (count == 0) return 0;
+  m->bond = calloc((size_t)count, sizeof(*m->bond));
+  if (m->bond == NULL) return 1;
+  m->nBond = count;
+  return 0;
+}
+
 void PhononModelFree(PhononModel *m) {
+  free(m->bond);
   free(m->anharmonic);
   free(m->omega);
   free(m->ft);

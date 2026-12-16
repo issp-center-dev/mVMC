@@ -20,6 +20,7 @@ Hamiltonian (the zero-point energy of the oscillators is not included)
         + sum_k omega_k/2 (-d^2/dq_k^2 + q_k^2 - 1)
         + sum_{r,i} g[r][i] x_r n_i - sum_r s[r] x_r
         + sum_r (delta_a[r] x_r^2 + b[r] x_r^4)
+        + sum_{i<j,s,r} h_bond[i,j,s,r] x_r (c+_is c_js + c+_js c_is)
 
 Method
     No division by the wave function. psit = Psi * exp(+sum q^2/2) is kept as
@@ -124,6 +125,7 @@ class Model:
             raise ValueError("U must be a scalar or a list of length nsite")
 
         self.g = np.asarray(spec["g"]) if "g" in spec else np.zeros((self.R, n))
+        self.bonds = spec.get("bonds", [])  # i, j, spin, displacement, h
         self.anharmonic = spec.get("anharmonic", [])  # displacement, delta_a, b
         self.s = np.asarray(spec["s"]) if "s" in spec else np.zeros(self.R)
         self.c = [np.asarray(ck) for ck in spec["c"]]
@@ -280,7 +282,15 @@ class Amplitudes:
     def H_hop(self):
         """<a,b| sum_sigma sum_ij h_ij c+_i c_j |Psi> = sum_j h[a][j] Psi(j,b) + sum_j h[b][j] Psi(a,j)"""
         h = self.m.h
-        return np.einsum("ac,cb...->ab...", h, self.psi) + np.einsum("bc,ac...->ab...", h, self.psi)
+        out = np.einsum("ac,cb...->ab...", h, self.psi) + np.einsum("bc,ac...->ab...", h, self.psi)
+        for i, j, spin, r, coeff in self.m.bonds:
+            # Exchange the amplitudes on the two sites along the selected spin axis.
+            dest = out.swapaxes(0, spin)
+            psi = self.psi.swapaxes(0, spin)
+            scale = coeff * self.x[r][0, 0]
+            dest[i] += scale * psi[j]
+            dest[j] += scale * psi[i]
+        return out
 
     def H_U(self):
         m = self.m

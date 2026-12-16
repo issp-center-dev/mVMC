@@ -95,7 +95,7 @@ def write_input(spec, workdir, mode=1, nsample=2000, nbin=1, warmup=100,
                 spgaussleg=1, opt_orbital=None, opt_coeff=None, opt_alpha=None,
                 opt_beta=None, green1=True, green2=None, observables=True,
                 trans_sym=None, opt_proj=None, green2ex=None, data_head="zvo",
-                para_head="zqp", modpara=(), histogram=None, anharmonic=None):
+                para_head="zqp", modpara=(), histogram=None, anharmonic=None, bonds=None):
     """Write all definition files and initial.def into workdir.
 
     mode 1 measures at the parameters of the spec, mode 0 optimizes.
@@ -240,6 +240,10 @@ DPhononSigma   {sigma}
         rows += [(i, flags[i]) for i in range(lay["nbeta"])]
         _write(p("elephprojaux.def"), "NElePhProjAux", lay["nbeta"], rows)
         names.append(("ElePhProjAux", "elephprojaux.def"))
+
+    if bonds is not None:
+        _write(p("bond.def"), "NOffDiagEPCoupling", len(bonds), bonds)
+        names.append(("OffDiagEPCoupling", "bond.def"))
 
     if anharmonic is not None:
         _write(p("anh.def"), "NPhononAnharmonic", len(anharmonic), anharmonic)

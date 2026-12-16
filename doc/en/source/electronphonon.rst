@@ -2,11 +2,11 @@
 
 .. _electronphonon:
 
-Electron-phonon coupling (Holstein type)
-========================================
+Electron-phonon coupling (Holstein and SSH types)
+=================================================
 
-Models in which the electron density couples linearly to lattice displacements
-(Holstein type) can be calculated in the expert mode. The lattice consists of reference
+Expert mode supports linear couplings of lattice displacements to the electron
+density (Holstein type), hopping (SSH type), or both. The lattice consists of reference
 harmonic oscillators with optional quadratic and quartic corrections.
 The variational wave function is the product of the
 pair wave function of the electrons, a wave function for each oscillator, and a
@@ -25,8 +25,11 @@ Model and units
 
    H = H_{\rm el}
      + \sum_{k} \frac{\omega_k}{2}\left(-\frac{\partial^2}{\partial q_k^2} + q_k^2 - 1\right)
-     + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r + \Delta V ,
+     + \sum_{r,i} g_{ri}\, x_r\, n_i - \sum_{r} s_r\, x_r + \Delta V + H_{\rm SSH} ,
    \qquad x_r = \sum_{k} T_{kr}\, q_k
+
+-  :math:`H_{\rm SSH}` is the hopping modulation given by ``OffDiagEPCoupling``.
+   It defaults to zero.
 
 -  :math:`\Delta V=\sum_r (\delta a_r x_r^2 + b_r x_r^4)` is the potential
    correction specified by ``PhononAnharmonic``. It defaults to zero.
@@ -157,6 +160,10 @@ numbers are input errors.
      - number of rows
      - ``output index`` ``r`` ``r'``
      - :math:`\langle x_r x_{r'} \rangle` to be measured.
+   * - OffDiagEPCoupling
+     - number of rows
+     - ``i`` ``j`` ``spin`` ``r`` ``h``
+     - Optional modulation of hopping. Each row covers both directions.
    * - PhononAnharmonic
      - number of rows
      - ``r`` ``delta_a`` ``b``
@@ -263,6 +270,84 @@ elephproj.def
     0 1
     1 1
 
+**Displacement-dependent hopping (SSH type)**
+
+Add ``OffDiagEPCoupling bond.def`` to ``namelist.def`` to include the following
+term. The coefficient :math:`h` has units of energy per unit displacement.
+
+.. math::
+
+   H_{\rm SSH}=\sum_{i<j,\sigma,r} h_{ij\sigma r} x_r B_{ij\sigma},
+   \qquad B_{ij\sigma}=c^\dagger_{i\sigma}c_{j\sigma}
+                        +c^\dagger_{j\sigma}c_{i\sigma}.
+
+The following ``bond.def`` couples bond (0, 1) to :math:`0.2(x_1-x_0)` for both spins.
+
+.. code-block:: text
+
+    ======================
+    NOffDiagEPCoupling 4
+    ======================
+    ======================
+    ======================
+    0 1 0 0 -0.2
+    0 1 0 1  0.2
+    0 1 1 0 -0.2
+    0 1 1 1  0.2
+
+-  Site and displacement indices start at zero. Use :math:`i<j` and spin 0
+   for up or 1 for down. Coefficients are real and hopping conserves spin.
+   Give at least one row and each ``i j spin r`` at most once.
+   Contributions from different displacements add.
+-  The ``Trans`` term is :math:`-tB`, so for a given bond and spin
+   :math:`t_{\rm eff}=t-\sum_r h_r x_r`. A corresponding ``Trans`` entry
+   is optional. When converting an older list with equal coefficients for
+   both directions, keep only the :math:`i<j` row with its original coefficient.
+   Check the model before converting a single direction or unequal coefficients.
+-  ``samples/ElectronPhonon/SSH`` uses this displacement difference for
+   two electrons in a bonding orbital with Gaussian oscillators. Its local
+   energy excluding zero points is :math:`-2.18` for every sample.
+-  **Trial state limitation.** Consider two sites and one displacement
+   invariant under site exchange, with nonzero amplitudes for all electron
+   configurations. Exchange symmetry requires equal density correlation
+   coefficients on the two sites. At fixed particle number the trial state
+   then factorizes. For :math:`B=\sum_\sigma B_{01\sigma}` this implies
+   :math:`\langle xB\rangle-\langle x\rangle\langle B\rangle=0`.
+   Site-dependent correlations can give a nonzero covariance when symmetry
+   permits them. Check that the trial state can express the desired correlation
+   while preserving the required symmetries.
+
+**Measuring the displacement–bond correlation**
+
+mVMC does not output :math:`\langle x_r B_{ij\sigma}\rangle` directly.
+For a fixed wave function, changing :math:`h` leaves the sampling unchanged.
+Use two measurements to obtain the correlation.
+
+1. Run both measurements (``NVMCCalMode = 1``) in separate directories with
+   the same parameter file. Use the same nonnegative ``RndSeed``, sample count,
+   update settings, MPI rank count, ``NSplitSize`` and thread count.
+   Do not reoptimize between runs.
+2. For the second run, change only the coefficient of the row of interest
+   in ``bond.def`` from :math:`h_1` to :math:`h_2`. For example, changing
+   the first data row above to ``0 1 0 0 0.8`` gives :math:`h_2-h_1=1`.
+3. Read :math:`E_1,E_2` from column 1 of ``xxx_out_yyy.dat`` for matching
+   block numbers. For each pair of blocks, compute
+
+   .. math::
+
+      \langle x_r B_{ij\sigma}\rangle
+      = \frac{E_2-E_1}{h_2-h_1} \qquad (h_2\ne h_1).
+
+In this example the energy difference gives :math:`\langle x_0 B_{01\uparrow}\rangle`.
+In the sample's bonding orbital, :math:`B_{01\uparrow}` has eigenvalue 1,
+so the result equals :math:`\langle x_0\rangle` in the same block.
+For the spin sum, change the two coefficients for the same ``i j r`` by the
+same amount. Estimate the statistical error from the variation of the paired
+estimates across independent seeds. For the covariance, subtract
+:math:`\langle x_r\rangle\langle B_{ij\sigma}\rangle` from the correlation.
+Read the mean displacement from ``xxx_phonon_x_yyy.dat`` and sum the two
+one-body Green functions requested with ``OneBodyG`` for both hopping directions.
+
 **Anharmonic potential**
 
 Add ``PhononAnharmonic anh.def`` to ``namelist.def``. The following
@@ -305,6 +390,13 @@ When optimizing several higher-order coefficients together, a step size
 that worked at low order may cause oscillations or leave no active parameters.
 If the updates grow, restart from the initial state with a smaller
 ``DSROptStepDt`` and check the energy and column 2 of ``xxx_SRinfo.dat``.
+
+At high orders, rare large displacements can account for most of the energy
+variance. Short runs can underestimate the uncertainty or give an energy
+below the ground-state value. Avoid selecting the lowest energy in the
+optimization history. Run longer measurements with the saved parameters
+held fixed. Vary the seed and the sample count to check that both the mean
+and its estimated error are stable.
 
 **Displacement distribution**
 
@@ -479,8 +571,7 @@ The following cannot be used.
 -  A build with the blocked Pfaffian update (``PFAFFIAN_BLOCKED=ON`` in CMake).
    Build with ``PFAFFIAN_BLOCKED=OFF`` (the default) to use this feature.
 
--  Models in which the displacement couples to the hopping (SSH type), and
-   two-body correlation factors between electrons and displacements.
+-  Two-body correlation factors between electrons and displacements.
 
 Warnings
 --------
@@ -524,7 +615,10 @@ Practical notes
 -  **Uniform displacement**  Consider :math:`L` sites with a fixed number
    of electrons :math:`N_e`, :math:`T=I`, local coupling
    :math:`g_{ri}=g\delta_{ri}` and the same frequency :math:`\omega` for
-   every mode. Set ``PhononShift`` to :math:`s=gN_e/L` at every site to
+   every mode. The conversion below assumes :math:`\Delta V=0` and an SSH
+   term invariant under a uniform displacement. This includes zero SSH
+   coupling and coupling only to displacement differences.
+   Set ``PhononShift`` to :math:`s=gN_e/L` at every site to
    remove the uniform displacement. For corresponding states, convert
    shifted results (subscript :math:`s`) to unshifted results (subscript 0)
    using

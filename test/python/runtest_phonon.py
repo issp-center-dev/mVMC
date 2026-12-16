@@ -1,7 +1,8 @@
-"""Tests of the Holstein-type electron-phonon coupling with vmc.out.
+"""Tests of Holstein and SSH electron-phonon couplings with vmc.out.
 
   exact     eigenstates: the energy of every bin is exact and has no variance
   input     unsupported settings and malformed files are rejected with a message
+  ssh       displacement-dependent hopping, spin, Hermitian pairs and SR
   anharmonic quadratic and quartic displacement potentials, energy and SR
   histogram displacement probabilities, tails, MPI and optimization compatibility
   measure   measurement at fixed parameters against exact expectation values
@@ -96,14 +97,14 @@ def read_finite_measurement(workdir, nbin):
 # ----------------------------------------------------------------------
 # exact
 # ----------------------------------------------------------------------
-def check_exact(ctx, name, spec, energy, x_ref=None, in_files=False):
+def check_exact(ctx, name, spec, energy, x_ref=None, in_files=False, bonds=None):
     """in_files: give the parameters by In* files (rows in decreasing order of
     the index) instead of the full parameter file."""
     nsample, nbin, warmup, interval = 400, 3, 40, 1
     nm = len(spec["omega"])
     wd = ctx.workdir(name)
     pc.write_input(spec, wd, mode=1, nsample=nsample, nbin=nbin, warmup=warmup,
-                   interval=interval, seed=ctx.seed, nsplit=ctx.nsplit)
+                   interval=interval, seed=ctx.seed, nsplit=ctx.nsplit, bonds=bonds)
     if in_files:
         os.remove(os.path.join(wd, "initial.def"))
         pc.write_in_files(spec, wd, reverse=True)
@@ -149,6 +150,9 @@ def test_exact(ctx):
                 beta=[0.275], F=ones)
     check_exact(ctx, "displaced_oscillator", spec, -2.0 - 0.15 ** 2 / 1.6,
                 x_ref=[-1.5 * 0.15 / 0.8])
+    from phonon_ssh import exact_bonds
+    for name, spec, rows, energy in exact_bonds():
+        check_exact(ctx, name, spec, energy, bonds=rows)
 
 
 # ----------------------------------------------------------------------
@@ -494,9 +498,6 @@ INPUT_CASES = [
      "the number of phonon modes"),
     ("omega_missing_column", sub("phononomega.def", r"^0 \S+", "0"),
      "expected 1 integer and 1 real"),
-    # keywords of the old code that are not implemented
-    ("keyword_offdiag", add_keyword("OffDiagEPCoupling", "epcoupling.def"),
-     "Wrong keywords 'OffDiagEPCoupling'"),
     ("keyword_proj2", add_keyword("ElePhProj2", "elephproj.def"), "Wrong keywords 'ElePhProj2'"),
 ]
 
@@ -959,14 +960,16 @@ def test_io(ctx):
         pc.write_input(spec, wd, mode=0, nsample=2000, warmup=100, seed=ctx.seed,
                        sr_steps=steps, sr_smp=smp, opt_orbital=[1] * lay["norbital"],
                        opt_coeff=opt_coeff, opt_alpha=[1] * lay["nalpha"],
-                       opt_beta=[1] * lay["nbeta"], anharmonic=[(1, -0.1, 0.02)], **kwargs)
+                       opt_beta=[1] * lay["nbeta"], anharmonic=[(1, -0.1, 0.02)],
+                       bonds=[(0, 1, 1, 0, -0.1)], **kwargs)
         ctx.run_ok(wd, options=options)
         return wd
 
     def measure(name, initial, **kwargs):
         wd = ctx.workdir(name)
         pc.write_input(spec, wd, mode=1, nsample=1000, nbin=nbin, warmup=100,
-                       seed=ctx.seed + 1, anharmonic=[(1, -0.1, 0.02)], **kwargs)
+                       seed=ctx.seed + 1, anharmonic=[(1, -0.1, 0.02)],
+                       bonds=[(0, 1, 1, 0, -0.1)], **kwargs)
         ctx.run_ok(wd, initial=initial)
         return wd
 
@@ -1064,7 +1067,8 @@ def test_inpara(ctx):
     # 2. The same measurement with the parameters from the full file, from In*
     #    files for all blocks, and from the full file with one phonon block
     #    replaced by its In* file.
-    for case, extra in (("case2a", dict(anharmonic=[(0, 0., 0.1)])), ("case4e", dict(expath=1))):
+    extra2 = dict(anharmonic=[(0, 0., 0.1)], bonds=[(0, 1, 0, 1, 0.1)])
+    for case, extra in (("case2a", extra2), ("case4e", dict(expath=1))):
         spec, _ = pc.load_reference(case)
         ns, nm = spec["nsite"], len(spec["omega"])
         wrong_c = dict(spec, c=[[1.0] + [0.25] * (len(ck) - 1) for ck in spec["c"]])
@@ -1514,7 +1518,7 @@ def test_split(ctx, nbin=4, nsample=4000, tolerance=1e-9):
 # ----------------------------------------------------------------------
 PHONON_KEYWORDS = ("PhononOmega", "PhononFT", "PhononCoeff", "EPCoupling", "PhononShift",
                    "ElePhProj", "ElePhProjAux", "XiNj", "XiXj", "PhononHistogram",
-                   "PhononAnharmonic")
+                   "PhononAnharmonic", "OffDiagEPCoupling")
 
 
 def strip_phonons(wd, spec):
@@ -1557,7 +1561,7 @@ def test_multidef(ctx):
     def measure_phonon(wd):
         pc.write_input(spec_a, wd, mode=1, nsample=1000, nbin=2, warmup=100, seed=ctx.seed,
                        green2=[(0, 1, 0, 1, 0, 1)], histogram=[(0, 5, -2, 2)],
-                       anharmonic=[(0, -0.25, 0.1)],
+                       anharmonic=[(0, -0.25, 0.1)], bonds=[(0, 1, 0, 0, -0.1)],
                        modpara=("reweight 1",))
 
     def optimize_plain(wd):
@@ -1571,7 +1575,8 @@ def test_multidef(ctx):
                        sr_steps=4, sr_smp=2, opt_orbital=[1] * lay_b["norbital"],
                        opt_coeff=[0 if n == 0 else 1 for ck in spec_b["c"] for n in range(len(ck))],
                        opt_alpha=[1] * lay_b["nalpha"], opt_beta=[1] * lay_b["nbeta"],
-                       histogram=[(1, 4, -1, 2)], anharmonic=[(1, 0.25, 0.)])
+                       histogram=[(1, 4, -1, 2)], anharmonic=[(1, 0.25, 0.)],
+                       bonds=[(0, 1, 1, 1, 0.15)])
 
     groups = [("measure_phonon", measure_phonon), ("optimize_plain", optimize_plain),
               ("optimize_phonon", optimize_phonon)]
@@ -1639,7 +1644,8 @@ def test_reweight(ctx, nbin=4, nsample=4000, tolerance=1e-7):
     for projection in (None, "both"):
         spec, _ = pc.load_reference("case2a", projection)
         lay = pc.parameter_layout(spec)
-        options = dict(pc.PROJECTIONS.get(projection, {}), anharmonic=[(1, 0.1, 0.05)])
+        options = dict(pc.PROJECTIONS.get(projection, {}), anharmonic=[(1, 0.1, 0.05)],
+                       bonds=[(0, 1, 1, 1, 0.15)])
         label = "case2a" if projection is None else "case2a with projection " + projection
         results = []
         for reweight in (0, 1):
@@ -1695,11 +1701,14 @@ def test_omp(ctx):
     nbin = 3
     for name, spec, green2, extra in cases:
         results = {}
+        edges = [(0, 1)] if spec["nsite"] == 2 else [(0, 1), (1, 2), (2, 3), (0, 3)]
+        bonds = [(i, j, spin, r, h) for i, j in edges for spin in (0, 1)
+                 for r, h in ((i, -0.2), (j, 0.2))]
         for threads in (1, 4):
             wd = ctx.workdir("{}_omp{}".format(name, threads))
             pc.write_input(spec, wd, mode=1, nsample=3000, nbin=nbin, warmup=100, seed=ctx.seed,
                            green2=green2, histogram=histogram,
-                           anharmonic=[(0, -0.25, 0.1)], **extra)
+                           anharmonic=[(0, -0.25, 0.1)], bonds=bonds, **extra)
             ctx.run_ok(wd, extra_env={"OMP_NUM_THREADS": str(threads)})
             results[threads] = read_finite_measurement(wd, nbin)
             for block in range(1, nbin + 1):
@@ -1717,7 +1726,7 @@ def test_omp(ctx):
         pc.write_input(spec2, wd, mode=0, nsample=3000, warmup=100, seed=ctx.seed, sr_steps=20,
                        sr_smp=1, opt_orbital=[1] * lay["norbital"], opt_coeff=[1] * lay["ncoeff"],
                        opt_alpha=[1] * lay["nalpha"], opt_beta=[1] * lay["nbeta"],
-                       anharmonic=[(0, -0.25, 0.1)])
+                       anharmonic=[(0, -0.25, 0.1)], bonds=[(0, 1, 1, 0, 0.1)])
         ctx.run_ok(wd, extra_env={"OMP_NUM_THREADS": str(threads)})
         traj[threads] = np.loadtxt(os.path.join(wd, "output", "zvo_var_001.dat"))
         require_finite("parameters with {} threads".format(threads), traj[threads])
@@ -1793,7 +1802,7 @@ def main():
     parser.add_argument("test", choices=("exact", "input", "measure", "sr", "single", "optimize",
                                          "omp", "width", "io", "reweight", "srcg", "split",
                                          "multidef", "inpara", "warning", "sample", "histogram",
-                                         "anharmonic"))
+                                         "anharmonic", "ssh"))
     parser.add_argument("--mpi", action="store_true")
     parser.add_argument("--ranks", type=int, default=2)
     parser.add_argument("--nsplit", type=int, default=1,
@@ -1822,6 +1831,9 @@ def main():
             test_exact(ctx)
         elif args.test == "input":
             test_input(ctx)
+        elif args.test == "ssh":
+            from phonon_ssh import test_ssh
+            test_ssh(ctx, args.case, args.sample_dir, read_sr_dump)
         elif args.test == "anharmonic":
             from phonon_anharmonic import test_anharmonic
             test_anharmonic(ctx, args.case, args.sample_dir, read_sr_dump)

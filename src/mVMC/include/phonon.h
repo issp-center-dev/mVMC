@@ -21,7 +21,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 */
 /*-------------------------------------------------------------
  * Variational Monte Carlo
- * Electron-phonon coupling of the Holstein type
+ * Holstein and SSH electron-phonon couplings
  *-------------------------------------------------------------
  * Wave function
  *   Psi(nu, q) = Psi_el(nu) prod_k phi_k(q_k)
@@ -32,7 +32,10 @@ along with this program. If not, see http://www.gnu.org/licenses/.
  * Hamiltonian (the zero-point energy sum_k omega_k/2 is not included)
  *   H_ph+ep = sum_k omega_k/2 (-d^2/dq_k^2 + q_k^2 - 1)
  *             + sum_{r i} g_{r i} x_r n_i - sum_r s_r x_r
- *             + sum_r (deltaA_r x_r^2 + b_r x_r^4)
+ *             + sum_r (deltaA_r x_r^2 + b_r x_r^4) + H_SSH
+ *
+ * H_SSH sums h*x*(c_i^+ c_j + c_j^+ c_i) over the specified rows.
+ * calham_real.c evaluates it with the electron Green functions.
  *
  * The functions declared here do not use the global variables of mVMC.
  * phonon_mvmc.c connects them to the sampler and to the measurement.
@@ -45,6 +48,11 @@ typedef struct PhononAnharmonicTerm {
   double deltaA, b;
 } PhononAnharmonicTerm;
 
+typedef struct PhononBond {
+  int i, j, spin, disp;
+  double h;
+} PhononBond;
+
 typedef struct PhononModel {
   int nSite;     /* number of electron sites */
   int nMode;     /* number of normal modes k = number of displacements r */
@@ -53,6 +61,8 @@ typedef struct PhononModel {
   int nBeta;     /* number of auxiliary (electron independent) parameters */
   int nCoupling; /* number of rows of the density-displacement coupling */
 
+  int nBond;
+  PhononBond *bond; /* [nBond] one row for both directions, in input order */
   int nAnharmonic;
   PhononAnharmonicTerm *anharmonic; /* [nAnharmonic] in input order */
 
@@ -108,6 +118,8 @@ enum {
 int PhononModelAlloc(PhononModel *m, int nSite, int nMode, const int *nMax,
                      int nAlpha, int nBeta, int nCoupling);
 int PhononAllocAnharmonic(PhononModel *m, int count);
+int PhononBondLimit(int nSite, int nMode);
+int PhononAllocBonds(PhononModel *m, int count);
 void PhononModelFree(PhononModel *m);
 int PhononStateAlloc(const PhononModel *m, PhononState *s);
 void PhononStateFree(PhononState *s);

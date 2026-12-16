@@ -32,6 +32,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 #include "slater.h"
 #include "locgrn_real.h"
 #include "calham_real.h"
+#include "phonon_mvmc.h"
 
 
 ///
@@ -148,6 +149,24 @@ double CalculateHamiltonian_real(const double ip, int *eleIdx, const int *eleCfg
         * GreenFunc1_real(ri,rj,s,ip,myEleIdx,eleCfg,myEleNum,eleProjCnt,
                           myProjCntNew,rbmCnt,myRBMCntNew,myBuffer);
       /* Caution: negative sign */
+    }
+
+    /* One OffDiagEPCoupling row contributes +h*x in each direction.
+     * GreenFunc1_real already includes the density-dependent phonon ratio. */
+    if (PhModel.nBond > 0) {
+#pragma omp for schedule(dynamic) nowait
+      for (int row = 0; row < PhModel.nBond; row++) {
+        const PhononBond *bond = &PhModel.bond[row];
+        const double x = PhCalState.x[bond->disp];
+        if (bond->h != 0.0 && x != 0.0) {
+          const int i = bond->i, j = bond->j, spin = bond->spin;
+          double g = GreenFunc1_real(i,j,spin,ip,myEleIdx,eleCfg,myEleNum,eleProjCnt,
+                                     myProjCntNew,rbmCnt,myRBMCntNew,myBuffer);
+          g += GreenFunc1_real(j,i,spin,ip,myEleIdx,eleCfg,myEleNum,eleProjCnt,
+                               myProjCntNew,rbmCnt,myRBMCntNew,myBuffer);
+          myEnergy += bond->h * x * g;
+        }
+      }
     }
 
     #pragma omp master
